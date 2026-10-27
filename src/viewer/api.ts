@@ -65,6 +65,7 @@ export interface Change {
   status: 'new' | 'modified' | null
   versions: Version[]
   base: string | null
+  commit: { sha: string; subject: string; at: number; added: boolean; screens: number } | null
 }
 
 export interface ElementInfo {

@@ -28,6 +28,8 @@ export interface Change {
   versions: Version[]
   /** The version to compare with by default, if any. */
   base: string | null
+  /** The last commit that changed it, e.g. a merged pull request. */
+  commit: { sha: string; subject: string; at: number; added: boolean; screens: number } | null
 }
 
 const KEEP = 30
@@ -150,7 +152,9 @@ function change(project: Project, s: Screen, status: Change['status'], commits: 
   versions.sort((a, b) => b.at - a.at)
   // Default: what the latest change replaced.
   const base = versions[0]?.id ?? null
-  return { file: s.file, name: s.name, page: s.page, mtime: s.mtime, status, versions, base }
+  const last = commits.find((c) => c.files.includes(s.file))
+  const commit = last ? { sha: last.sha, subject: last.subject, at: last.at, added: last.added.has(s.file), screens: last.files.length } : null
+  return { file: s.file, name: s.name, page: s.page, mtime: s.mtime, status, versions, base, commit }
 }
 
 /** The markup (and tokens) of a screen at a version. */

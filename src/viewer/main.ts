@@ -341,6 +341,8 @@ async function openDoc(id: string, file?: string) {
   if (switching || file) showPage(state, file)
   renderTabs()
   renderThemes()
+  // Another document's sidebar starts at the top.
+  if (switching) sidebar.replaceChildren()
   renderSidebar()
   if (file) select(file, null)
   else renderPanel()
@@ -369,7 +371,7 @@ function setPage(page: string, focus?: string) {
   if (!state || (state.page === page && !focus)) return
   state.page = page
   showPage(state, focus)
-  renderSidebar()
+  renderSidebar({ newList: state.sideTab === 'screens' })
 }
 
 function renderThemes() {
@@ -482,7 +484,7 @@ function scheduleWorktrees() {
 
 function unseenCount(state: DocState) {
   const elsewhere = (state.worktrees ?? []).flatMap((w) => w.changes).filter((c) => c.mtime > state.seenAt).length
-  return changedScreens(state).filter((c) => c.mtime > state.seenAt).length + elsewhere
+  return changeList(state).filter((c) => c.mtime > state.seenAt).length + elsewhere
 }
 
 function markSeen(state: DocState) {
@@ -495,9 +497,12 @@ function markSeen(state: DocState) {
 // ---------------------------------------------------------------------------
 // Sidebar: pages, then screens (grouped by section) or changes (newest first).
 
-function renderSidebar() {
+/** Redraws the sidebar where it was scrolled to; `newList` when the list below shows something else now. */
+function renderSidebar({ newList = false } = {}) {
   const state = current()
   if (!state) return
+  const pagesTop = sidebar.querySelector('.pages')?.scrollTop ?? 0
+  const listTop = newList ? 0 : (sidebar.querySelector('.side-scroll')?.scrollTop ?? 0)
   const { detail } = state
   const unseen = unseenCount(state)
   const pages =
@@ -517,6 +522,10 @@ function renderSidebar() {
       <button role="tab" data-side="changes" aria-selected="${state.sideTab === 'changes'}">Changes${unseen ? ` <span class="badge">${unseen}</span>` : ''}</button>
     </div>`
   sidebar.innerHTML = `${pages}<div class="side-section grow">${tabsHtml}${state.sideTab === 'screens' ? screensList(state) : changesList(state)}</div>`
+  const pagesEl = sidebar.querySelector('.pages')
+  if (pagesEl) pagesEl.scrollTop = pagesTop
+  const listEl = sidebar.querySelector('.side-scroll')
+  if (listEl) listEl.scrollTop = listTop
   const filter = sidebar.querySelector<HTMLInputElement>('#side-filter')
   if (filter && document.activeElement?.id !== 'side-filter' && filterFocus) {
     filter.focus()
@@ -577,34 +586,63 @@ function screensList(state: DocState) {
 }
 
 /**
- * What really changed: uncommitted edits, and edits easel saw happen. "New" says nothing when
- * the whole document is new (never committed), so then only seen edits count.
+ * What really changed: uncommitted edits, and edits easel saw happen since the screen was last
+ * committed. "New" says nothing when the whole document is new (never committed), so then only
+ * seen edits count.
  */
 function changedScreens(state: DocState): Change[] {
   const changes = state.changes ?? []
   const allNew = changes.length > 0 && changes.every((c) => c.status === 'new')
-  return changes.filter((c) => (c.status !== null && !(allNew && c.status === 'new')) || c.versions.some((v) => v.kind === 'local'))
+  return changes.filter((c) => (c.status !== null && !(allNew && c.status === 'new')) || c.versions.some((v) => v.kind === 'local' && v.at > (c.commit?.at ?? 0)))
+}
+
+/**
+ * Screens the latest commits changed (a merged pull request, a pull), unless listed as changed
+ * already. Leaves out commits that made most of the document (an import).
+ */
+function committedScreens(state: DocState, count = 3): Change[] {
+  const changed = new Set(changedScreens(state).map((c) => c.file))
+  const screens = state.detail.screens.length
+  const shas = [...new Map((state.changes ?? []).flatMap((c) => (c.commit ? [[c.commit.sha, c.commit] as const] : []))).values()]
+    .filter((c) => c.screens < screens / 2)
+    .sort((a, b) => b.at - a.at)
+    .slice(0, count)
+    .map((c) => c.sha)
+  return (state.changes ?? []).filter((c) => c.commit && shas.includes(c.commit.sha) && !changed.has(c.file))
+}
+
+/** Everything listed under Changed, newest first: edits not committed yet, and the latest commits. */
+function changeList(state: DocState): Change[] {
+  return [...changedScreens(state), ...committedScreens(state)].sort((a, b) => b.mtime - a.mtime)
 }
 
 function changesList(state: DocState) {
   if (!state.changes) return '<p class="hint">Loading…</p>'
   if (state.changes.length === 0) return '<p class="hint">No screens yet.</p>'
   const pages = new Map(state.detail.pages.map((p) => [p.dir, p.name]))
-  const changed = changedScreens(state)
+  const changed = changeList(state)
   const changedFiles = new Set(changed.map((c) => c.file))
+  const committedFiles = new Set(committedScreens(state).map((c) => c.file))
   const recent = state.changes.filter((c) => !changedFiles.has(c.file)).slice(0, 40)
   const row = (c: Change) => {
     const unseen = changedFiles.has(c.file) && c.mtime > state.seenAt
     const local = c.versions.some((v) => v.kind === 'local')
-    const badge =
-      c.status === 'modified'
+    // A screen a commit brought in is compared with what that commit replaced.
+    const commit = committedFiles.has(c.file) ? c.commit : null
+    const badge = commit
+      ? commit.added
+        ? '<span class="tag new">New</span>'
+        : '<span class="tag edited">Changed</span>'
+      : c.status === 'modified'
         ? '<span class="tag edited">Uncommitted</span>'
         : c.status === 'new' && changedFiles.has(c.file) && !local
           ? '<span class="tag new">New</span>'
           : local
             ? '<span class="tag">Edited</span>'
             : ''
-    return `<li class="change${unseen ? ' unseen' : ''}${c.file === state.selected?.file ? ' active' : ''}" data-file="${escapeHtml(c.file)}" data-compare="${c.base ? '1' : ''}">
+    const compare = commit ? (commit.added ? '' : `git:${commit.sha}^`) : (c.base ?? '')
+    const title = commit ? ` title="${escapeHtml(`In “${commit.subject}” · ${ago(commit.at)}`)}"` : ''
+    return `<li class="change${unseen ? ' unseen' : ''}${c.file === state.selected?.file ? ' active' : ''}" data-file="${escapeHtml(c.file)}" data-compare="${escapeHtml(compare)}"${title}>
       <img src="${thumbUrl(state.detail.id, c.file, state.theme, 's', String(Math.round(c.mtime)))}" alt="" loading="lazy">
       <div><p class="change-name">${escapeHtml(c.name)}</p><p class="muted">${pages.size > 1 ? `${escapeHtml(pages.get(c.page) ?? c.page)} · ` : ''}${ago(c.mtime)} ${badge}</p></div>
     </li>`
@@ -667,7 +705,7 @@ sidebar.addEventListener('click', (e) => {
   const side = target.closest('[data-side]') as HTMLElement | null
   if (side) {
     state.sideTab = side.dataset.side as DocState['sideTab']
-    renderSidebar()
+    renderSidebar({ newList: true })
     return
   }
   const group = target.closest('[data-group]') as HTMLElement | null
@@ -683,7 +721,7 @@ sidebar.addEventListener('click', (e) => {
   if (item) {
     const file = item.dataset.file!
     goTo(file)
-    if (item.classList.contains('change') && item.dataset.compare) void openCompare(file)
+    if (item.classList.contains('change') && item.dataset.compare) void openCompare(file, item.dataset.compare)
   }
 })
 sidebar.addEventListener('input', (e) => {

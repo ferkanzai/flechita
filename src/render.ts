@@ -173,7 +173,8 @@ export function renderHtml(project: Project, meta: RenderMeta, body: string, opt
   const pkg = encodeURIComponent(basename(project.dir))
   const base = `/p/${project.id}/files/${pkg}/`
   const v = assetVersion()
-  const width = meta.width ? `body>:first-child{width:${meta.width}px}` : ''
+  // The body too, so a root sized in % (`width:100%`) resolves against the screen's width, not its content's.
+  const width = meta.width ? `body{width:${meta.width}px}body>:first-child{width:${meta.width}px}` : ''
   const height = meta.height ? `body>:first-child{min-height:${meta.height}px}` : ''
   const sets = tokenSetsFor(project, meta).filter((set) => existsSync(tokenSetPath(project, set)))
   const tokens =
