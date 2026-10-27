@@ -14,6 +14,7 @@ export interface PageInfo {
   dir: string
   name: string
   screens: number
+  tokens?: string[]
 }
 
 export interface ScreenInfo {
@@ -27,6 +28,7 @@ export interface ScreenInfo {
   height: number | null
   mtime: number
   measured: { width: number; height: number } | null
+  tokens?: string[]
 }
 
 export interface DocDetail extends DocSummary {

@@ -24,6 +24,7 @@ import {
   initProject,
   ensureScreenIds,
   invalidateScreens,
+  tokensStamp,
   isDocument,
   listPages,
   listScreens,
@@ -200,10 +201,6 @@ function thumbnail(target: ThumbTarget, size: ThumbSize, signal: AbortSignal): P
   return current.done.then(() => path)
 }
 
-function tokensStamp(project: Project) {
-  const path = join(project.dir, 'tokens.css')
-  return existsSync(path) ? Math.round(statSync(path).mtimeMs) : 0
-}
 
 /** The thumbnail of a screen as it is now (or at a version), in a theme. */
 function screenTarget(project: Project, file: string, origin: string, theme: string, version?: string): ThumbTarget | null {
@@ -608,7 +605,8 @@ export function startServer(port = DEFAULT_PORT) {
         if (version) {
           const old = readVersion(project, file, version)
           if (!old) return new Response('No such version', { status: 404 })
-          const meta = { name: old.meta.name ?? file, width: old.meta.width ?? null, height: old.meta.height ?? null }
+          const page = file.includes('/') ? file.slice(0, file.indexOf('/')) : ''
+          const meta = { name: old.meta.name ?? file, width: old.meta.width ?? null, height: old.meta.height ?? null, tokens: old.meta.tokens, page }
           html = renderHtml(project, meta, old.body, { theme, tokensCss: old.tokensCss })
         } else {
           const screen = findScreen(project, file)

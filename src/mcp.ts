@@ -24,6 +24,7 @@ import {
   EASEL_HOME,
   EXTENSION,
   findPage,
+  checkTokenSets,
   findDocuments,
   findElement,
   findScreen,
@@ -31,6 +32,7 @@ import {
   initProject,
   listPages,
   listScreens,
+  listTokenSets,
   loadProject,
   moveScreen,
   newId,
@@ -40,6 +42,9 @@ import {
   registeredProjects,
   resolvePage,
   slugify,
+  TOKEN_SETS_DIR,
+  tokenSetPath,
+  tokenSetsFor,
   updatePage,
   writeScreen,
   type Project,
@@ -168,6 +173,11 @@ function measuredSizes(project: Project): Record<string, { width: number; height
     return {}
   }
 }
+
+const tokensArg = z
+  .array(z.string())
+  .optional()
+  .describe(`Token sets (${TOKEN_SETS_DIR}/<name>.css) on top of tokens.css, e.g. ["campo"]; [] for none. See get_tokens`)
 
 const projectArg = z.string().optional().describe('The .easel document (path or name); only needed when the repository has several')
 
@@ -318,13 +328,16 @@ server.registerTool(
 server.registerTool(
   'list_pages',
   {
-    description: 'The pages of the document, in order, with their folder under screens/ and screen counts.',
+    description: 'The pages of the document, in order, with their folder under screens/, screen counts and token sets.',
     inputSchema: { document: projectArg }
   },
   async ({ document: path }) => {
     const project = cwdProject(path)
     const pages = listPages(project)
-    return text(pages.map((p, i) => `${i + 1}. ${p.name} | folder ${p.dir || '(screens/ itself)'} | ${p.screens} screens`).join('\n') || 'No pages yet.')
+    return text(
+      pages.map((p, i) => `${i + 1}. ${p.name} | folder ${p.dir || '(screens/ itself)'} | ${p.screens} screens${p.tokens?.length ? ` | token sets: ${p.tokens.join(', ')}` : ''}`).join('\n') ||
+        'No pages yet.'
+    )
   }
 )
 
@@ -332,29 +345,38 @@ server.registerTool(
   'create_page',
   {
     description: 'Add a page (one area or flow of the product, e.g. "Onboarding"). Screens go on it with create_screen({ page }) or move_screens.',
-    inputSchema: { name: z.string(), after: z.string().optional().describe('Put it after this page (default: last)'), document: projectArg }
+    inputSchema: {
+      name: z.string(),
+      after: z.string().optional().describe('Put it after this page (default: last)'),
+      tokens: tokensArg.describe('Token sets every screen on the page gets on top of tokens.css, e.g. ["campo"] for a page of one visual style'),
+      document: projectArg
+    }
   },
-  async ({ name, after, document: path }) => {
+  async ({ name, after, tokens, document: path }) => {
     const project = cwdProject(path)
-    const page = createPage(project, name, after)
-    return text(`Created page "${page.name}" (screens/${page.dir}/).`)
+    if (tokens) checkTokenSets(project, tokens)
+    let page = createPage(project, name, after)
+    if (tokens?.length) page = updatePage(project, page.dir, { tokens })
+    return text(`Created page "${page.name}" (screens/${page.dir}/)${page.tokens?.length ? ` with token sets ${page.tokens.join(', ')}` : ''}.`)
   }
 )
 
 server.registerTool(
   'update_page',
   {
-    description: 'Rename a page and/or move it in the page order. The folder keeps its name, so file paths and git history stay.',
+    description: 'Rename a page, move it in the page order, or set the token sets its screens get. The folder keeps its name, so file paths and git history stay.',
     inputSchema: {
       page: z.string().describe('Page name or folder'),
       name: z.string().optional(),
       position: z.number().int().positive().optional().describe('1 is first'),
+      tokens: tokensArg,
       document: projectArg
     }
   },
-  async ({ page, name, position, document: path }) => {
+  async ({ page, name, position, tokens, document: path }) => {
     const project = cwdProject(path)
-    const updated = updatePage(project, page, { name, position })
+    if (tokens) checkTokenSets(project, tokens)
+    const updated = updatePage(project, page, { name, position, tokens })
     const order = listPages(project).map((p) => p.name)
     return text(`Page "${updated.name}" is number ${order.indexOf(updated.name) + 1}: ${order.join(', ')}.`)
   }
@@ -513,17 +535,22 @@ server.registerTool(
       page: z.string().optional().describe('Page (name or folder) when not using `near`; a new name creates the page'),
       x: z.number().optional(),
       y: z.number().optional(),
+      tokens: tokensArg.describe("Token sets for this screen instead of its page's (usually leave it to the page)"),
       document: projectArg
     }
   },
-  async ({ name, html, width, height, near, page, x, y, document: path }) => {
+  async ({ name, html, width, height, near, page, x, y, tokens, document: path }) => {
     const project = cwdProject(path)
+    if (tokens) checkTokenSets(project, tokens)
     const anchor = near ? screenOrThrow(project, near) : undefined
     const pageDir = anchor ? anchor.page : resolvePage(project, page)
     const spot = x !== undefined && y !== undefined ? { x, y } : placeScreen(project, width, height ?? 900, anchor, pageDir)
     const file = freeFileName(project, name, pageDir)
-    writeScreen(project, file, { id: newId(new Set(listScreens(project).map((s) => s.id))), name, x: Math.round(spot.x), y: Math.round(spot.y), width, height: height ?? null }, cleanBody(html))
-    return text(`Created ${rel(project, file)} at ${Math.round(spot.x)},${Math.round(spot.y)}. Call screenshot("${file}") to check it.`)
+    writeScreen(project, file, { id: newId(new Set(listScreens(project).map((s) => s.id))), name, x: Math.round(spot.x), y: Math.round(spot.y), width, height: height ?? null, tokens }, cleanBody(html))
+    const sets = tokenSetsFor(project, { tokens, page: pageDir })
+    return text(
+      `Created ${rel(project, file)} at ${Math.round(spot.x)},${Math.round(spot.y)}${sets.length ? `, with token sets ${sets.join(', ')}` : ''}. Call screenshot("${file}") to check it.`
+    )
   }
 )
 
@@ -539,14 +566,17 @@ server.registerTool(
       x: z.number().optional(),
       y: z.number().optional(),
       html: z.string().optional().describe('New body (one root element)'),
+      tokens: tokensArg.describe("Token sets for this screen instead of its page's; [] to use the page's again"),
       document: projectArg
     }
   },
-  async ({ screen: ref, name, width, height, x, y, html, document: path }) => {
+  async ({ screen: ref, name, width, height, x, y, html, tokens, document: path }) => {
     const { project, screen } = screenTarget(path, ref)
+    if (tokens) checkTokenSets(project, tokens)
     const { meta, body } = readScreen(project, screen)
     const next = {
       ...meta,
+      ...(tokens !== undefined && { tokens }),
       ...(name !== undefined && { name }),
       ...(width !== undefined && { width }),
       ...(height !== undefined && { height }),
@@ -624,26 +654,48 @@ server.registerTool(
 server.registerTool(
   'get_tokens',
   {
-    description: "The project's design tokens (CSS custom properties in design/tokens.css), their theme values, and the Tailwind utilities they map to.",
-    inputSchema: { document: projectArg }
+    description:
+      "The project's design tokens (CSS custom properties in tokens.css), their theme values, the token sets in tokens/ (extra design systems a page opts into, e.g. one per visual style) and the Tailwind utilities they map to. Pass `set` for one set's tokens.",
+    inputSchema: { set: z.string().optional().describe('A token set name, e.g. "campo"'), document: projectArg }
   },
-  async ({ document: path }) => {
+  async ({ set, document: path }) => {
     const project = cwdProject(path)
+    const sets = listTokenSets(project)
+    const describe = (file: string) => {
+      const tokens = parseTokens(readFileSync(file, 'utf8'))
+      const lines = Object.entries(tokens.root).map(([k, v]) => `--${k}: ${v}`)
+      const themed = Object.entries(tokens.themes).map(
+        ([sel, vars]) => `${sel.split(',')[0]!.trim()}: ${Object.entries(vars).map(([k, v]) => `--${k}=${v}`).join(', ')}`
+      )
+      return lines.join('\n') + (themed.length ? `\n\nTheme values:\n${themed.join('\n')}` : '')
+    }
+    const used = (name: string) => {
+      const pages = listPages(project).filter((p) => p.tokens?.includes(name)).map((p) => p.name)
+      const screens = listScreens(project).filter((s) => s.tokens?.includes(name)).length
+      return [pages.length ? `pages ${pages.join(', ')}` : '', screens ? `${screens} screen${screens === 1 ? '' : 's'} of their own` : ''].filter(Boolean).join('; ') || 'not used yet'
+    }
+    const utilities = (names: string[]) =>
+      tailwindTheme(project, undefined, names)
+        .split('\n')
+        .filter((l) => l.startsWith('--'))
+        .map((l) => l.replace(/:.*$/, ''))
+        .join(' ')
+    if (set) {
+      checkTokenSets(project, [set])
+      const file = tokenSetPath(project, set)
+      return text(
+        `Token set "${set}" (${file}), on top of tokens.css for ${used(set)}. Its values override tokens.css where names match.\n${describe(file)}` +
+          `\n\nTailwind theme keys with this set: ${utilities([set])}`
+      )
+    }
     const file = join(project.dir, 'tokens.css')
-    if (!existsSync(file)) return text('The project has no tokens.css yet.')
-    const tokens = parseTokens(readFileSync(file, 'utf8'))
-    const lines = Object.entries(tokens.root).map(([k, v]) => `--${k}: ${v}`)
-    const themed = Object.entries(tokens.themes).map(
-      ([sel, vars]) => `${sel.split(',')[0]!.trim()}: ${Object.entries(vars).map(([k, v]) => `--${k}=${v}`).join(', ')}`
-    )
-    const utilities = tailwindTheme(project)
-      .split('\n')
-      .filter((l) => l.startsWith('--'))
-      .map((l) => l.replace(/:.*$/, ''))
+    const base = existsSync(file) ? `Tokens (${file}):\n${describe(file)}` : 'The project has no tokens.css yet.'
     return text(
-      `Tokens (${file}):\n${lines.join('\n')}` +
-        (themed.length ? `\n\nTheme values:\n${themed.join('\n')}` : '') +
-        `\n\nTailwind theme keys (use as utilities, e.g. --color-primary → bg-primary): ${utilities.join(' ')}`
+      base +
+        `\n\nToken sets (${TOKEN_SETS_DIR}/<name>.css; a page or screen opts in with update_page/create_screen({ tokens })): ${
+          sets.length ? `\n${sets.map((s) => `- ${s}: ${used(s)}`).join('\n')}` : 'none yet. Add one when a page needs its own design system (e.g. a visual style the product offers) without touching tokens.css.'
+        }` +
+        `\n\nTailwind theme keys (use as utilities, e.g. --color-primary → bg-primary): ${utilities([])}`
     )
   }
 )

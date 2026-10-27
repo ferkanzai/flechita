@@ -26,6 +26,8 @@ export interface PageInfo {
   /** Folder under screens/ ('' for screens directly in it). */
   dir: string
   name: string
+  /** Token sets (tokens/<name>.css) its screens get on top of tokens.css. */
+  tokens?: string[]
 }
 
 export interface ProjectConfig {
@@ -47,6 +49,8 @@ export interface ScreenMeta {
   /** A number, or null when the screen sizes to its content. */
   width: number | null
   height: number | null
+  /** Token sets this screen gets on top of tokens.css, instead of its page's. */
+  tokens?: string[]
 }
 
 export interface Screen extends ScreenMeta {
@@ -199,7 +203,8 @@ export function serializeScreen(meta: ScreenMeta, body: string): string {
     x: meta.x,
     y: meta.y,
     width: meta.width,
-    height: meta.height
+    height: meta.height,
+    ...(meta.tokens?.length ? { tokens: meta.tokens } : {})
   })
   return `<!-- easel ${header} -->\n${body.replace(/^\s*\n/, '')}${body.endsWith('\n') ? '' : '\n'}`
 }
@@ -217,8 +222,53 @@ function readScreenFile(project: Project, file: string, page: string): Screen {
     x: meta.x ?? 0,
     y: meta.y ?? 0,
     width: meta.width ?? null,
-    height: meta.height ?? null
+    height: meta.height ?? null,
+    ...(Array.isArray(meta.tokens) && meta.tokens.length ? { tokens: meta.tokens.map(String) } : {})
   }
+}
+
+// ---------------------------------------------------------------------------
+// Token sets: tokens/<name>.css next to tokens.css. A page (or a screen) that names sets gets them
+// on top of tokens.css, so one document can hold several design systems (an app and the styles
+// it offers) while tokens.css stays the product's own.
+
+export const TOKEN_SETS_DIR = 'tokens'
+
+export function listTokenSets(project: Project): string[] {
+  const dir = join(project.dir, TOKEN_SETS_DIR)
+  if (!existsSync(dir)) return []
+  return readdirSync(dir)
+    .filter((f) => f.endsWith('.css'))
+    .map((f) => f.slice(0, -4))
+    .sort()
+}
+
+export function tokenSetPath(project: Project, set: string): string {
+  return join(project.dir, TOKEN_SETS_DIR, `${set}.css`)
+}
+
+/** The sets a screen gets: its own, else its page's. */
+export function tokenSetsFor(project: Project, screen: { tokens?: string[]; page?: string }): string[] {
+  if (screen.tokens?.length) return screen.tokens
+  return project.config.pages?.find((p) => p.dir === screen.page)?.tokens ?? []
+}
+
+/** Changes whenever tokens.css or any token set does. */
+export function tokensStamp(project: Project): string {
+  const files = [join(project.dir, 'tokens.css'), ...listTokenSets(project).map((s) => tokenSetPath(project, s))]
+  return files.map((f) => (existsSync(f) ? Math.round(statSync(f).mtimeMs).toString(36) : '0')).join('.')
+}
+
+/** Throws for sets that have no file, naming the ones there are. */
+export function checkTokenSets(project: Project, sets: string[]): string[] {
+  const known = listTokenSets(project)
+  const missing = sets.filter((s) => !known.includes(s))
+  if (missing.length) {
+    throw new Error(
+      `No token set ${missing.map((s) => `"${s}"`).join(', ')}. ${known.length ? `Sets: ${known.join(', ')}.` : 'There are none yet.'} Create ${TOKEN_SETS_DIR}/<name>.css in ${project.dir} first.`
+    )
+  }
+  return sets
 }
 
 // Listing reads every screen's header; the server lists often, so it keeps the result until its
@@ -483,7 +533,7 @@ function pageOrThrow(project: Project, page: string) {
 
 /** The manifest's page list, with every existing page in it, in the order shown. */
 function pageList(project: Project): PageInfo[] {
-  return listPages(project).map(({ dir, name }) => ({ dir, name }))
+  return listPages(project).map(({ dir, name, tokens }) => ({ dir, name, ...(tokens?.length ? { tokens } : {}) }))
 }
 
 /** Adds a page; `after` is a page to put it after (default: last). */
@@ -501,11 +551,12 @@ export function createPage(project: Project, name: string, after?: string): Page
 }
 
 /** Renames a page (its name; the folder stays, so file paths and git history do too) and/or moves it. */
-export function updatePage(project: Project, page: string, changes: { name?: string; position?: number }): PageInfo {
+export function updatePage(project: Project, page: string, changes: { name?: string; position?: number; tokens?: string[] }): PageInfo {
   const target = pageOrThrow(project, page)
   const pages = pageList(project)
   const i = pages.findIndex((p) => p.dir === target.dir)
-  const entry = { dir: target.dir, name: changes.name ?? target.name }
+  const tokens = changes.tokens ?? pages[i]?.tokens
+  const entry: PageInfo = { dir: target.dir, name: changes.name ?? target.name, ...(tokens?.length ? { tokens } : {}) }
   pages.splice(i, 1)
   const at = changes.position === undefined ? i : Math.max(0, Math.min(pages.length, changes.position - 1))
   pages.splice(at, 0, entry)

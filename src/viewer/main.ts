@@ -697,6 +697,12 @@ function renderPanel() {
         <dt>ID</dt><dd><button class="screen-id" data-act="copy-id" title="Copy id (⌘C), to point an agent at this screen">${escapeHtml(screen.id)}</button></dd>
         ${state.detail.pages.length > 1 ? `<dt>Page</dt><dd>${escapeHtml(page?.name ?? screen.page)}</dd>` : ''}
         <dt>Size</dt><dd>${screen.width ?? 'fits'} × ${screen.height ?? 'fits'}</dd>
+        ${(() => {
+          const sets = screen.tokens?.length ? screen.tokens : (page?.tokens ?? [])
+          return sets.length
+            ? `<dt>Tokens</dt><dd title="tokens.css, then these sets from tokens/${screen.tokens?.length ? ' (set on this screen)' : ' (from its page)'}">${sets.map((s) => `<code>${escapeHtml(s)}</code>`).join(' ')}</dd>`
+            : ''
+        })()}
         <dt>Edited</dt><dd>${ago(screen.mtime)}${change?.status === 'new' ? ' · not committed' : change?.status === 'modified' ? ' · uncommitted changes' : ''}</dd>
       </dl>
       <div class="actions">

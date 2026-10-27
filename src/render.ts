@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 
-import { EASEL_HOME, readScreen, type Project, type Screen } from './project'
+import { EASEL_HOME, readScreen, TOKEN_SETS_DIR, tokenSetPath, tokenSetsFor, type Project, type Screen } from './project'
 
 const ROOT = join(import.meta.dir, '..')
 
@@ -92,10 +92,12 @@ export async function projectFontsCss(project: Project): Promise<string> {
 // Tailwind: screens that use classes get the browser build, themed with the project tokens.
 
 /** `@theme` entries mapping token custom properties to Tailwind's namespaces. */
-export function tailwindTheme(project: Project, tokensCss?: string): string {
+export function tailwindTheme(project: Project, tokensCss?: string, sets: string[] = []): string {
   const path = join(project.dir, 'tokens.css')
-  if (tokensCss === undefined && !existsSync(path)) return ''
-  const tokens = parseTokens(tokensCss ?? readFileSync(path, 'utf8'))
+  const sources = [tokensCss ?? (existsSync(path) ? readFileSync(path, 'utf8') : '')]
+  for (const set of sets) if (existsSync(tokenSetPath(project, set))) sources.push(readFileSync(tokenSetPath(project, set), 'utf8'))
+  if (!sources.some((s) => s.trim())) return ''
+  const tokens = parseTokens(sources.join('\n'))
   const theme = new Map<string, string>()
   const add = (key: string, name: string) => {
     // A token already named like the theme key would point at itself; use its value instead.
@@ -143,6 +145,8 @@ export interface RenderOptions {
   embedded?: boolean
 }
 
+type RenderMeta = { name: string; width: number | null; height: number | null; tokens?: string[]; page?: string }
+
 // In the lowest cascade layer, so Tailwind's utilities (layered too) and inline styles win.
 const RESET = `@layer easel-reset{*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;border:0 solid}
 html,body{background:transparent}
@@ -157,7 +161,7 @@ export function renderScreenHtml(project: Project, screen: Screen, options: Rend
 }
 
 /** A full page for a screen's markup: tokens, fonts, icons inlined, Tailwind when it uses classes. */
-export function renderHtml(project: Project, meta: { name: string; width: number | null; height: number | null }, body: string, options: RenderOptions = {}): string {
+export function renderHtml(project: Project, meta: RenderMeta, body: string, options: RenderOptions = {}): string {
   const usesTailwind = /\bclass="/.test(body)
   const defaults = Object.fromEntries(Object.entries(project.config.themes ?? {}).map(([axis, values]) => [axis, values[0] ?? '']))
   const themeAttrs = Object.entries({ ...defaults, ...options.theme })
@@ -171,10 +175,12 @@ export function renderHtml(project: Project, meta: { name: string; width: number
   const v = assetVersion()
   const width = meta.width ? `body>:first-child{width:${meta.width}px}` : ''
   const height = meta.height ? `body>:first-child{min-height:${meta.height}px}` : ''
+  const sets = tokenSetsFor(project, meta).filter((set) => existsSync(tokenSetPath(project, set)))
   const tokens =
-    options.tokensCss !== undefined
+    (options.tokensCss !== undefined
       ? `<style>${options.tokensCss}</style>`
-      : `<link rel="stylesheet" href="${base}tokens.css?v=${tokensVersion(project)}">`
+      : `<link rel="stylesheet" href="${base}tokens.css?v=${fileVersion(join(project.dir, 'tokens.css'))}">`) +
+    sets.map((set) => `\n<link rel="stylesheet" href="${base}${TOKEN_SETS_DIR}/${encodeURIComponent(set)}.css?v=${fileVersion(tokenSetPath(project, set))}">`).join('')
   return `<!doctype html>
 <html lang="en"${themeAttrs}>
 <head>
@@ -184,7 +190,7 @@ export function renderHtml(project: Project, meta: { name: string; width: number
 <link rel="stylesheet" href="/p/${project.id}/fonts.css">
 ${tokens}
 <style>${RESET}${width}${height}</style>
-${usesTailwind ? `<script src="/_easel/tailwind.js?v=${v}"></script>\n<style type="text/tailwindcss">${tailwindTheme(project, options.tokensCss)}</style>\n` : ''}<script src="/_easel/runtime.js?v=${v}"></script>
+${usesTailwind ? `<script src="/_easel/tailwind.js?v=${v}"></script>\n<style type="text/tailwindcss">${tailwindTheme(project, options.tokensCss, sets)}</style>\n` : ''}<script src="/_easel/runtime.js?v=${v}"></script>
 </head>
 <body>
 ${inlineIcons(body)}
@@ -196,8 +202,7 @@ function escapeHtml(s: string) {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }
 
-function tokensVersion(project: Project): string {
-  const path = join(project.dir, 'tokens.css')
+function fileVersion(path: string): string {
   if (!existsSync(path)) return '0'
   return createHash('sha1').update(readFileSync(path)).digest('hex').slice(0, 8)
 }

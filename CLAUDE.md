@@ -3,7 +3,7 @@
 Designs as HTML files on a live canvas, made by agents over MCP. See README.md for use, GUIDE.md for
 what agents are told about designing (served by the `guide` tool; keep it accurate when tools change).
 
-- `src/project.ts`: `.easel` documents (manifest.json, tokens.css, screens/<page>/*.html with a JSON header line), recents in ~/.easel.
+- `src/project.ts`: `.easel` documents (manifest.json, tokens.css, optional token sets in tokens/<name>.css that pages or screens opt into, screens/<page>/*.html with a JSON header line), recents in ~/.easel.
 - `src/pen/convert.ts`: pen.dev `.pen` → a `.easel` document. `.pen` layout is flexbox; instances are expanded with their overrides; big canvases split into pages.
 - `src/history.ts`: change history from git plus local snapshots the server keeps.
 - `src/render.ts`: a screen → full page (tokens, fonts, inlined Lucide icons, Tailwind when classes are used).

@@ -9,6 +9,7 @@ checking them with screenshots. There is no hidden state: what is in the files i
 design/app.easel/
   manifest.json        name, fonts, theme axes, page order
   tokens.css           design tokens (CSS custom properties), with theme values
+  tokens/campo.css     optional token sets: other design systems pages opt into
   screens/
     onboarding/        a page
       welcome-402.html one screen
@@ -123,6 +124,21 @@ changed, on which pages.
 the default). Screenshot a theme with `screenshot({ theme: { mode: "dark" } })`. A part of a
 screen can force a theme with the attribute, e.g. a dark hero inside a light page:
 `<section data-theme-mode="dark" class="bg-background">`.
+
+## Token sets
+
+`tokens.css` is the product's own design system (often what the app's code is generated
+from), so keep other design systems out of it. When a page needs its own, e.g. each visual style
+a product offers its users, give it a **token set**: `tokens/<name>.css`, written like
+`tokens.css`. Every screen of a page that names the set gets it after `tokens.css`, so its values
+override matching names and add new ones, as variables and as Tailwind utilities
+(`--campo-sage` → `bg-campo-sage`).
+
+- Create the file, then `create_page({ name, tokens: ["campo"] })` or
+  `update_page({ page, tokens: ["campo"] })`. One screen can use other sets with
+  `create_screen`/`update_screen({ tokens })` (`[]` returns it to its page's).
+- `get_tokens` lists the sets and where they are used; `get_tokens({ set: "campo" })` shows one.
+- Inside a set's pages, use its tokens like any others: no raw colour codes.
 
 ## Components
 
