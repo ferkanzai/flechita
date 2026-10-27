@@ -172,6 +172,9 @@ modes and partial ellipses.
 - Change history comes from git (uncommitted edits, recent commits) and from local snapshots the
   server keeps of each screen it sees change (`~/.easel/cache`), so edits can be compared before
   anything is committed.
+- Agents in git worktrees edit their checkout's copy of the document. The copies show as one
+  document (the main checkout's), and its Changes tab lists what each worktree changed since it
+  branched off, committed or not, with each screen comparable to where it started.
 - Easel.app is a small native macOS window (Swift, system WebKit) around the viewer: no bundled
   browser, a few tens of MB of memory.
 

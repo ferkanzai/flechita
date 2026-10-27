@@ -59,7 +59,8 @@ export const SHORTCUTS: { group: string; note?: string; items: Shortcut[] }[] = 
       { keys: [['⌘', 'I']], label: 'Import a .pen file' },
       { keys: [['⌘', 'R']], label: 'Reload' },
       { keys: [['⌃', '⌘', 'F']], label: 'Full screen' },
-      { keys: [['⌘', 'W']], label: 'Close the window' }
+      { keys: [['⌘', 'W']], label: 'Close the open document (on Recent, the window)' },
+      { keys: [['⇧', '⌘', 'W']], label: 'Close the window' }
     ]
   }
 ]

@@ -15,10 +15,11 @@ import {
   type DocDetail,
   type DocSummary,
   type ElementInfo,
-  type ScreenInfo
+  type ScreenInfo,
+  type WorktreeChanges
 } from './api'
 import * as canvas from './canvas'
-import { openSettings, settingsOpen } from './settings'
+import { closeSettings, openSettings, settingsOpen } from './settings'
 import { essentials, keysHtml } from './shortcuts'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
@@ -46,6 +47,8 @@ interface DocState {
   page: string
   theme: Record<string, string>
   changes: Change[] | null
+  /** What the document's copies in other worktrees changed. */
+  worktrees: WorktreeChanges[] | null
   /** Changes newer than this are marked unseen. */
   seenAt: number
   selected: { file: string; element: ElementInfo | null } | null
@@ -74,10 +77,10 @@ canvas.initCanvas(canvasEl, {
 async function start() {
   connectGlobal()
   await loadRecents()
-  tabs = tabs.filter((id) => recents.some((r) => r.id === id))
+  tabs = tabs.filter(known)
   const [hashDoc, ...rest] = location.hash.slice(1).split('/')
   const hashFile = rest.length ? decodeURIComponent(rest.join('/')) : undefined
-  if (hashDoc && recents.some((r) => r.id === hashDoc)) await openDoc(hashDoc, hashFile)
+  if (hashDoc && known(hashDoc)) await openDoc(hashDoc, hashFile)
   else {
     const last = localStorage.getItem('easel:active')
     if (last && tabs.includes(last)) await openDoc(last)
@@ -87,6 +90,11 @@ async function start() {
 
 async function loadRecents() {
   recents = await api<DocSummary[]>('/api/projects')
+}
+
+/** A recent document, or another worktree's copy of one. */
+function known(id: string) {
+  return recents.some((r) => r.id === id || r.copies?.includes(id))
 }
 
 // App-wide requests: an agent or the app asks to show a document.
@@ -127,9 +135,10 @@ function renderTabs() {
       const r = recents.find((x) => x.id === id)
       const state = docs.get(id)
       const name = state?.detail.name ?? r?.name ?? id
+      const branch = state?.detail.worktree
       const unseen = state ? unseenCount(state) : 0
-      return `<div class="tab${id === active ? ' active' : ''}" data-id="${id}" title="${escapeHtml(r?.dir ?? '')}">
-        <span class="tab-name">${escapeHtml(name)}</span>${unseen ? `<span class="tab-dot" title="${unseen} unseen changes"></span>` : ''}
+      return `<div class="tab${id === active ? ' active' : ''}" data-id="${id}" title="${escapeHtml(state?.detail.dir ?? r?.dir ?? '')}">
+        <span class="tab-name">${escapeHtml(name)}</span>${branch ? `<span class="tab-branch">${escapeHtml(branch)}</span>` : ''}${unseen ? `<span class="tab-dot" title="${unseen} unseen changes"></span>` : ''}
         <button class="tab-close" data-close="${id}" aria-label="Close ${escapeHtml(name)}">×</button>
       </div>`
     })
@@ -192,6 +201,7 @@ function renderHome() {
         <div class="doc-meta">
           <h3>${escapeHtml(r.name)}</h3>
           <p class="muted">${r.pageCount > 1 ? `${r.pageCount} pages · ` : ''}${r.screenCount} screen${r.screenCount === 1 ? '' : 's'}${r.modified ? ` · edited ${ago(r.modified)}` : ''}</p>
+          ${r.copies?.length ? `<p class="muted">Also in ${r.copies.length} worktree${r.copies.length === 1 ? '' : 's'}</p>` : ''}
           <p class="path" title="${escapeHtml(r.dir)}">${escapeHtml(r.dir.replace(/^\/Users\/[^/]+/, '~'))}</p>
         </div>
         <button class="doc-remove" data-remove="${r.id}" title="Remove from recents" aria-label="Remove ${escapeHtml(r.name)} from recents">×</button>
@@ -306,6 +316,7 @@ async function openDoc(id: string, file?: string) {
       page: savedPage !== null && pages.includes(savedPage) ? savedPage : (pages[0] ?? ''),
       theme,
       changes: null,
+      worktrees: null,
       seenAt: Number(localStorage.getItem(`easel:seen:${id}`) ?? Date.now()),
       selected: null,
       sideTab: 'screens',
@@ -391,6 +402,7 @@ function connectDoc(id: string) {
   docEvents.onmessage = (e) => {
     const msg = JSON.parse(e.data)
     if (msg.type === 'change') scheduleRefresh(msg.files as string[])
+    if (msg.type === 'worktree-change') scheduleWorktrees()
     if (msg.type === 'focus' && msg.file) void openDoc(id, msg.file)
   }
 }
@@ -434,6 +446,7 @@ async function refresh() {
 }
 
 async function loadChanges(state: DocState) {
+  void loadWorktrees(state)
   try {
     state.changes = await api<Change[]>(`/api/projects/${state.detail.id}/changes`)
   } catch {
@@ -446,8 +459,30 @@ async function loadChanges(state: DocState) {
   }
 }
 
+async function loadWorktrees(state: DocState) {
+  try {
+    state.worktrees = await api<WorktreeChanges[]>(`/api/projects/${state.detail.id}/worktrees`)
+  } catch {
+    state.worktrees = []
+  }
+  if (current() === state) {
+    renderSidebar()
+    renderTabs()
+  }
+}
+
+let worktreeTimer: number | undefined
+function scheduleWorktrees() {
+  clearTimeout(worktreeTimer)
+  worktreeTimer = window.setTimeout(() => {
+    const state = current()
+    if (state) void loadWorktrees(state)
+  }, 400)
+}
+
 function unseenCount(state: DocState) {
-  return changedScreens(state).filter((c) => c.mtime > state.seenAt).length
+  const elsewhere = (state.worktrees ?? []).flatMap((w) => w.changes).filter((c) => c.mtime > state.seenAt).length
+  return changedScreens(state).filter((c) => c.mtime > state.seenAt).length + elsewhere
 }
 
 function markSeen(state: DocState) {
@@ -575,17 +610,58 @@ function changesList(state: DocState) {
     </li>`
   }
   const unseen = unseenCount(state)
+  const worktrees = worktreeLists(state, pages)
   return `<div class="side-scroll">
-      <div class="changes-head"><strong>Changed</strong>${unseen ? `<button class="link" data-act="seen">Mark ${unseen} seen</button>` : `<span class="muted">${changed.length}</span>`}</div>
+      ${worktrees}
+      <div class="changes-head${worktrees ? ' worktree-head' : ''}"><strong>Changed${worktrees ? ' here' : ''}</strong>${unseen ? `<button class="link" data-act="seen">Mark ${unseen} seen</button>` : `<span class="muted">${changed.length}</span>`}</div>
       ${changed.length ? `<ul class="changes">${changed.map(row).join('')}</ul>` : '<p class="hint changes-empty">Nothing yet. Edits show up here as an agent makes them, with the version before each one to compare with.</p>'}
       ${recent.length ? `<div class="changes-head"><strong>Recently edited</strong></div><ul class="changes">${recent.map(row).join('')}</ul>` : ''}
     </div>`
+}
+
+/** What agents changed in this document's copies in other worktrees, since each branched off. */
+function worktreeLists(state: DocState, pages: Map<string, string>) {
+  const tag = { new: '<span class="tag new">New</span>', modified: '<span class="tag edited">Changed</span>', deleted: '<span class="tag deleted">Deleted</span>' }
+  const lists = (state.worktrees ?? [])
+    .map((w) => {
+      const rows = w.changes
+        .map((c) => {
+          const thumb =
+            c.status === 'deleted' && w.base
+              ? thumbUrl(w.id, c.file, state.theme, 's', w.base, `git:${w.base}`)
+              : thumbUrl(w.id, c.file, state.theme, 's', String(Math.round(c.mtime)))
+          return `<li class="change${c.mtime > state.seenAt ? ' unseen' : ''}" data-wt="${w.id}" data-wt-file="${escapeHtml(c.file)}">
+            <img src="${thumb}" alt="" loading="lazy">
+            <div><p class="change-name">${escapeHtml(c.name)}</p><p class="muted">${pages.size > 1 && pages.has(c.page) ? `${escapeHtml(pages.get(c.page)!)} · ` : ''}${c.mtime ? `${ago(c.mtime)} ` : ''}${tag[c.status]}</p></div>
+          </li>`
+        })
+        .join('')
+      const other = w.other.length ? `<p class="hint worktree-other">Also changed: ${w.other.map((f) => `<code>${escapeHtml(f)}</code>`).join(', ')}</p>` : ''
+      const collapsed = state.collapsed.has(`wt:${w.id}`)
+      return `<div class="group worktree${collapsed ? ' collapsed' : ''}">
+          <div class="worktree-bar" title="${escapeHtml(w.dir)}">
+            <button class="group-head" data-group="wt:${w.id}"><span class="chev"></span><span class="branch">${escapeHtml(w.label)}</span><span class="count">${w.changes.length || ''}</span></button>
+            <button class="link" data-wt-open="${w.id}" title="Open this worktree's copy in a tab">Open</button>
+          </div>
+          ${collapsed ? '' : `${rows ? `<ul class="changes">${rows}</ul>` : ''}${other}`}
+        </div>`
+    })
+    .join('')
+  return lists ? `<div class="changes-head" title="What agents changed in this document's copy in each worktree, since it branched off"><strong>Other worktrees</strong></div>${lists}` : ''
 }
 
 sidebar.addEventListener('click', (e) => {
   const state = current()
   if (!state) return
   const target = e.target as HTMLElement
+  const wtOpen = target.closest('[data-wt-open]') as HTMLElement | null
+  if (wtOpen) return void openDoc(wtOpen.dataset.wtOpen!)
+  const wt = target.closest('[data-wt-file]') as HTMLElement | null
+  if (wt) {
+    const file = wt.dataset.wtFile!
+    if (state.detail.screens.some((s) => s.file === file)) goTo(file)
+    return void openWorktreeCompare(wt.dataset.wt!, file)
+  }
   const page = target.closest('[data-page]') as HTMLElement | null
   if (page) return setPage(page.dataset.page!)
   const side = target.closest('[data-side]') as HTMLElement | null
@@ -783,26 +859,94 @@ async function openCompare(file: string, version?: string) {
     return
   }
   const stamp = String(Math.round(change.mtime))
-  const before = thumbUrl(active, file, state.theme, 'l', stamp, base)
-  const after = thumbUrl(active, file, state.theme, 'l', stamp)
-  const label = change.versions.find((v) => v.id === base)?.label ?? 'Earlier'
-  compareEl.hidden = false
-  compareEl.innerHTML = `
+  await showCompare({
+    title: change.name,
+    choices: change.versions.map((v) => ({ value: v.id, label: `${v.label}${v.at ? ` · ${ago(v.at)}` : ''}` })),
+    chosen: base,
+    onChoose: (v) => void openCompare(file, v),
+    before: { src: thumbUrl(active, file, state.theme, 'l', stamp, base), label: change.versions.find((v) => v.id === base)?.label ?? 'Earlier' },
+    after: { src: thumbUrl(active, file, state.theme, 'l', stamp), label: 'Now' }
+  })
+}
+
+/**
+ * A screen as another worktree has it, next to where that worktree started from (or to this
+ * document's copy now).
+ */
+async function openWorktreeCompare(copyId: string, file: string, against: 'base' | 'here' = 'base') {
+  const state = current()
+  const w = state?.worktrees?.find((x) => x.id === copyId)
+  const change = w?.changes.find((c) => c.file === file)
+  if (!state || !w || !change) return
+  const here = state.detail.screens.find((s) => s.file === file)
+  const theirs = change.status === 'deleted' ? null : thumbUrl(w.id, file, state.theme, 'l', String(Math.round(change.mtime)))
+  const choices = [
+    ...(w.base && change.status !== 'new' ? [{ value: 'base', label: 'Before, where the worktree started' }] : []),
+    ...(here ? [{ value: 'here', label: `${state.detail.worktree ?? 'This copy'} now` }] : [])
+  ]
+  const chosen = choices.some((c) => c.value === against) ? against : (choices[0]?.value ?? 'base')
+  const before =
+    chosen === 'here' && here
+      ? { src: thumbUrl(active, file, state.theme, 'l', String(Math.round(here.mtime))), label: `${state.detail.worktree ?? 'This copy'} now` }
+      : { src: change.status === 'new' || !w.base ? null : thumbUrl(w.id, file, state.theme, 'l', w.base, `git:${w.base}`), label: 'Before' }
+  await showCompare({
+    title: `${change.name} · ${w.label}`,
+    choices,
+    chosen,
+    onChoose: (v) => void openWorktreeCompare(copyId, file, v as 'base' | 'here'),
+    before,
+    after: { src: theirs, label: `In ${w.label}` },
+    missing: change.status === 'new' ? `New in ${w.label}` : change.status === 'deleted' ? `Deleted in ${w.label}` : undefined
+  })
+}
+
+interface CompareOptions {
+  title: string
+  choices: { value: string; label: string }[]
+  chosen: string
+  onChoose: (value: string) => void
+  before: { src: string | null; label: string }
+  after: { src: string | null; label: string }
+  /** Said instead of a diff when one side does not exist. */
+  missing?: string
+}
+
+async function showCompare(o: CompareOptions) {
+  const single = !o.before.src || !o.after.src
+  const bar = `
     <div class="compare-bar">
-      <div class="compare-title"><strong>${escapeHtml(change.name)}</strong>
-        <select id="compare-version" class="select">${change.versions.map((v) => `<option value="${escapeHtml(v.id)}"${v.id === base ? ' selected' : ''}>${escapeHtml(v.label)}${v.at ? ` · ${ago(v.at)}` : ''}</option>`).join('')}</select>
+      <div class="compare-title"><strong>${escapeHtml(o.title)}</strong>
+        ${o.choices.length ? `<select id="compare-version" class="select">${o.choices.map((c) => `<option value="${escapeHtml(c.value)}"${c.value === o.chosen ? ' selected' : ''}>${escapeHtml(c.label)}</option>`).join('')}</select>` : ''}
       </div>
-      <div class="seg compact">
+      ${single ? '' : `<div class="seg compact">
         ${(['side', 'swipe', 'diff'] as const).map((m) => `<button data-mode="${m}" aria-selected="${m === compareMode}">${{ side: 'Side by side', swipe: 'Swipe', diff: 'Highlight' }[m]}</button>`).join('')}
-      </div>
+      </div>`}
       <span id="compare-summary" class="muted"></span>
       <button class="icon-button" data-act="close-compare" aria-label="Close comparison" title="Close (Esc)">×</button>
-    </div>
+    </div>`
+  compareEl.hidden = false
+  const choose = () =>
+    compareEl.querySelector<HTMLSelectElement>('#compare-version')?.addEventListener('change', (e) => o.onChoose((e.target as HTMLSelectElement).value))
+  if (single) {
+    // One side does not exist (a screen added or deleted): show the other on its own.
+    const side = o.after.src ? o.after : o.before
+    compareEl.innerHTML = `${bar}
+      <div class="compare-body mode-side single">
+        <figure><figcaption>${escapeHtml(side.label)}</figcaption><div class="cmp-frame"><img src="${side.src}" alt=""></div></figure>
+      </div>`
+    $<HTMLSpanElement>('compare-summary').textContent = o.missing ?? 'Nothing to compare with'
+    choose()
+    return
+  }
+  compareEl.innerHTML = `${bar}
     <div class="compare-body mode-${compareMode}">
-      <figure class="cmp-before"><figcaption>${escapeHtml(label)}</figcaption><div class="cmp-frame"><img id="cmp-before" crossorigin="anonymous" alt=""></div></figure>
-      <figure class="cmp-after"><figcaption>Now</figcaption><div class="cmp-frame"><img id="cmp-after" crossorigin="anonymous" alt=""><canvas id="cmp-diff"></canvas><div id="cmp-swipe" class="cmp-swipe"><img id="cmp-before-2" crossorigin="anonymous" alt=""></div></div></figure>
+      <figure class="cmp-before"><figcaption>${escapeHtml(o.before.label)}</figcaption><div class="cmp-frame"><img id="cmp-before" crossorigin="anonymous" alt=""></div></figure>
+      <figure class="cmp-after"><figcaption>${escapeHtml(o.after.label)}</figcaption><div class="cmp-frame"><img id="cmp-after" crossorigin="anonymous" alt=""><canvas id="cmp-diff"></canvas><div id="cmp-swipe" class="cmp-swipe"><img id="cmp-before-2" crossorigin="anonymous" alt=""></div></div></figure>
       <input id="cmp-range" class="cmp-range" type="range" min="0" max="100" value="50" aria-label="Swipe between versions">
     </div>`
+  choose()
+  const before = o.before.src!
+  const after = o.after.src!
   const imgBefore = $<HTMLImageElement>('cmp-before')
   const imgAfter = $<HTMLImageElement>('cmp-after')
   const imgBefore2 = $<HTMLImageElement>('cmp-before-2')
@@ -828,7 +972,6 @@ async function openCompare(file: string, version?: string) {
   const setSwipe = () => (swipe.style.clipPath = `inset(0 ${100 - Number(range.value)}% 0 0)`)
   range.addEventListener('input', setSwipe)
   setSwipe()
-  $<HTMLSelectElement>('compare-version').addEventListener('change', (e) => void openCompare(file, (e.target as HTMLSelectElement).value))
 }
 
 /** Marks the pixels that differ and returns how many separate areas changed. */
@@ -1040,6 +1183,22 @@ $('toggle-panel').addEventListener('click', togglePanel)
 $('open-settings').addEventListener('click', () => openSettings())
 // The app's Settings… menu item (⌘,) calls this.
 ;(window as any).easelSettings = () => openSettings()
+// The app's ⌘W: closes the innermost open thing; false when there is none, so the app closes the window.
+;(window as any).easelClose = (): boolean => {
+  if (settingsOpen()) {
+    closeSettings()
+    return true
+  }
+  if (!compareEl.hidden) {
+    closeCompare()
+    return true
+  }
+  if (active !== 'home') {
+    closeTab(active)
+    return true
+  }
+  return false
+}
 if (localStorage.getItem('easel:panel') === 'hidden') panel.hidden = true
 $('toggle-panel').setAttribute('aria-pressed', String(!panel.hidden))
 zoomButton.addEventListener('click', () => canvas.fitAll())

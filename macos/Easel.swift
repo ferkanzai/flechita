@@ -59,6 +59,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     window.center()
     window.setFrameAutosaveName("EaselMain")
     window.tabbingMode = .disallowed
+    // Closing only hides it: the Dock icon brings the same window back.
+    window.isReleasedWhenClosed = false
     window.makeKeyAndOrderFront(nil)
     titleObservation = webView.observe(\.title, options: [.new]) { [weak self] view, _ in
       MainActor.assumeIsolated {
@@ -267,6 +269,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     webView.evaluateJavaScript("window.easelSettings && window.easelSettings()", completionHandler: nil)
   }
 
+  /** ⌘W: closes what is open in the viewer (a dialog, a comparison, a document tab); on the home screen, the window. */
+  @objc func closeTab(_ sender: Any?) {
+    guard window.isKeyWindow else {
+      NSApp.keyWindow?.performClose(sender)
+      return
+    }
+    webView.evaluateJavaScript("window.easelClose ? window.easelClose() : false") { [weak self] result, _ in
+      MainActor.assumeIsolated {
+        if (result as? Bool) != true { self?.window.performClose(sender) }
+      }
+    }
+  }
+
   @objc func reload(_ sender: Any?) {
     Task { await connect() }
   }
@@ -337,7 +352,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     file.addItem(.separator())
     file.addItem(withTitle: "Open in Browser", action: #selector(openInBrowser(_:)), keyEquivalent: "")
     file.addItem(.separator())
-    file.addItem(withTitle: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+    file.addItem(withTitle: "Close Tab", action: #selector(closeTab(_:)), keyEquivalent: "w")
+    let closeWindow = file.addItem(withTitle: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+    closeWindow.keyEquivalentModifierMask = [.command, .shift]
     main.addItem(submenu: file, title: "File")
 
     let edit = NSMenu(title: "Edit")

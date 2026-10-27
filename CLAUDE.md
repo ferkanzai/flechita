@@ -6,6 +6,7 @@ what agents are told about designing (served by the `guide` tool; keep it accura
 - `src/project.ts`: `.easel` documents (manifest.json, tokens.css, optional token sets in tokens/<name>.css that pages or screens opt into, screens/<page>/*.html with a JSON header line), recents in ~/.easel.
 - `src/pen/convert.ts`: pen.dev `.pen` → a `.easel` document. `.pen` layout is flexbox; instances are expanded with their overrides; big canvases split into pages.
 - `src/history.ts`: change history from git plus local snapshots the server keeps.
+- `src/worktrees.ts`: one document across git worktrees: copies are grouped on the home screen (the main checkout's stands for them) and what each worktree changed since it branched off is listed under Changes.
 - `src/render.ts`: a screen → full page (tokens, fonts, inlined Lucide icons, Tailwind when classes are used).
 - `src/runtime/screen.js`: runs inside screens (shader fills, path fitting, size reports, element picking).
 - `src/server.ts` + `src/viewer/` (main.ts: home, tabs, sidebar, inspector, compare; canvas.ts: the canvas): the viewer and its API. `src/mcp.ts`: the agent tools. `src/cli.ts`: the `easel` command.

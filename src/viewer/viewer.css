@@ -827,6 +827,64 @@ code {
   color: #92400e;
 }
 
+.tag.deleted {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.worktree-head {
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.worktree-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.worktree-bar .group-head {
+  flex: 1;
+  min-width: 0;
+}
+
+.worktree-bar .branch {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.worktree-bar .link {
+  flex-shrink: 0;
+  padding: 0 6px;
+}
+
+.worktree-other {
+  margin: 2px 8px 8px 24px;
+}
+
+.branch,
+.tab-branch {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 500;
+}
+
+.tab-branch {
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 110px;
+  overflow: hidden;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--line);
+  color: var(--ink-2);
+  font-size: 10.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* -- canvas */
 
 .canvas {
@@ -1221,6 +1279,10 @@ pre.snippet {
 
 .cmp-range {
   display: none;
+}
+
+.compare-body.single .cmp-frame img {
+  max-width: min(900px, 80vw);
 }
 
 /* Side by side: both, no overlay. */

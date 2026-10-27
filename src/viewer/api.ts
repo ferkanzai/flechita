@@ -8,6 +8,18 @@ export interface DocSummary {
   pageCount: number
   modified: number
   preview: string | null
+  /** The same document in other worktrees of its repository, listed with this one. */
+  copies?: string[]
+}
+
+export interface WorktreeChanges {
+  id: string
+  dir: string
+  label: string
+  branch: string | null
+  base: string | null
+  changes: { file: string; name: string; page: string; status: 'new' | 'modified' | 'deleted'; mtime: number }[]
+  other: string[]
 }
 
 export interface PageInfo {
@@ -32,6 +44,8 @@ export interface ScreenInfo {
 }
 
 export interface DocDetail extends DocSummary {
+  /** The branch of the worktree this copy is in; null in the main checkout. */
+  worktree: string | null
   pages: PageInfo[]
   screens: ScreenInfo[]
 }

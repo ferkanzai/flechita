@@ -38,6 +38,7 @@ import {
   type Project
 } from './project'
 import { parseTokens, projectFontsCss, renderHtml, renderScreenHtml, RUNTIME_JS, TAILWIND_JS } from './render'
+import { familyKey, mainCopy, worktreeChanges, worktreeCopies, worktreeLabel } from './worktrees'
 
 export interface Selection {
   project: string
@@ -330,6 +331,12 @@ function watchProject(project: Project): Watched {
       }
       warm(project, origin)
       broadcast(project, { type: 'change', files })
+      // Viewers of the same document in another worktree list this copy's changes too.
+      const family = familyKey(project)
+      for (const id of watched.keys()) {
+        const other = id !== project.id ? projectById(id) : undefined
+        if (other && familyKey(other) === family) broadcast(other, { type: 'worktree-change', id: project.id })
+      }
     }, 150)
   })
   const entry = { watcher, clients: new Set<ReadableStreamDefaultController>(), contents }
@@ -385,6 +392,31 @@ function summary(p: Project & { opened?: string }) {
   }
 }
 
+/**
+ * The recent documents, each once: copies of one document in several worktrees of a repository
+ * become one entry, the main checkout's copy, which lists what the others changed.
+ */
+function recentDocuments() {
+  const groups = new Map<string, (Project & { opened?: string })[]>()
+  for (const p of registeredProjects()) {
+    const key = familyKey(p)
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key)!.push(p)
+  }
+  return [...groups.values()].map((members) => {
+    const main = mainCopy(members[0]!)
+    const shown = members.find((m) => m.id === main?.id) ?? (main ? { ...main, opened: members[0]!.opened } : members[0]!)
+    const others = members.filter((m) => m.id !== shown.id)
+    const s = summary(shown)
+    return {
+      ...s,
+      opened: members[0]!.opened,
+      modified: Math.max(s.modified, ...others.map((o) => listScreens(o).reduce((a, x) => Math.max(a, x.mtime), 0))),
+      copies: others.map((o) => o.id)
+    }
+  })
+}
+
 function agentsReport() {
   const live = liveSessions()
   const activity = agentActivity()
@@ -417,7 +449,7 @@ export function startServer(port = DEFAULT_PORT) {
       '/': viewer,
       '/api/health': () => json({ ok: true, app: 'easel', pid: process.pid, version: CODE_VERSION }),
 
-      '/api/projects': () => json(registeredProjects().map(summary)),
+      '/api/projects': () => json(recentDocuments()),
 
       // Settings: the agents easel is added to, usage stats, and about.
       '/api/agents': () => json(agentsReport()),
@@ -525,6 +557,7 @@ export function startServer(port = DEFAULT_PORT) {
           const measured = sizes(project)
           return json({
             ...summary(project),
+            worktree: worktreeLabel(project),
             pages: listPages(project),
             screens: listScreens(project).map((s) => {
               const m = measured[s.file]
@@ -541,6 +574,24 @@ export function startServer(port = DEFAULT_PORT) {
         const project = withProject(req.params.pid)
         if (project instanceof Response) return project
         return json(listChanges(project))
+      },
+      // What the document's copies in other worktrees changed since they branched off.
+      '/api/projects/:pid/worktrees': (req) => {
+        const project = withProject(req.params.pid)
+        if (project instanceof Response) return project
+        const copies = worktreeCopies(project)
+        const main = copies.find((c) => c.main)
+        if (!main) return json([])
+        return json(
+          copies
+            .filter((c) => !c.main && c.id !== project.id)
+            .map((c) => {
+              const copy = projectById(c.id)
+              if (copy) watchProject(copy)
+              return worktreeChanges(c, main.head)
+            })
+            .filter((c) => c.changes.length || c.other.length)
+        )
       },
       '/api/projects/:pid/sizes': {
         POST: async (req) => {

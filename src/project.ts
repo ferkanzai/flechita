@@ -524,9 +524,18 @@ export function forgetProject(id: string): void {
   writeRecents(readRecents().filter((r) => projectId(r.path) !== id))
 }
 
+/** Documents found without being opened (another worktree's copy), so they can be shown by id. */
+const discovered = new Map<string, string>()
+
+export function discoverProject(dir: string): Project {
+  const project = loadProject(dir)
+  discovered.set(project.id, project.dir)
+  return project
+}
+
 export function projectById(id: string): Project | undefined {
-  const found = readRecents().find((r) => projectId(r.path) === id && isDocument(r.path))
-  return found ? loadProject(found.path) : undefined
+  const found = readRecents().find((r) => projectId(r.path) === id && isDocument(r.path))?.path ?? discovered.get(id)
+  return found && isDocument(found) ? loadProject(found) : undefined
 }
 
 // ---------------------------------------------------------------------------
