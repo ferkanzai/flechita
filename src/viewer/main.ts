@@ -774,9 +774,10 @@ function renderPanel() {
         ${state.detail.pages.length > 1 ? `<dt>Page</dt><dd>${escapeHtml(page?.name ?? screen.page)}</dd>` : ''}
         <dt>Size</dt><dd>${screen.width ?? 'fits'} × ${screen.height ?? 'fits'}</dd>
         ${(() => {
-          const sets = screen.tokens?.length ? screen.tokens : (page?.tokens ?? [])
+          const sets = screen.tokens ?? page?.tokens ?? []
+          if (screen.tokens && !sets.length && page?.tokens?.length) return `<dt>Tokens</dt><dd title="Set on this screen instead of its page's sets">tokens.css only</dd>`
           return sets.length
-            ? `<dt>Tokens</dt><dd title="tokens.css, then these sets from tokens/${screen.tokens?.length ? ' (set on this screen)' : ' (from its page)'}">${sets.map((s) => `<code>${escapeHtml(s)}</code>`).join(' ')}</dd>`
+            ? `<dt>Tokens</dt><dd title="tokens.css, then these sets from tokens/${screen.tokens ? ' (set on this screen)' : ' (from its page)'}">${sets.map((s) => `<code>${escapeHtml(s)}</code>`).join(' ')}</dd>`
             : ''
         })()}
         <dt>Edited</dt><dd>${ago(screen.mtime)}${change?.status === 'new' ? ' · not committed' : change?.status === 'modified' ? ' · uncommitted changes' : ''}</dd>

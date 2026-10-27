@@ -148,6 +148,90 @@ async function layoutIssues(page: Page): Promise<string[]> {
       const text = (el as HTMLElement).innerText?.trim().replace(/\s+/g, ' ').slice(0, 40)
       return `<${el.tagName.toLowerCase()}>${name ? ` in "${name}"` : ''}${text ? ` "${text}"` : ''}`
     }
+    // Text against the colour behind it, by WCAG AA (4.5:1, 3:1 for large text). Text over an
+    // image, a gradient, a shader or anything else laid over its box has no one background colour,
+    // so it is left alone, like disabled and hidden text.
+    const contrastIssues = (root: HTMLElement, label: (el: Element) => string): string[] => {
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = 1
+      const ctx = canvas.getContext('2d', { willReadFrequently: true })!
+      // The canvas parses any CSS colour (oklch, color-mix, …) into sRGB.
+      const rgba = (color: string): [number, number, number, number] => {
+        ctx.clearRect(0, 0, 1, 1)
+        ctx.fillStyle = 'transparent'
+        ctx.fillStyle = color
+        ctx.fillRect(0, 0, 1, 1)
+        const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data
+        return [r!, g!, b!, a! / 255]
+      }
+      const over = (top: number[], bottom: number[]) => [0, 1, 2].map((i) => top[i]! * top[3]! + bottom[i]! * (1 - top[3]!)).concat(1)
+      const luminance = (c: number[]) => {
+        const [r, g, b] = c.slice(0, 3).map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4))
+        return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
+      }
+      const hex = (c: number[]) => `#${c.slice(0, 3).map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`
+      const overlaps = (a: DOMRect, b: DOMRect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+      // The text colour (with the fading of plain wrappers) and the solid colour behind it, or null.
+      const colours = (el: HTMLElement, box: DOMRect): { text: number[]; back: number[] } | null => {
+        const style = getComputedStyle(el)
+        const text = rgba(style.webkitTextFillColor || style.color)
+        const layers: number[][] = []
+        let fade = 1
+        for (let a: HTMLElement | null = el; a; a = a.parentElement) {
+          const s = getComputedStyle(a)
+          if (s.backgroundImage !== 'none' || s.mixBlendMode !== 'normal' || s.filter !== 'none') return null
+          // Something positioned over or under the text (a photo, a shader canvas, an overlay).
+          for (const child of a.children) {
+            if (child.contains(el) || child === el) continue
+            const cs = getComputedStyle(child)
+            if (cs.position !== 'absolute' && cs.position !== 'fixed' && child.tagName !== 'CANVAS' && child.tagName !== 'VIDEO') continue
+            if (cs.display !== 'none' && cs.visibility !== 'hidden' && overlaps(child.getBoundingClientRect(), box)) return null
+          }
+          const bg = rgba(s.backgroundColor)
+          const opacity = Number(s.opacity)
+          if (bg[3] > 0) {
+            if (opacity < 1) return null
+            layers.push(bg)
+            if (bg[3] >= 1) break
+          } else fade *= opacity
+          // Screens render on white.
+          if (a === root) {
+            layers.push([255, 255, 255, 1])
+            break
+          }
+        }
+        const back = layers.reduceRight((below, layer) => over(layer, below))
+        return { text: [text[0], text[1], text[2], text[3] * fade], back }
+      }
+      // One line per colour pair: a palette problem shows up once, with where it is.
+      const found = new Map<string, { ratio: number; needed: number; texts: string[] }>()
+      for (const el of root.querySelectorAll<HTMLElement>('*')) {
+        if (el.closest('svg, [aria-hidden="true"], [disabled], [aria-disabled="true"]')) continue
+        if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim())) continue
+        const style = getComputedStyle(el)
+        const box = el.getBoundingClientRect()
+        if (box.width === 0 || box.height === 0 || style.visibility === 'hidden') continue
+        const c = colours(el, box)
+        if (!c || c.text[3]! < 0.1) continue
+        const shown = over(c.text, c.back)
+        const [hi, lo] = [luminance(shown), luminance(c.back)].sort((x, y) => y - x)
+        const ratio = (hi! + 0.05) / (lo! + 0.05)
+        const size = parseFloat(style.fontSize)
+        const needed = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700) ? 3 : 4.5
+        if (ratio >= needed) continue
+        const key = `${hex(shown)} on ${hex(c.back)}`
+        const pair = found.get(key) ?? found.set(key, { ratio, needed, texts: [] }).get(key)!
+        pair.needed = Math.max(pair.needed, needed)
+        pair.texts.push(label(el))
+      }
+      return [...found]
+        .slice(0, 8)
+        .map(([key, { ratio, needed, texts }]) => {
+          const more = texts.length > 3 ? `, and ${texts.length - 3} more` : ''
+          // Rounded down, so 4.49 does not read as passing 4.5.
+          return `Low contrast ${Math.floor(ratio * 10) / 10}:1 (needs ${needed}:1), ${key}: ${texts.slice(0, 3).join(', ')}${more}`
+        })
+    }
     let outside = 0
     let clipped = 0
     for (const el of root.querySelectorAll<HTMLElement>('*')) {
@@ -189,6 +273,7 @@ async function layoutIssues(page: Page): Promise<string[]> {
         }
       }
     }
+    issues.push(...contrastIssues(root, label))
     for (const img of root.querySelectorAll('img')) if (!img.complete || img.naturalWidth === 0) issues.push(`Image did not load: ${img.getAttribute('src')}`)
     for (const icon of root.querySelectorAll('i[data-icon]')) if (!icon.querySelector('svg')) issues.push(`Unknown icon "${icon.getAttribute('data-icon')}"`)
     return issues

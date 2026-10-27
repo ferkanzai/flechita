@@ -380,7 +380,8 @@ server.registerTool(
     if (tokens) checkTokenSets(project, tokens)
     const updated = updatePage(project, page, { name, position, tokens })
     const order = listPages(project).map((p) => p.name)
-    return text(`Page "${updated.name}" is number ${order.indexOf(updated.name) + 1}: ${order.join(', ')}.`)
+    const sets = updated.tokens?.length ? `token sets ${updated.tokens.join(', ')}` : 'no token sets (tokens.css only)'
+    return text(`Page "${updated.name}" is number ${order.indexOf(updated.name) + 1} (${order.join(', ')}), with ${sets}.`)
   }
 )
 
@@ -537,7 +538,7 @@ server.registerTool(
       page: z.string().optional().describe('Page (name or folder) when not using `near`; a new name creates the page'),
       x: z.number().optional(),
       y: z.number().optional(),
-      tokens: tokensArg.describe("Token sets for this screen instead of its page's (usually leave it to the page)"),
+      tokens: tokensArg.describe("Token sets for this screen instead of its page's, [] for tokens.css only (usually leave it out: the page's)"),
       document: projectArg
     }
   },
@@ -551,7 +552,7 @@ server.registerTool(
     writeScreen(project, file, { id: newId(new Set(listScreens(project).map((s) => s.id))), name, x: Math.round(spot.x), y: Math.round(spot.y), width, height: height ?? null, tokens }, cleanBody(html))
     const sets = tokenSetsFor(project, { tokens, page: pageDir })
     return text(
-      `Created ${rel(project, file)} at ${Math.round(spot.x)},${Math.round(spot.y)}${sets.length ? `, with token sets ${sets.join(', ')}` : ''}. Call screenshot("${file}") to check it.`
+      `Created ${rel(project, file)} at ${Math.round(spot.x)},${Math.round(spot.y)}${sets.length ? `, with token sets ${sets.join(', ')}` : tokens ? ', with tokens.css only' : ''}. Call screenshot("${file}") to check it.`
     )
   }
 )
@@ -568,7 +569,9 @@ server.registerTool(
       x: z.number().optional(),
       y: z.number().optional(),
       html: z.string().optional().describe('New body (one root element)'),
-      tokens: tokensArg.describe("Token sets for this screen instead of its page's; [] to use the page's again"),
+      tokens: tokensArg
+        .nullable()
+        .describe("Token sets for this screen instead of its page's, [] for tokens.css only, null to use the page's again"),
       document: projectArg
     }
   },
@@ -576,9 +579,10 @@ server.registerTool(
     const { project, screen } = screenTarget(path, ref)
     if (tokens) checkTokenSets(project, tokens)
     const { meta, body } = readScreen(project, screen)
+    const { tokens: _, ...rest } = meta
     const next = {
-      ...meta,
-      ...(tokens !== undefined && { tokens }),
+      ...(tokens === null ? rest : meta),
+      ...(tokens && { tokens }),
       ...(name !== undefined && { name }),
       ...(width !== undefined && { width }),
       ...(height !== undefined && { height }),
@@ -586,7 +590,9 @@ server.registerTool(
       ...(y !== undefined && { y: Math.round(y) })
     }
     writeScreen(project, screen.file, next, html !== undefined ? cleanBody(html) : body)
-    return text(`Updated ${rel(project, screen.file)}.`)
+    const sets = tokenSetsFor(project, { tokens: next.tokens, page: screen.page })
+    const setsNote = tokens === undefined ? '' : ` It gets ${sets.length ? `token sets ${sets.join(', ')}` : 'tokens.css only'}${next.tokens ? '' : ", its page's"}.`
+    return text(`Updated ${rel(project, screen.file)}.${setsNote}`)
   }
 )
 
@@ -622,7 +628,7 @@ server.registerTool(
 server.registerTool(
   'screenshot',
   {
-    description: 'Render a screen (or one element of it) and return the image with a report of layout problems: overflow, cut-off text, unknown icons, missing images, errors. Call after every change. `save_to` also writes the PNG to a file.',
+    description: 'Render a screen (or one element of it) and return the image with a report of problems: overflow, cut-off text, low text contrast, unknown icons, missing images, errors. Call after every change. `save_to` also writes the PNG to a file; the reply has the rendered page\'s URL for measuring anything else.',
     inputSchema: {
       screen: z.string().describe('File, id or name of a screen, or an element id (data-id) to capture just that element'),
       selector: z.string().optional().describe('CSS selector of one element to capture'),
@@ -647,7 +653,10 @@ server.registerTool(
     return {
       content: [
         { type: 'image' as const, data: shot.png.toString('base64'), mimeType: 'image/png' },
-        { type: 'text' as const, text: `${element ? `Element ${element} (selector ${selector}) in ` : ''}${screen.name} (${screen.file}), ${shot.width}×${shot.height}${save_to ? `, saved to ${save_to}` : ''}.\n${report}` }
+        {
+          type: 'text' as const,
+          text: `${element ? `Element ${element} (selector ${selector}) in ` : ''}${screen.name} (${screen.file}), ${shot.width}×${shot.height}${save_to ? `, saved to ${save_to}` : ''}.\n${report}\nRendered page, to measure in a browser while easel runs: ${url}`
+        }
       ]
     }
   }

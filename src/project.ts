@@ -52,7 +52,7 @@ export interface ScreenMeta {
   /** A number, or null when the screen sizes to its content. */
   width: number | null
   height: number | null
-  /** Token sets this screen gets on top of tokens.css, instead of its page's. */
+  /** Token sets this screen gets on top of tokens.css, instead of its page's ([] for none). Absent: its page's. */
   tokens?: string[]
 }
 
@@ -207,7 +207,7 @@ export function serializeScreen(meta: ScreenMeta, body: string): string {
     y: meta.y,
     width: meta.width,
     height: meta.height,
-    ...(meta.tokens?.length ? { tokens: meta.tokens } : {})
+    ...(meta.tokens ? { tokens: meta.tokens } : {})
   })
   return `<!-- easel ${header} -->\n${body.replace(/^\s*\n/, '')}${body.endsWith('\n') ? '' : '\n'}`
 }
@@ -235,7 +235,7 @@ function readScreenFile(project: Project, file: string, page: string): Screen | 
     y: meta.y ?? 0,
     width: meta.width ?? null,
     height: meta.height ?? null,
-    ...(Array.isArray(meta.tokens) && meta.tokens.length ? { tokens: meta.tokens.map(String) } : {})
+    ...(Array.isArray(meta.tokens) ? { tokens: meta.tokens.map(String) } : {})
   }
 }
 
@@ -260,8 +260,9 @@ export function tokenSetPath(project: Project, set: string): string {
 }
 
 /** The sets a screen gets: its own, else its page's. */
+/** A screen's own sets ([] for none) win over its page's. */
 export function tokenSetsFor(project: Project, screen: { tokens?: string[]; page?: string }): string[] {
-  if (screen.tokens?.length) return screen.tokens
+  if (screen.tokens) return screen.tokens
   return project.config.pages?.find((p) => p.dir === screen.page)?.tokens ?? []
 }
 

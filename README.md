@@ -87,7 +87,7 @@ In the viewer:
 | `list_pages`, `create_page`, `update_page`, `delete_page`, `move_screens`, `arrange_page` | Pages and layout: create, rename, reorder, move screens between pages, tidy a page into rows |
 | `list_changes`, `compare_screen`, `restore_version` | What changed, a before/after image with the changed areas boxed, and reverting a screen |
 | `list_documents` | Documents in the repository and recently opened ones |
-| `screenshot` | Render a screen (any theme, or one element) and report overflow, cut-off text, unknown icons, missing images |
+| `screenshot` | Render a screen (any theme, or one element) and report overflow, cut-off text, low contrast, unknown icons, missing images |
 | `get_tokens`, `list_components`, `get_component`, `search_icons` | The design system |
 | `get_selection` | What the user clicked in the viewer |
 | `open_viewer` | Show a document or screen in the viewer |
@@ -193,7 +193,8 @@ easel serve | stop | mcp | setup
 
 `open`, `list` and `screenshot` use the document of the current repository; `-d <path>` names
 another (a `.easel` package or a folder holding one), e.g. a worktree's copy. `screenshot` also
-takes a screen file's path, or an element's `data-id` to capture just that element.
+takes a screen file's path, or an element's `data-id` to capture just that element, and prints
+the rendered page's URL for measuring in a browser.
 
 `EASEL_HOME` (default `~/.easel`) holds recents, caches and the server log; `EASEL_PORT` (default
 4777) moves the server.

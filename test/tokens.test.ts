@@ -25,9 +25,14 @@ test('token sets: pages opt in, screens override, renders link them after tokens
 
   writeScreen(project, 'theme-campo/home.html', { id: 'cmp390', name: 'Campo — Home · 390', x: 0, y: 0, width: 390, height: null }, '<div class="bg-campo-sage">hi</div>\n')
   writeScreen(project, 'theme-campo/costa.html', { id: 'cst390', name: 'Costa peek', x: 500, y: 0, width: 390, height: null, tokens: ['costa'] }, '<div>hi</div>\n')
-  const [costa, home] = listScreens(project, 'theme-campo')
+  writeScreen(project, 'theme-campo/plain.html', { id: 'pln390', name: 'Plain board', x: 1000, y: 0, width: 390, height: null, tokens: [] }, '<div>hi</div>\n')
+  const [costa, home, plain] = listScreens(project, 'theme-campo')
   expect(tokenSetsFor(project, home!)).toEqual(['campo'])
   expect(tokenSetsFor(project, costa!)).toEqual(['costa'])
+  // [] on a screen is tokens.css only, not its page's sets.
+  expect(plain!.tokens).toEqual([])
+  expect(tokenSetsFor(project, plain!)).toEqual([])
+  expect(renderScreenHtml(project, plain!)).not.toContain('tokens/campo.css')
 
   const html = renderScreenHtml(project, home!)
   expect(html.indexOf('tokens.css')).toBeLessThan(html.indexOf('tokens/campo.css'))

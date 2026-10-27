@@ -28,10 +28,12 @@ design/app.easel/
    normal file tools. The user sees every edit in the viewer's Changes list, and can compare it
    with the version before.
 3. **Look.** Call `screenshot` after every change and actually look at the image. It also reports
-   layout problems (things overflowing the screen, cut-off text, unknown icons, missing images):
-   fix every one, then screenshot again. If the project has themes, check each of them. Text that
-   is cut off on purpose (a marquee, a teaser that fades out) goes in an element with `data-clip`,
-   which the report skips.
+   problems (things overflowing the screen, cut-off text, text below WCAG AA contrast on a solid
+   background, unknown icons, missing images): fix every one, then screenshot again. If the
+   project has themes, check each of them. Text that is cut off on purpose (a marquee, a teaser
+   that fades out) goes in an element with `data-clip`, which the report skips. Contrast over a
+   photo or a gradient is not checked: judge it from the image. To measure anything else, the
+   reply gives the rendered page's URL, which any browser tool can open.
 4. **Show.** `open_viewer` with the screen to bring it up for the user, and say which file it is.
    Keep pages coherent: one flow or area per page (Onboarding, Checkout, Settings), so a big
    document stays easy to navigate.
@@ -139,7 +141,9 @@ override matching names and add new ones, as variables and as Tailwind utilities
 
 - Create the file, then `create_page({ name, tokens: ["campo"] })` or
   `update_page({ page, tokens: ["campo"] })`. One screen can use other sets with
-  `create_screen`/`update_screen({ tokens })` (`[]` returns it to its page's).
+  `create_screen`/`update_screen({ tokens })`: `[]` gives it tokens.css only (e.g. a board that
+  documents a set in the product's own chrome), and `update_screen({ tokens: null })` returns it
+  to its page's.
 - `get_tokens` lists the sets and where they are used; `get_tokens({ set: "campo" })` shows one.
 - Inside a set's pages, use its tokens like any others: no raw colour codes.
 

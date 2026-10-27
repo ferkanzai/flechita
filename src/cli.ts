@@ -169,7 +169,8 @@ switch (command) {
     const { captureScreen, closeBrowser } = await import('./browser')
     const origin = await ensureServer()
     const theme = values.theme ? `&theme=${encodeURIComponent(values.theme)}` : ''
-    const shot = await captureScreen(`${origin}/p/${p.id}/render?file=${encodeURIComponent(screen.file)}${theme}`, {
+    const url = `${origin}/p/${p.id}/render?file=${encodeURIComponent(screen.file)}${theme}`
+    const shot = await captureScreen(url, {
       scale: Number(values.scale ?? 2),
       selector,
       check: true
@@ -183,6 +184,7 @@ switch (command) {
     writeFileSync(out, shot.png)
     console.log(`${out} (${shot.width}×${shot.height})${selector ? ` ${selector} in ${screen.file}` : ''}`)
     for (const issue of shot.issues) console.log(`  ${issue}`)
+    console.log(`Rendered page: ${url}`)
     await closeBrowser()
     process.exit(0)
   }
