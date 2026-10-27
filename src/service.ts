@@ -52,8 +52,20 @@ export function installService(): void {
 }
 
 export function uninstallService(): void {
-  spawnSync('launchctl', ['bootout', `${domain()}/${SERVICE_LABEL}`], { stdio: 'ignore' })
+  // The file first: called from the service's own server, bootout ends this process.
   if (existsSync(PLIST)) unlinkSync(PLIST)
+  spawnSync('launchctl', ['bootout', `${domain()}/${SERVICE_LABEL}`], { stdio: 'ignore' })
+}
+
+/** Whether this process is the login service's server (not one it started, which inherits its environment). */
+export function isServiceProcess(): boolean {
+  return process.env.XPC_SERVICE_NAME === SERVICE_LABEL && serviceInstalled()
+}
+
+/** The environment for a server started from this one: never mistaken for the service's. */
+function childEnv() {
+  const { XPC_SERVICE_NAME, XPC_FLAGS, ...env } = process.env
+  return env
 }
 
 /** Starts the service, or restarts it when `restart` (to load new code). */
@@ -75,12 +87,9 @@ export function replaceWhenCodeChanges(stop: () => void, every = 3000) {
     seen = now
     if (now === CODE_VERSION || !settled) return
     console.log(`easel: code changed (${CODE_VERSION} → ${now}), restarting`)
-    if (process.env.XPC_SERVICE_NAME === SERVICE_LABEL) {
-      kickService(true)
-      return
-    }
+    if (isServiceProcess() && kickService(true)) return
     stop()
-    spawn(process.execPath, process.argv.slice(1), { detached: true, stdio: 'inherit', env: process.env }).unref()
+    spawn(process.execPath, process.argv.slice(1), { detached: true, stdio: 'inherit', env: childEnv() }).unref()
     process.exit(0)
   }, every).unref()
 }
@@ -103,7 +112,7 @@ export function backgroundState(): { available: boolean; on: boolean; asked: boo
 export function setBackground(on: boolean) {
   mkdirSync(EASEL_HOME, { recursive: true })
   writeFileSync(BACKGROUND, JSON.stringify({ asked: true, on }))
-  const isService = process.env.XPC_SERVICE_NAME === SERVICE_LABEL
+  const isService = isServiceProcess()
   if (on && !serviceInstalled()) {
     // The service starts a server of its own; this one makes way for it.
     installService()
@@ -114,7 +123,8 @@ export function setBackground(on: boolean) {
       // Removing the service ends this process: start the replacement first, out of its reach.
       spawn('/bin/sh', ['-c', `sleep 1; exec '${process.execPath}' '${join(import.meta.dir, 'cli.ts')}' serve >> '${join(EASEL_HOME, 'server.log')}' 2>&1`], {
         detached: true,
-        stdio: 'ignore'
+        stdio: 'ignore',
+        env: childEnv()
       }).unref()
     }
     uninstallService()

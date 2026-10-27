@@ -8,7 +8,7 @@ import { dirname, join, normalize, resolve } from 'node:path'
 
 import viewer from './viewer/index.html'
 import { AGENTS, agentStatuses, genericConfig, mcpCommand, setAgent } from './agents'
-import { backgroundState, exitWhenIdle, markBackgroundAsked, SERVICE_LABEL, serviceInstalled, setBackground } from './service'
+import { backgroundState, exitWhenIdle, isServiceProcess, markBackgroundAsked, serviceInstalled, setBackground } from './service'
 import { agentActivity, liveSessions, USAGE_DB, usageReport } from './usage'
 import { captureScreen } from './browser'
 import { listChanges, readVersion, snapshot } from './history'
@@ -766,7 +766,7 @@ export function startServer(port = DEFAULT_PORT) {
   setTimeout(() => void watchRecents(), 50)
   // Documents agents create or touch join the recents; start watching them soon after.
   setInterval(() => void watchRecents(), 10_000)
-  if (process.env.XPC_SERVICE_NAME !== SERVICE_LABEL) exitWhenIdle(() => viewers.size > 0 || server.pendingRequests > 0, () => lastRequest)
+  if (!isServiceProcess()) exitWhenIdle(() => viewers.size > 0 || server.pendingRequests > 0, () => lastRequest)
   return server
 }
 
