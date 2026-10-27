@@ -294,6 +294,18 @@ export function findScreen(project: Project, ref: string, page?: string): Screen
   )
 }
 
+/** The screen holding the element with this id (`data-id`, which pen imports keep). */
+export function findElement(project: Project, id: string): Screen | undefined {
+  const needle = `data-id="${id.trim().replace(/^#/, '')}"`
+  return listScreens(project).find((s) => {
+    try {
+      return readFileSync(join(screensDir(project), s.file), 'utf8').includes(needle)
+    } catch {
+      return false
+    }
+  })
+}
+
 export function readScreen(project: Project, screen: Screen): { meta: ScreenMeta; body: string } {
   const { meta, body } = parseScreen(readFileSync(join(screensDir(project), screen.file), 'utf8'))
   return { meta: { ...screen, ...meta } as ScreenMeta, body }

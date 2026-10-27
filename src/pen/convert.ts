@@ -159,6 +159,7 @@ class Expander {
     }
     this.instances++
     const base = this.expand(component, [...stack, ref.ref])
+    for (const child of base.children ?? []) markInherited(child)
     const { type: _t, ref: _r, descendants, id, children, x, y, ...own } = ref
     delete base.x
     delete base.y
@@ -199,6 +200,11 @@ class Expander {
     }
     return result
   }
+}
+
+function markInherited(node: PenNode) {
+  node.inherited = true
+  for (const child of node.children ?? []) markInherited(child)
 }
 
 function findDescendant(root: PenNode, id: string): { node: PenNode; parent: PenNode; index: number } | undefined {
@@ -439,6 +445,14 @@ class HtmlWriter {
   }
 
   private node(node: PenNode, parent: ParentLayout, depth: number): string {
+    const html = this.element(node, parent, depth)
+    // The pen node id, so references to elements (specs, notes) still resolve after import. Nodes
+    // copied from a component share the component's ids and keep none of their own.
+    if (!html || node.inherited) return html
+    return html.replace(/^(\s*<[a-zA-Z][\w-]*)/, `$1 data-id="${escapeAttr(node.id)}"`)
+  }
+
+  private element(node: PenNode, parent: ParentLayout, depth: number): string {
     if (this.vars.resolve(node.enabled) === false) return ''
     this.nodes++
     const absolute = parent === 'none' || node.layoutPosition === 'absolute'

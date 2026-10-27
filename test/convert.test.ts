@@ -99,6 +99,12 @@ describe('convertPen', () => {
     expect(screen).toMatch(/data-component="Button" style="align-self:stretch;min-width:0/)
   })
 
+  test('keeps element ids, except inside instances where they repeat the component', () => {
+    for (const id of ['scr', 'b1', 'row', 't1', 'r1']) expect(screen).toContain(`data-id="${id}"`)
+    expect(screen).not.toContain('data-id="lb"')
+    expect(screen).not.toContain('data-id="btn"')
+  })
+
   test('fills the main axis with flex and wraps fixed-width text', () => {
     expect(screen).toMatch(/flex:1 1 0;min-width:0;white-space:pre-wrap;color:var\(--bg\)/)
     expect(screen).toContain('Left &lt;b&gt;')

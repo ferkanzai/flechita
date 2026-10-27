@@ -77,6 +77,10 @@ changed, on which pages.
 - The `id` is how the user points you at a screen: they copy it from the viewer and paste it, e.g.
   "make `k3f9a2` denser". Every tool's `screen` accepts it, and `"id":"k3f9a2"` finds the file
   with grep. A copied file gets a new id, so ids stay unique.
+- Screens imported from pen.dev keep each element's pen id as `data-id`, so ids cited in specs still
+  resolve: `list_screens({ query: "mWYJ8" })` names the screen holding it, `screenshot({ screen:
+  "mWYJ8" })` captures just that element, and `[data-id="mWYJ8"]` finds it in the file. Keep
+  `data-id` when you edit those elements.
 - The body is **one root element: the frame**. It gets the frame's width; give it the screen's
   background. `height` in the header fixes the frame height (app screens). `null` lets it grow
   with its content (long web pages, documentation boards).

@@ -724,6 +724,7 @@ function renderPanel() {
       <h3>Element</h3>
       ${el.path ? `<div class="crumbs">${el.path.split(' › ').map((p) => `<span>${escapeHtml(p)}</span>`).join('')}</div>` : ''}
       <dl class="props">
+        ${el.id ? `<dt>ID</dt><dd><button class="screen-id" data-act="copy-element-id" title="Copy the element's id">${escapeHtml(el.id)}</button></dd>` : ''}
         <dt>Tag</dt><dd class="mono">&lt;${escapeHtml(el.tag)}&gt;</dd>
         ${el.component ? `<dt>Component</dt><dd>${escapeHtml(el.component)}</dd>` : ''}
         ${el.text ? `<dt>Text</dt><dd>${escapeHtml(el.text)}</dd>` : ''}
@@ -739,8 +740,9 @@ function renderPanel() {
   on('open', () => window.open(renderUrl(active, screen.file, state.theme), '_blank'))
   on('copy-path', () => copy(path, 'Path copied'))
   on('copy-id', () => copyScreenId(screen.file))
+  on('copy-element-id', () => copy(el!.id!, `Copied ${el!.id}: give it to your agent to find this element`))
   on('copy-ref', () => {
-    const ref = `${path} (screen ${screen.id})\n${el!.path ? `${el!.path} › ` : ''}<${el!.tag}>${el!.text ? ` "${el!.text.slice(0, 80)}"` : ''}\nselector: ${el!.selector}`
+    const ref = `${path} (screen ${screen.id}${el!.id ? `, element ${el!.id}` : ''})\n${el!.path ? `${el!.path} › ` : ''}<${el!.tag}>${el!.text ? ` "${el!.text.slice(0, 80)}"` : ''}\nselector: ${el!.selector}`
     copy(ref, 'Reference copied')
   })
   panel.querySelectorAll<HTMLElement>('[data-compare-version]').forEach((b) =>

@@ -25,6 +25,7 @@ import {
   EXTENSION,
   findPage,
   findDocuments,
+  findElement,
   findScreen,
   freeFileName,
   initProject,
@@ -55,7 +56,7 @@ const INSTRUCTIONS = `easel is the user's design tool: designs are .easel docume
 - Create screens with \`create_screen\` or \`duplicate_screen\`; edit existing screens directly in their files.
 - After every change call \`screenshot\`, look at it, and fix the problems it reports.
 - When the user refers to "this", "here" or "the selected" element, call \`get_selection\`.
-- Every screen has a short id (e.g. \`k3f9a2\`, shown and copyable in the viewer, in the file's header line). When the user gives one, pass it as \`screen\` to any tool; it finds the screen in any of their documents.
+- Every screen has a short id (e.g. \`k3f9a2\`, shown and copyable in the viewer, in the file's header line). When the user gives one, pass it as \`screen\` to any tool; it finds the screen in any of their documents. Elements imported from pen.dev keep their ids as \`data-id\`: \`list_screens({ query: id })\` says which screen holds one, and \`screenshot({ screen: id })\` captures it.
 - Keep documents organised: one area or flow per page (\`create_page\`, \`move_screens\`, \`arrange_page\`), screens named "Area — State · width".
 - \`list_changes\` and \`compare_screen\` show what changed; \`restore_version\` reverts when asked.
 - Show work with \`open_viewer\`. Import pen.dev files with \`import_pen\`.`
@@ -106,25 +107,37 @@ function screenOrThrow(project: Project, ref: string): Screen {
 
 /**
  * The document and screen a tool works on. Without `document`, a screen id the user copied from the
- * viewer is also looked up in this repository's other documents and the recently opened ones.
+ * viewer is also looked up in this repository's other documents and the recently opened ones. With
+ * `elements`, an element id (`data-id`, kept from pen imports) finds the screen that holds it.
  */
-function screenTarget(doc: string | undefined, ref: string): { project: Project; screen: Screen } {
+function screenTarget(doc: string | undefined, ref: string, elements = false): { project: Project; screen: Screen; element?: string } {
   let failure: unknown
+  let here: Project | undefined
   try {
-    const project = cwdProject(doc)
-    return { project, screen: screenOrThrow(project, ref) }
+    here = cwdProject(doc)
+    return { project: here, screen: screenOrThrow(here, ref) }
   } catch (error) {
     failure = error
   }
   const id = ref.trim().replace(/^#/, '')
-  if (!doc && /^[\w-]{3,}$/.test(id)) {
-    const dirs = [...new Set([...findDocuments(process.cwd()), ...registeredProjects().map((p) => p.dir)])]
-    const matches = dirs.flatMap((dir) => {
-      const project = loadProject(dir)
-      const screen = listScreens(project).find((s) => s.id === id)
-      return screen ? [{ project, screen }] : []
-    })
-    if (matches.length === 1) return { project: used(registerProject(matches[0]!.project.dir, false)), screen: matches[0]!.screen }
+  if (!/^[\w-]{3,}$/.test(id)) throw failure
+  if (elements && here) {
+    const screen = findElement(here, id)
+    if (screen) return { project: here, screen, element: id }
+  }
+  if (!doc) {
+    const projects = [...new Set([...findDocuments(process.cwd()), ...registeredProjects().map((p) => p.dir)])].map((dir) => loadProject(dir))
+    const unique = (matches: { project: Project; screen: Screen }[]) =>
+      matches.length === 1 ? { project: used(registerProject(matches[0]!.project.dir, false)), screen: matches[0]!.screen } : undefined
+    const byScreen = unique(projects.flatMap((project) => listScreens(project).filter((s) => s.id === id).map((screen) => ({ project, screen }))))
+    if (byScreen) return byScreen
+    if (elements) {
+      const byElement = unique(projects.flatMap((project) => {
+        const screen = findElement(project, id)
+        return screen ? [{ project, screen }] : []
+      }))
+      if (byElement) return { ...byElement, element: id }
+    }
   }
   throw failure
 }
@@ -265,6 +278,15 @@ server.registerTool(
       screens = screens.filter((s) => terms.every((t) => `${s.id} ${s.name} ${s.file}`.toLowerCase().includes(t)))
     }
     const header = `Pages: ${pages.map((p) => `${p.name} [${p.dir || '/'}] (${p.screens})`).join(', ')}`
+    if (screens.length === 0 && query && /^#?[\w-]{3,}$/.test(query.trim())) {
+      const holder = findElement(project, query)
+      if (holder) {
+        const id = query.trim().replace(/^#/, '')
+        return text(
+          `${header}\n\n${id} is an element in ${holder.id} | ${rel(project, holder.file)} | ${holder.name}. In the file it is the element with data-id="${id}"; screenshot({ screen: "${id}" }) shows just it.`
+        )
+      }
+    }
     if (screens.length === 0) return text(`${header}\n\n${query ? `No screens match "${query}".` : 'No screens yet.'}`)
     const rows = screens.map((s) => `${s.id} | ${s.file} | ${s.name} | ${s.width ?? 'fit'}×${s.height ?? 'fit'} | ${s.x},${s.y}`)
     return text(`${header}\n\n${screens.length} screens in ${project.dir}/screens (id | file | name | size | position on its page):\n${rows.join('\n')}`)
@@ -570,7 +592,7 @@ server.registerTool(
   {
     description: 'Render a screen (or one element of it) and return the image with a report of layout problems: overflow, cut-off text, unknown icons, missing images, errors. Call after every change. `save_to` also writes the PNG to a file.',
     inputSchema: {
-      screen: z.string().describe('File, id or name'),
+      screen: z.string().describe('File, id or name of a screen, or an element id (data-id) to capture just that element'),
       selector: z.string().optional().describe('CSS selector of one element to capture'),
       theme: z.record(z.string(), z.string()).optional().describe('e.g. { "mode": "dark" }'),
       scale: z.number().min(0.25).max(3).optional().describe('Pixel ratio; default 1, use 2 for a close look'),
@@ -579,9 +601,10 @@ server.registerTool(
     }
   },
   async ({ screen: ref, selector, theme, scale, save_to, document: path }) => {
-    const { project, screen } = screenTarget(path, ref)
+    const { project, screen, element } = screenTarget(path, ref, true)
     const origin = await ensureServer()
     const url = `${origin}/p/${project.id}/render?file=${encodeURIComponent(screen.file)}${themeParam(theme)}`
+    if (element && !selector) selector = `[data-id="${element}"]`
     const shot = await captureScreen(url, { scale: scale ?? 1, selector, check: true, maxSide: save_to ? undefined : 1800 })
     if (save_to) {
       const out = isAbsolute(save_to) ? save_to : resolve(save_to)
@@ -592,7 +615,7 @@ server.registerTool(
     return {
       content: [
         { type: 'image' as const, data: shot.png.toString('base64'), mimeType: 'image/png' },
-        { type: 'text' as const, text: `${screen.name} (${screen.file}), ${shot.width}×${shot.height}${save_to ? `, saved to ${save_to}` : ''}.\n${report}` }
+        { type: 'text' as const, text: `${element ? `Element ${element} (selector ${selector}) in ` : ''}${screen.name} (${screen.file}), ${shot.width}×${shot.height}${save_to ? `, saved to ${save_to}` : ''}.\n${report}` }
       ]
     }
   }
@@ -695,7 +718,7 @@ server.registerTool(
       screen: string
       screenId?: string
       screenName: string
-      element?: { selector: string; tag: string; path: string; text: string; html: string; component?: string } | null
+      element?: { selector: string; tag: string; id?: string; path: string; text: string; html: string; component?: string } | null
       at: string
     }>('/api/selection')
     if (!selection?.screen) return text('Nothing is selected in the viewer. Ask the user to click the screen or element in easel.')
@@ -705,7 +728,7 @@ server.registerTool(
     return text(
       `Screen: ${selection.screenName}${selection.screenId ? ` (id ${selection.screenId})` : ''}\nDocument: ${selection.projectDir}\nFile: ${fromCwd.startsWith('..') ? file : fromCwd}\nSelected at: ${selection.at}` +
         (el
-          ? `\n\nElement: <${el.tag}>${el.component ? ` (component ${el.component})` : ''}\nPath: ${el.path || '(no names)'}\nSelector: ${el.selector}\nText: ${el.text || '(none)'}\n\nMarkup:\n${el.html}`
+          ? `\n\nElement: <${el.tag}>${el.id ? ` id ${el.id}` : ''}${el.component ? ` (component ${el.component})` : ''}\nPath: ${el.path || '(no names)'}\nSelector: ${el.selector}\nText: ${el.text || '(none)'}\n\nMarkup:\n${el.html}`
           : '\n\nNo element inside the screen is selected; the whole screen is.')
     )
   }
@@ -718,7 +741,7 @@ server.registerTool(
     inputSchema: { screen: z.string().optional(), document: projectArg }
   },
   async ({ screen: ref, document: path }) => {
-    const { project, screen } = ref ? screenTarget(path, ref) : { project: cwdProject(path), screen: undefined }
+    const { project, screen } = ref ? screenTarget(path, ref, true) : { project: cwdProject(path), screen: undefined }
     const how = await showInViewer(project.id, screen?.file)
     return text(`${how === 'focused' ? 'Showing' : 'Opened'} ${screen ? screen.name : project.config.name} in the easel viewer.`)
   }

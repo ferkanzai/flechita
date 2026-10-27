@@ -166,8 +166,10 @@
       if (n) names.unshift(n)
     }
     const html = el.outerHTML
+    const id = el.getAttribute('data-id')
     return {
-      selector: selector(el),
+      selector: id && document.querySelectorAll(`[data-id="${CSS.escape(id)}"]`).length === 1 ? `[data-id="${id}"]` : selector(el),
+      id: el.closest('[data-id]')?.getAttribute('data-id') || undefined,
       tag: el.tagName.toLowerCase(),
       name: el.getAttribute('data-name') || undefined,
       component: el.closest('[data-component]')?.getAttribute('data-component') || undefined,

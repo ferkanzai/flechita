@@ -54,6 +54,8 @@ export interface Change {
 export interface ElementInfo {
   selector: string
   tag: string
+  /** The element's id, or its nearest ancestor's (from a pen import). */
+  id?: string
   name?: string
   component?: string
   path: string
