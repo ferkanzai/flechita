@@ -1,8 +1,9 @@
 // Settings (⌘,): which agents have easel as an MCP server and which are connected now, usage stats
 // from the tool calls agents make, and about this easel.
 import { ago, api, escapeHtml, post, toast } from './api'
+import { keysHtml, SHORTCUTS } from './shortcuts'
 
-type Section = 'agents' | 'usage' | 'about'
+type Section = 'agents' | 'usage' | 'shortcuts' | 'about'
 
 interface Agent {
   id: string
@@ -92,6 +93,7 @@ const color = (agent: string) => COLORS[agent] ?? '#a1a1aa'
 const ICONS = {
   agents: '<path d="m4 17 6-6-6-6M12 19h8"/>',
   usage: '<path d="M3 3v18h18"/><path d="M7 16v-4M12 16V8M17 16v-7"/>',
+  shortcuts: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
   about: '<circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/>'
 }
 const icon = (paths: string) =>
@@ -115,7 +117,7 @@ export function openSettings(to?: Section) {
       <div class="settings" role="dialog" aria-modal="true" aria-label="Settings">
         <nav class="settings-nav">
           <h2>Settings</h2>
-          ${(['agents', 'usage', 'about'] as Section[])
+          ${(['agents', 'usage', 'shortcuts', 'about'] as Section[])
             .map((s) => `<button class="settings-tab" data-section="${s}">${icon(ICONS[s])}<span>${s[0]!.toUpperCase()}${s.slice(1)}</span></button>`)
             .join('')}
           <p class="settings-foot">Everything here stays on this Mac.</p>
@@ -165,7 +167,7 @@ function show(to: Section) {
   clearInterval(timer)
   void refresh()
   // Connected agents and new calls show up while the panel is open.
-  if (to !== 'about') timer = window.setInterval(() => void refresh(), 4000)
+  if (to === 'agents' || to === 'usage') timer = window.setInterval(() => void refresh(), 4000)
 }
 
 async function refresh() {
@@ -179,6 +181,8 @@ async function refresh() {
       const [usage, agents] = await Promise.all([api<Usage>(`/api/usage?days=${range}`), Object.keys(names).length ? null : api<AgentsReport>('/api/agents')])
       if (agents) rememberNames(agents)
       if (root && section === at) renderUsage(usage)
+    } else if (at === 'shortcuts') {
+      renderShortcuts()
     } else {
       const about = await api<About>('/api/about')
       if (root && section === at) renderAbout(about)
@@ -443,6 +447,25 @@ function bindRange() {
 }
 
 // ---------------------------------------------------------------------------
+// Shortcuts
+
+function renderShortcuts() {
+  body().innerHTML = `
+    <header class="settings-head">
+      <h1>Shortcuts</h1>
+      <p class="lede">Keys and gestures in the viewer. Press <kbd>?</kbd> or <kbd>⌘</kbd><kbd>/</kbd> anywhere to come back here.</p>
+    </header>
+    <div class="shortcut-groups">
+      ${SHORTCUTS.map(
+        (g) => `<section class="shortcut-group">
+          <h3 class="settings-h3">${escapeHtml(g.group)}${g.note ? `<span>${escapeHtml(g.note)}</span>` : ''}</h3>
+          <dl class="shortcuts">${g.items.map((s) => `<dt>${escapeHtml(s.label)}</dt><dd>${keysHtml(s)}</dd>`).join('')}</dl>
+        </section>`
+      ).join('')}
+    </div>`
+}
+
+// ---------------------------------------------------------------------------
 // About
 
 function renderAbout(a: About) {
@@ -462,7 +485,6 @@ function renderAbout(a: About) {
       <dt>Data</dt><dd class="mono">${escapeHtml(tilde(a.home))}</dd>
       <dt>Usage stats</dt><dd><span class="mono">${escapeHtml(tilde(a.usageDb))}</span> · ${(a.usageBytes / 1024).toFixed(0)} KB</dd>
       <dt>MCP command</dt><dd><pre class="snippet">${escapeHtml(command)}</pre><button class="btn small" data-act="copy-command">Copy</button></dd>
-      <dt>Keys</dt><dd><kbd>⌘,</kbd> opens these settings</dd>
     </dl>`
   body().querySelector('[data-act="copy-command"]')!.addEventListener('click', () =>
     navigator.clipboard.writeText(command).then(

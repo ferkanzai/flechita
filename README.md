@@ -76,7 +76,7 @@ In the viewer:
 | Select | Click a screen and the element under the pointer, then tell the agent "make the selected button secondary". It reads the selection over MCP. |
 | Screen ids | Every screen has a short id next to its name. Click it (or select the screen and press ⌘C) to copy it, then paste it to an agent: "tighten the spacing on `k3f9a2`". Any tool finds the screen by it, in whichever document it is. |
 | Settings | ⌘, (or the gear). **Agents**: add or remove easel in Claude Code, Codex, OpenCode, Gemini CLI, Cursor, Claude Desktop, Antigravity, Windsurf, VS Code and Kiro with a switch, and see which are connected right now. **Usage**: tool calls per day, by agent, document and tool, response times, errors, the hours agents work, and a live log. Stats stay in `~/.easel/usage.db`. |
-| Navigate | Scroll to pan, pinch or ⌘-scroll to zoom, double-click to zoom to a screen. ⇧1 fits everything, ⇧2 zooms to the selection, ⇧0 is actual size, `I` toggles the inspector. Drag a screen's name to move it. |
+| Navigate | Scroll to pan, pinch or ⌘-scroll to zoom, double-click to zoom to a screen. ⇧1 fits everything, ⇧2 zooms to the selection, ⇧0 is actual size, `I` toggles the inspector. Drag a screen's name to move it. `?` or ⌘/ lists every shortcut. |
 
 ### Agent tools
 

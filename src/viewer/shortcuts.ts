@@ -1,0 +1,71 @@
+// Every keyboard and pointer shortcut of the viewer, in one place: the Shortcuts settings and the
+// inspector's short list are drawn from it. Keep it in step with the handlers in main.ts.
+import { escapeHtml } from './api'
+
+export interface Shortcut {
+  /** Alternatives, each a combination of keys, e.g. [['/'], ['⌘', 'K']]. */
+  keys: string[][]
+  label: string
+  /** Shown in the inspector's short list too. */
+  essential?: boolean
+}
+
+export const SHORTCUTS: { group: string; note?: string; items: Shortcut[] }[] = [
+  {
+    group: 'General',
+    items: [
+      { keys: [['/'], ['⌘', 'K']], label: 'Find a screen, by name, file or id', essential: true },
+      { keys: [['?'], ['⌘', '/']], label: 'Show these shortcuts', essential: true },
+      { keys: [['⌘', ',']], label: 'Settings' },
+      { keys: [['Esc']], label: 'Clear the selection, close a comparison or dialog' }
+    ]
+  },
+  {
+    group: 'Canvas',
+    items: [
+      { keys: [['Scroll'], ['Space', 'Drag']], label: 'Pan', essential: true },
+      { keys: [['Pinch'], ['⌘', 'Scroll']], label: 'Zoom', essential: true },
+      { keys: [['+'], ['−']], label: 'Zoom in · out' },
+      { keys: [['⇧', '1']], label: 'Fit everything', essential: true },
+      { keys: [['⇧', '2']], label: 'Zoom to the selection' },
+      { keys: [['⇧', '0']], label: 'Actual size (100%)' },
+      { keys: [['Double-click']], label: 'Zoom to a screen' },
+      { keys: [['[', ']']], label: 'Previous · next page', essential: true }
+    ]
+  },
+  {
+    group: 'Screens',
+    items: [
+      { keys: [['Click']], label: 'Select a screen and the element under the pointer' },
+      { keys: [['⌘', 'C']], label: "Copy the selected screen's id, for an agent", essential: true },
+      { keys: [['Click id']], label: "Copy a screen's id from its label on the canvas" },
+      { keys: [['Drag name']], label: 'Move a screen' },
+      { keys: [['I']], label: 'Show or hide the inspector', essential: true }
+    ]
+  },
+  {
+    group: 'Find a screen',
+    items: [
+      { keys: [['↑'], ['↓']], label: 'Move through the results' },
+      { keys: [['↵']], label: 'Go to the screen' },
+      { keys: [['Esc']], label: 'Close the search' }
+    ]
+  },
+  {
+    group: 'Easel app',
+    note: 'In the macOS app only',
+    items: [
+      { keys: [['⌘', 'O']], label: 'Open a document' },
+      { keys: [['⌘', 'I']], label: 'Import a .pen file' },
+      { keys: [['⌘', 'R']], label: 'Reload' },
+      { keys: [['⌃', '⌘', 'F']], label: 'Full screen' },
+      { keys: [['⌘', 'W']], label: 'Close the window' }
+    ]
+  }
+]
+
+export function keysHtml(s: Shortcut): string {
+  return s.keys.map((combo) => combo.map((k) => `<kbd>${escapeHtml(k)}</kbd>`).join('')).join('<span class="key-or">or</span>')
+}
+
+export const essentials = () => SHORTCUTS.flatMap((g) => g.items.filter((s) => s.essential))

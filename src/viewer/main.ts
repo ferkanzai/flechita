@@ -19,6 +19,7 @@ import {
 } from './api'
 import * as canvas from './canvas'
 import { openSettings, settingsOpen } from './settings'
+import { essentials, keysHtml } from './shortcuts'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 const homeEl = $<HTMLElement>('home')
@@ -674,16 +675,13 @@ function renderPanel() {
       <div class="section">
         <h3>Keys</h3>
         <dl class="keys">
-          <dt><kbd>Scroll</kbd></dt><dd>Pan · pinch or ⌘ to zoom</dd>
-          <dt><kbd>Dbl-click</kbd></dt><dd>Zoom to a screen</dd>
-          <dt><kbd>⇧1</kbd> <kbd>⇧2</kbd></dt><dd>Fit all · zoom to selection</dd>
-          <dt><kbd>⇧0</kbd></dt><dd>Actual size</dd>
-          <dt><kbd>/</kbd></dt><dd>Find a screen</dd>
-          <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Previous · next page</dd>
-          <dt><kbd>I</kbd></dt><dd>Toggle this panel</dd>
-          <dt><kbd>⌘C</kbd></dt><dd>Copy the selected screen's id</dd>
+          ${essentials()
+            .map((s) => `<dt>${keysHtml({ ...s, keys: s.keys.slice(0, 1) })}</dt><dd>${escapeHtml(s.label)}</dd>`)
+            .join('')}
         </dl>
+        <button class="link all-keys" data-act="all-keys">All shortcuts <kbd>?</kbd></button>
       </div>`
+    panel.querySelector('[data-act="all-keys"]')!.addEventListener('click', () => openSettings('shortcuts'))
     return
   }
   const el = state.selected!.element
@@ -975,13 +973,20 @@ search.addEventListener('blur', () => setTimeout(() => (results.hidden = true), 
 // Keys and chrome
 
 window.addEventListener('keydown', (e) => {
-  if ((e.metaKey || e.ctrlKey) && e.key === ',') {
+  const typing = (e.target as HTMLElement).matches('input, select, textarea')
+  const mod = e.metaKey || e.ctrlKey
+  if (mod && e.key === ',') {
     e.preventDefault()
     openSettings()
     return
   }
+  // ⌘/ (also ⌘? on layouts that need ⇧ for /) or ? outside a text field: the shortcuts.
+  if ((mod && (e.key === '/' || e.key === '?')) || (e.key === '?' && !typing && !mod)) {
+    e.preventDefault()
+    openSettings('shortcuts')
+    return
+  }
   if (settingsOpen()) return
-  const typing = (e.target as HTMLElement).matches('input, select, textarea')
   if (e.key === ' ' && !typing) {
     canvas.setSpace(true)
     e.preventDefault()

@@ -1108,6 +1108,21 @@ pre.snippet {
   color: var(--ink-2);
 }
 
+.keys {
+  grid-template-columns: 76px 1fr;
+}
+
+.keys dt {
+  white-space: nowrap;
+}
+
+.all-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+}
+
 /* -- compare */
 
 .compare {
@@ -1943,4 +1958,70 @@ dl.about .snippet {
 .who {
   display: inline-flex;
   align-items: center;
+}
+
+kbd + kbd {
+  margin-left: 3px;
+}
+
+.key-or {
+  margin: 0 6px;
+  color: var(--ink-3);
+  font-size: 11px;
+}
+
+.shortcut-groups {
+  columns: 2;
+  column-gap: 36px;
+}
+
+.shortcut-group {
+  break-inside: avoid;
+  padding-top: 4px;
+  padding-bottom: 14px;
+}
+
+.shortcut-group .settings-h3 {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0;
+}
+
+.shortcut-group .settings-h3 span {
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+dl.shortcuts {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  margin: 0;
+}
+
+dl.shortcuts dt,
+dl.shortcuts dd {
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+dl.shortcuts dt {
+  padding-right: 12px;
+  color: var(--ink-2);
+}
+
+dl.shortcuts dd {
+  justify-content: flex-end;
+  white-space: nowrap;
+}
+
+.search kbd + kbd {
+  margin-left: -3px;
+}
+
+.search:focus-within kbd {
+  display: none;
 }
