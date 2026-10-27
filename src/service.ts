@@ -2,12 +2,12 @@
  * The server as a macOS login service (a launchd agent): it starts at login, restarts if it
  * stops, and is there for the app and for agents whether or not a window is open.
  */
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, unlinkSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
-import { EASEL_HOME } from './project'
+import { CODE_VERSION, codeVersion, EASEL_HOME } from './project'
 
 export const SERVICE_LABEL = 'dev.easel.server'
 const PLIST = join(homedir(), 'Library', 'LaunchAgents', `${SERVICE_LABEL}.plist`)
@@ -58,4 +58,27 @@ export function uninstallService(): void {
 export function kickService(restart = false): boolean {
   const args = ['kickstart', ...(restart ? ['-k'] : []), `${domain()}/${SERVICE_LABEL}`]
   return spawnSync('launchctl', args, { stdio: 'ignore' }).status === 0
+}
+
+/**
+ * A running server picks up new code by itself (an update, a pull, an edit): once easel's code on
+ * disk has changed and stayed the same for a few seconds, the service restarts, and a server
+ * started by hand starts its replacement. Open viewers reload when they see the new version.
+ */
+export function replaceWhenCodeChanges(stop: () => void, every = 3000) {
+  let seen = CODE_VERSION
+  setInterval(() => {
+    const now = codeVersion()
+    const settled = now === seen
+    seen = now
+    if (now === CODE_VERSION || !settled) return
+    console.log(`easel: code changed (${CODE_VERSION} → ${now}), restarting`)
+    if (process.env.XPC_SERVICE_NAME === SERVICE_LABEL) {
+      kickService(true)
+      return
+    }
+    stop()
+    spawn(process.execPath, process.argv.slice(1), { detached: true, stdio: 'inherit', env: process.env }).unref()
+    process.exit(0)
+  }, every).unref()
 }

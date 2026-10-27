@@ -51,6 +51,8 @@ interface DocState {
   worktrees: WorktreeChanges[] | null
   /** Changes newer than this are marked unseen. */
   seenAt: number
+  /** Changes seen one by one (opened), by key: when each was seen. */
+  seen: Record<string, number>
   selected: { file: string; element: ElementInfo | null } | null
   sideTab: 'screens' | 'changes'
   filter: string
@@ -318,6 +320,7 @@ async function openDoc(id: string, file?: string) {
       changes: null,
       worktrees: null,
       seenAt: Number(localStorage.getItem(`easel:seen:${id}`) ?? Date.now()),
+      seen: JSON.parse(localStorage.getItem(`easel:seen-each:${id}`) ?? '{}') as Record<string, number>,
       selected: null,
       sideTab: 'screens',
       filter: '',
@@ -482,14 +485,33 @@ function scheduleWorktrees() {
   }, 400)
 }
 
+/** A change made after everything was marked seen, and after it was opened. `key` is its file, or `<copy id>:<file>` in another worktree. */
+function isUnseen(state: DocState, key: string, mtime: number) {
+  return mtime > Math.max(state.seenAt, state.seen[key] ?? 0)
+}
+
 function unseenCount(state: DocState) {
-  const elsewhere = (state.worktrees ?? []).flatMap((w) => w.changes).filter((c) => c.mtime > state.seenAt).length
-  return changeList(state).filter((c) => c.mtime > state.seenAt).length + elsewhere
+  const elsewhere = (state.worktrees ?? []).flatMap((w) => w.changes.filter((c) => isUnseen(state, `${w.id}:${c.file}`, c.mtime))).length
+  return changeList(state).filter((c) => isUnseen(state, c.file, c.mtime)).length + elsewhere
 }
 
 function markSeen(state: DocState) {
   state.seenAt = Date.now()
+  state.seen = {}
   localStorage.setItem(`easel:seen:${state.detail.id}`, String(state.seenAt))
+  localStorage.removeItem(`easel:seen-each:${state.detail.id}`)
+  renderSidebar()
+  renderTabs()
+}
+
+/** Marks one change seen: opening it is seeing it. */
+function markOneSeen(state: DocState, key: string) {
+  const change = key.includes(':')
+    ? state.worktrees?.flatMap((w) => w.changes.map((c) => ({ key: `${w.id}:${c.file}`, mtime: c.mtime }))).find((c) => c.key === key)
+    : state.changes?.find((c) => c.file === key)
+  if (!change || !isUnseen(state, key, change.mtime)) return
+  state.seen[key] = Date.now()
+  localStorage.setItem(`easel:seen-each:${state.detail.id}`, JSON.stringify(state.seen))
   renderSidebar()
   renderTabs()
 }
@@ -625,7 +647,7 @@ function changesList(state: DocState) {
   const committedFiles = new Set(committedScreens(state).map((c) => c.file))
   const recent = state.changes.filter((c) => !changedFiles.has(c.file)).slice(0, 40)
   const row = (c: Change) => {
-    const unseen = changedFiles.has(c.file) && c.mtime > state.seenAt
+    const unseen = changedFiles.has(c.file) && isUnseen(state, c.file, c.mtime)
     const local = c.versions.some((v) => v.kind === 'local')
     // A screen a commit brought in is compared with what that commit replaced.
     const commit = committedFiles.has(c.file) ? c.commit : null
@@ -668,7 +690,7 @@ function worktreeLists(state: DocState, pages: Map<string, string>) {
             c.status === 'deleted' && w.base
               ? thumbUrl(w.id, c.file, state.theme, 's', w.base, `git:${w.base}`)
               : thumbUrl(w.id, c.file, state.theme, 's', String(Math.round(c.mtime)))
-          return `<li class="change${c.mtime > state.seenAt ? ' unseen' : ''}" data-wt="${w.id}" data-wt-file="${escapeHtml(c.file)}">
+          return `<li class="change${isUnseen(state, `${w.id}:${c.file}`, c.mtime) ? ' unseen' : ''}" data-wt="${w.id}" data-wt-file="${escapeHtml(c.file)}">
             <img src="${thumb}" alt="" loading="lazy">
             <div><p class="change-name">${escapeHtml(c.name)}</p><p class="muted">${pages.size > 1 && pages.has(c.page) ? `${escapeHtml(pages.get(c.page)!)} · ` : ''}${c.mtime ? `${ago(c.mtime)} ` : ''}${tag[c.status]}</p></div>
           </li>`
@@ -697,6 +719,7 @@ sidebar.addEventListener('click', (e) => {
   const wt = target.closest('[data-wt-file]') as HTMLElement | null
   if (wt) {
     const file = wt.dataset.wtFile!
+    markOneSeen(state, `${wt.dataset.wt}:${file}`)
     if (state.detail.screens.some((s) => s.file === file)) goTo(file)
     return void openWorktreeCompare(wt.dataset.wt!, file)
   }
@@ -760,6 +783,7 @@ function select(file: string | null, element: ElementInfo | null) {
   if (!state) return
   state.selected = file ? { file, element } : null
   canvas.selectCard(file, element)
+  if (file) markOneSeen(state, file)
   history.replaceState(null, '', `#${active}${file ? `/${encodeURIComponent(file)}` : ''}`)
   const screen = file ? state.detail.screens.find((s) => s.file === file) : undefined
   void post('/api/selection', screen ? { project: active, screen: screen.file, screenName: screen.name, element } : null)

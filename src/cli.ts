@@ -65,6 +65,8 @@ switch (command) {
     try {
       const server = startServer()
       console.log(`easel: http://${server.hostname}:${server.port}`)
+      const { replaceWhenCodeChanges } = await import('./service')
+      replaceWhenCodeChanges(() => server.stop(true))
     } catch (error) {
       console.error(`easel: could not listen on port ${DEFAULT_PORT} (${(error as Error).message}). Is another server running? \`easel stop\``)
       process.exit(1)
