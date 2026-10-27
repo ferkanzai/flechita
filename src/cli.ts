@@ -1,10 +1,10 @@
 #!/usr/bin/env bun
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
-import { basename, dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { parseArgs } from 'node:util'
 
-import { DEFAULT_PORT, findDocuments, findScreen, initProject, isDocument, listPages, listScreens, registerProject } from './project'
+import { DEFAULT_PORT, EXTENSION, findDocuments, findElement, findScreen, initProject, isDocument, listPages, listScreens, registerProject, type Project, type Screen } from './project'
 
 const HELP = `easel: designs your agents make, as files, on a canvas you review.
 
@@ -13,7 +13,11 @@ Usage:
   easel import <file.pen>       Convert a pen.dev file into <name>.easel next to it (--name <name>)
   easel init                    Create design/<name>.easel here (--name <name>)
   easel list                    List the pages and screens of this repository's document
-  easel screenshot <screen>     Save a PNG (-o <file>, --theme mode:dark, --scale 2)
+  easel screenshot <screen>     Save a PNG (-o <file>, --theme mode:dark, --scale 2). <screen> is a file,
+                                id or name, a screen file's path, or an element's data-id; --element <id>
+                                or --selector <css> captures one element of the screen
+
+  open, list and screenshot use the document in this repository; -d <path to .easel> names another.
   easel app                     Install Easel.app and the login service (macOS)
   easel service install|uninstall  Run the server at login (macOS)
   easel serve                   Run the server in this terminal
@@ -25,15 +29,35 @@ Viewer: http://127.0.0.1:${DEFAULT_PORT}`
 
 const [command, ...rest] = process.argv.slice(2)
 
-function project() {
-  const docs = findDocuments(process.cwd())
-  if (docs.length === 0) {
-    console.error('No .easel document here. Run `easel init` or `easel import <file.pen>`.')
+/** The document `-d` names (a .easel path, or a folder holding one), else the one here. */
+function project(doc?: string): Project {
+  const start = doc ? resolve(doc) : process.cwd()
+  if (doc && !existsSync(start)) {
+    console.error(`No such file or folder: ${start}`)
     process.exit(1)
   }
-  if (docs.length > 1) console.warn(`Several documents here; using ${docs[0]}`)
+  const docs = findDocuments(start)
+  if (docs.length === 0) {
+    console.error(`No .easel document ${doc ? `in ${start}` : 'here'}. Run \`easel init\` or \`easel import <file.pen>\`, or pass -d <path to .easel>.`)
+    process.exit(1)
+  }
+  if (docs.length > 1) console.warn(`Several documents here; using ${docs[0]} (pass -d to pick one)`)
   return registerProject(docs[0]!)
 }
+
+/** A screen file given as a path (e.g. design/app.easel/screens/home/a.html): its document and screen. */
+function screenFromPath(ref: string): { project: Project; screen: Screen } | undefined {
+  const path = resolve(ref)
+  if (!ref.endsWith('.html') || !existsSync(path)) return undefined
+  const marker = `${EXTENSION}${sep}screens${sep}`
+  const at = path.lastIndexOf(marker)
+  if (at < 0) return undefined
+  const p = project(path.slice(0, at + EXTENSION.length))
+  const screen = findScreen(p, relative(join(p.dir, 'screens'), path).split(sep).join('/'))
+  return screen ? { project: p, screen } : undefined
+}
+
+const docOption = { document: { type: 'string', short: 'd' } } as const
 
 switch (command) {
   case 'serve': {
@@ -53,11 +77,13 @@ switch (command) {
   }
   case 'open': {
     const { showInViewer } = await import('./client')
-    const arg = rest[0]
-    const asPath = arg && existsSync(resolve(arg)) ? resolve(arg) : undefined
+    const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options: docOption })
+    const arg = positionals[0]
+    const fromPath = arg ? screenFromPath(arg) : undefined
+    const asPath = arg && !fromPath && existsSync(resolve(arg)) ? resolve(arg) : undefined
     const docs = asPath ? (isDocument(asPath) ? [asPath] : findDocuments(asPath)) : []
-    const p = docs[0] ? registerProject(docs[0]) : project()
-    const screen = arg && !asPath ? findScreen(p, arg) : undefined
+    const p = fromPath?.project ?? (docs[0] ? registerProject(docs[0]) : project(values.document))
+    const screen = fromPath?.screen ?? (arg && !asPath ? findScreen(p, arg) : undefined)
     if (arg && !asPath && !screen) {
       console.error(`No screen or file "${arg}"`)
       process.exit(1)
@@ -91,7 +117,8 @@ switch (command) {
     break
   }
   case 'list': {
-    const p = project()
+    const { values } = parseArgs({ args: rest, options: docOption })
+    const p = project(values.document)
     for (const page of listPages(p)) {
       console.log(`\n${page.name} (${page.screens})`)
       for (const s of listScreens(p, page.dir)) console.log(`  ${s.file.padEnd(56)} ${s.name}`)
@@ -102,26 +129,59 @@ switch (command) {
     const { values, positionals } = parseArgs({
       args: rest,
       allowPositionals: true,
-      options: { out: { type: 'string', short: 'o' }, theme: { type: 'string' }, scale: { type: 'string' } }
+      options: {
+        ...docOption,
+        out: { type: 'string', short: 'o' },
+        theme: { type: 'string' },
+        scale: { type: 'string' },
+        element: { type: 'string', short: 'e' },
+        selector: { type: 'string', short: 's' }
+      }
     })
-    const p = project()
-    const screen = positionals[0] ? findScreen(p, positionals[0]) : undefined
-    if (!screen) {
-      console.error(`No screen "${positionals[0] ?? ''}"`)
+    const ref = positionals[0] ?? ''
+    let target = ref ? screenFromPath(ref) : undefined
+    let element = values.element?.replace(/^#/, '')
+    if (!target && ref) {
+      const p = project(values.document)
+      const screen = findScreen(p, ref)
+      if (screen) target = { project: p, screen }
+      else {
+        // An element id (data-id) on its own: the screen that holds it.
+        const holder = /^#?[\w-]{3,}$/.test(ref.trim()) ? findElement(p, ref) : undefined
+        if (holder) {
+          target = { project: p, screen: holder }
+          element ??= ref.trim().replace(/^#/, '')
+        }
+      }
+    }
+    if (!target && !ref && element) {
+      const p = project(values.document)
+      const holder = findElement(p, element)
+      if (holder) target = { project: p, screen: holder }
+    }
+    if (!target) {
+      console.error(ref ? `No screen or element "${ref}"` : 'Usage: easel screenshot <screen> [-d <document>] [--element <data-id>] [-o <file>]')
       process.exit(1)
     }
+    const { project: p, screen } = target
+    const selector = values.selector ?? (element ? `[data-id="${element}"]` : undefined)
     const { ensureServer } = await import('./client')
     const { captureScreen, closeBrowser } = await import('./browser')
     const origin = await ensureServer()
     const theme = values.theme ? `&theme=${encodeURIComponent(values.theme)}` : ''
     const shot = await captureScreen(`${origin}/p/${p.id}/render?file=${encodeURIComponent(screen.file)}${theme}`, {
       scale: Number(values.scale ?? 2),
+      selector,
       check: true
+    }).catch(async (error: Error) => {
+      console.error(error.message)
+      await closeBrowser()
+      process.exit(1)
     })
-    const out = resolve(values.out ?? `${basename(screen.file, '.html')}.png`)
+    const out = resolve(values.out ?? `${basename(screen.file, '.html')}${element ? `-${element}` : ''}.png`)
     mkdirSync(dirname(out), { recursive: true })
     writeFileSync(out, shot.png)
-    console.log(`${out} (${shot.width}×${shot.height})`)
+    console.log(`${out} (${shot.width}×${shot.height})${selector ? ` ${selector} in ${screen.file}` : ''}`)
     for (const issue of shot.issues) console.log(`  ${issue}`)
     await closeBrowser()
     process.exit(0)

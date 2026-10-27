@@ -8,7 +8,7 @@ export const EASEL_HOME = process.env.EASEL_HOME ?? join(homedir(), '.easel')
 export const DEFAULT_PORT = Number(process.env.EASEL_PORT ?? 4777)
 
 /** Changes whenever easel's own code does, so a server left running from older code is replaced. */
-export const CODE_VERSION = (() => {
+export function codeVersion(): string {
   const hash = createHash('sha1')
   const walk = (dir: string, rel: string) => {
     for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
@@ -20,7 +20,10 @@ export const CODE_VERSION = (() => {
   walk(import.meta.dir, 'src')
   hash.update(String(statSync(join(import.meta.dir, '..', 'GUIDE.md')).mtimeMs))
   return hash.digest('hex').slice(0, 12)
-})()
+}
+
+/** The code this process was started with. */
+export const CODE_VERSION = codeVersion()
 
 export interface PageInfo {
   /** Folder under screens/ ('' for screens directly in it). */
@@ -209,14 +212,23 @@ export function serializeScreen(meta: ScreenMeta, body: string): string {
   return `<!-- easel ${header} -->\n${body.replace(/^\s*\n/, '')}${body.endsWith('\n') ? '' : '\n'}`
 }
 
-function readScreenFile(project: Project, file: string, page: string): Screen {
+function readScreenFile(project: Project, file: string, page: string): Screen | null {
   const path = join(screensDir(project), file)
-  const { meta } = parseScreen(readFileSync(path, 'utf8'))
+  let source: string
+  let mtime: number
+  try {
+    source = readFileSync(path, 'utf8')
+    mtime = statSync(path).mtimeMs
+  } catch {
+    // Deleted (or its worktree removed) between listing the folder and reading it.
+    return null
+  }
+  const { meta } = parseScreen(source)
   const base = basename(file, '.html')
   return {
     file,
     page,
-    mtime: statSync(path).mtimeMs,
+    mtime,
     id: meta.id ?? base,
     name: meta.name ?? base,
     x: meta.x ?? 0,
@@ -294,17 +306,24 @@ export function listScreens(project: Project, page?: string): Screen[] {
 function readScreens(project: Project): Screen[] {
   const dir = screensDir(project)
   if (!existsSync(dir)) return []
-  const screens: Screen[] = []
-  for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+  const screens: (Screen | null)[] = []
+  const list = (path: string) => {
+    try {
+      return readdirSync(path, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))
+    } catch {
+      return []
+    }
+  }
+  for (const entry of list(dir)) {
     if (entry.isFile() && entry.name.endsWith('.html')) {
       screens.push(readScreenFile(project, entry.name, ''))
     } else if (entry.isDirectory() && !entry.name.startsWith('.')) {
-      for (const file of readdirSync(join(dir, entry.name)).sort()) {
-        if (file.endsWith('.html')) screens.push(readScreenFile(project, `${entry.name}/${file}`, entry.name))
+      for (const file of list(join(dir, entry.name))) {
+        if (file.name.endsWith('.html')) screens.push(readScreenFile(project, `${entry.name}/${file.name}`, entry.name))
       }
     }
   }
-  return screens
+  return screens.filter((s): s is Screen => s !== null)
 }
 
 /** The document's pages in order: the manifest's, then other folders, then loose screens. */
@@ -542,7 +561,8 @@ export function createPage(project: Project, name: string, after?: string): Page
   const taken = new Set(listPages(project).map((p) => p.dir))
   let dir = slugify(name)
   for (let n = 2; taken.has(dir) || dir === ''; n++) dir = `${slugify(name)}-${n}`
-  mkdirSync(join(screensDir(project), dir), { recursive: true })
+  // No folder yet: git does not keep empty ones, so the manifest alone holds an empty page, here
+  // as in every checkout. The folder comes with the first screen.
   const pages = pageList(project)
   const at = after ? pages.findIndex((p) => p.dir === pageOrThrow(project, after).dir) + 1 : pages.length
   pages.splice(at, 0, { dir, name })

@@ -29,7 +29,9 @@ design/app.easel/
    with the version before.
 3. **Look.** Call `screenshot` after every change and actually look at the image. It also reports
    layout problems (things overflowing the screen, cut-off text, unknown icons, missing images):
-   fix every one, then screenshot again. If the project has themes, check each of them.
+   fix every one, then screenshot again. If the project has themes, check each of them. Text that
+   is cut off on purpose (a marquee, a teaser that fades out) goes in an element with `data-clip`,
+   which the report skips.
 4. **Show.** `open_viewer` with the screen to bring it up for the user, and say which file it is.
    Keep pages coherent: one flow or area per page (Onboarding, Checkout, Settings), so a big
    document stays easy to navigate.
@@ -43,7 +45,8 @@ A document the user can navigate is part of the job:
 
 - **One area or flow per page**: Onboarding, Checkout, Settings, Emails. `list_pages`,
   `create_page`, `update_page` (rename, reorder) and `delete_page` (only when asked; it moves the
-  screens to another page first). Put new screens on the right page (`create_screen({ page })`),
+  screens to another page first). Pages live in manifest.json; a page's folder appears with its
+  first screen, so an empty page is saved (and committed) through the manifest alone. Put new screens on the right page (`create_screen({ page })`),
   and move misplaced ones with `move_screens`.
 - **Names that sort into sections**: `Area — State · width` ("Checkout — Payment failed · 402").
   The viewer groups a page's screens by the part before " — ".

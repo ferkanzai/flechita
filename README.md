@@ -182,11 +182,15 @@ easel open [path | screen]    Open a .easel document (or the one in this reposit
 easel import <file.pen>       Convert a pen.dev file into <name>.easel next to it
 easel init                    Create design/<name>.easel here
 easel list                    Pages and screens of this repository's document
-easel screenshot <screen>     Save a PNG (-o file, --theme mode:dark, --scale 2)
+easel screenshot <screen>     Save a PNG (-o file, --theme mode:dark, --scale 2, --element <data-id>)
 easel app                     macOS: install Easel.app and the login service
 easel service install|uninstall
 easel serve | stop | mcp | setup
 ```
+
+`open`, `list` and `screenshot` use the document of the current repository; `-d <path>` names
+another (a `.easel` package or a folder holding one), e.g. a worktree's copy. `screenshot` also
+takes a screen file's path, or an element's `data-id` to capture just that element.
 
 `EASEL_HOME` (default `~/.easel`) holds recents, caches and the server log; `EASEL_PORT` (default
 4777) moves the server.

@@ -160,7 +160,10 @@ async function layoutIssues(page: Page): Promise<string[]> {
         // Only report the outermost element that leaves the screen.
         const parent = el.parentElement?.getBoundingClientRect()
         const parentInside = !parent || (parent.right <= rootBox.right + 1 && parent.left >= rootBox.left - 1 && parent.bottom <= rootBox.bottom + 1)
-        if (parentInside) {
+        // Inside a box that clips it, nothing shows past the screen edge.
+        let clippedInside = false
+        for (let a = el.parentElement; a && a !== root && !clippedInside; a = a.parentElement) clippedInside = getComputedStyle(a).overflow !== 'visible'
+        if (parentInside && !clippedInside) {
           issues.push(`Overflows the screen by ${Math.round(Math.max(r.right - rootBox.right, rootBox.left - r.left, r.bottom - rootBox.bottom))}px: ${label(el)}`)
           outside++
         }
@@ -169,9 +172,18 @@ async function layoutIssues(page: Page): Promise<string[]> {
       if (clipped < 8 && hasText && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1) && (style.overflow !== 'visible' || style.textOverflow === 'ellipsis')) {
         issues.push(`Text is cut off: ${label(el)}`)
         clipped++
-      } else if (clipped < 8 && hasText && style.whiteSpace === 'pre' && el.parentElement) {
-        const p = el.parentElement.getBoundingClientRect()
-        if (r.right > p.right + 1 && getComputedStyle(el.parentElement).overflow !== 'visible') {
+      } else if (clipped < 8 && hasText && style.whiteSpace === 'pre' && el.parentElement && !el.closest('[data-clip]')) {
+        const parent = el.parentElement
+        const p = parent.getBoundingClientRect()
+        const overflow = getComputedStyle(parent).overflow
+        // A strip of items running off a clipped edge (a marquee, a carousel, a row of chips) is
+        // cut off on purpose; a label running out of its box is not.
+        const siblings = [...parent.children]
+        const before = siblings.slice(0, siblings.indexOf(el))
+        const strip = before.length > 0 && (siblings.length >= 3 || before.some((s) => (s as HTMLElement).innerText === el.innerText))
+        // A block's box stops at its parent's edge even when its text goes on.
+        const right = Math.max(r.right, r.left + el.scrollWidth)
+        if (right > p.right + 1 && overflow !== 'visible' && !/auto|scroll/.test(overflow) && !strip) {
           issues.push(`Text runs past its container: ${label(el)}`)
           clipped++
         }

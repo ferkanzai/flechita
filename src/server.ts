@@ -235,8 +235,12 @@ function warm(project: Project, origin: string) {
   const theme = defaultTheme(project)
   for (const screen of listScreens(project)) {
     warmQueue.push(() => {
-      const target = screenTarget(project, screen.file, origin, theme)
-      if (target) void thumbnail(target, 's', NEVER).catch(() => {})
+      try {
+        const target = screenTarget(project, screen.file, origin, theme)
+        if (target) void thumbnail(target, 's', NEVER).catch(() => {})
+      } catch {
+        // The document changed or went away (a removed worktree) since it was queued.
+      }
     })
   }
   // A document whose screens are being written gets its thumbnails first.
@@ -398,6 +402,10 @@ function agentsReport() {
 export function startServer(port = DEFAULT_PORT) {
   // The watchers keep screen lists fresh, so they can be cached for long.
   setScreenCacheTtl(5 * 60_000)
+  // A background job failing (a thumbnail of a document that went away) must not take down the
+  // server and the captures agents are waiting for.
+  process.on('uncaughtException', (error) => console.error('easel: uncaught', error))
+  process.on('unhandledRejection', (error) => console.error('easel: unhandled rejection', error))
   const server = Bun.serve({
     port,
     hostname: '127.0.0.1',

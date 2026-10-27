@@ -357,7 +357,9 @@ server.registerTool(
     if (tokens) checkTokenSets(project, tokens)
     let page = createPage(project, name, after)
     if (tokens?.length) page = updatePage(project, page.dir, { tokens })
-    return text(`Created page "${page.name}" (screens/${page.dir}/)${page.tokens?.length ? ` with token sets ${page.tokens.join(', ')}` : ''}.`)
+    return text(
+      `Created page "${page.name}"${page.tokens?.length ? ` with token sets ${page.tokens.join(', ')}` : ''}. It is saved in manifest.json; its folder, screens/${page.dir}/, appears with its first screen.`
+    )
   }
 )
 

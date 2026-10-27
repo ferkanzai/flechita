@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, openSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { CODE_VERSION, DEFAULT_PORT, EASEL_HOME } from './project'
+import { codeVersion, DEFAULT_PORT, EASEL_HOME } from './project'
 import { kickService, serviceInstalled } from './service'
 
 export const ORIGIN = `http://127.0.0.1:${DEFAULT_PORT}`
@@ -17,30 +17,53 @@ async function health(): Promise<{ app?: string; pid?: number; version?: string 
   }
 }
 
-async function healthy(): Promise<boolean> {
+async function healthy(version: string): Promise<boolean> {
   const h = await health()
-  return h?.app === 'easel' && h.version === CODE_VERSION
+  return h?.app === 'easel' && h.version === version
 }
 
-/** Makes sure the server runs this code, starting (or replacing) it in the background. */
-export async function ensureServer(): Promise<string> {
+async function stopServer(pid: number) {
+  try {
+    process.kill(pid)
+  } catch {}
+  for (let i = 0; i < 30 && (await health()); i++) await Bun.sleep(100)
+}
+
+/**
+ * Makes sure the server runs easel's current code, starting (or replacing) it in the background.
+ * "Current" is the code on disk, not the code this process started with: an agent session started
+ * before an update keeps working with the updated server instead of restarting it on every call.
+ */
+export function ensureServer(): Promise<string> {
+  // Parallel tool calls share one check (and at most one restart).
+  starting ??= startServerIfNeeded().finally(() => (starting = undefined))
+  return starting
+}
+
+let starting: Promise<string> | undefined
+
+async function startServerIfNeeded(): Promise<string> {
   const running = await health()
-  if (running?.app === 'easel' && running.version === CODE_VERSION) return ORIGIN
-  if (serviceInstalled() && kickService(running?.app === 'easel')) {
-    // The login service runs the server; (re)start it there rather than alongside it.
-    for (let i = 0; i < 120; i++) {
-      await Bun.sleep(150)
-      if (await healthy()) return ORIGIN
+  const version = codeVersion()
+  if (running?.app === 'easel' && running.version === version) return ORIGIN
+  if (serviceInstalled()) {
+    // The login service runs the server. A stale server holding the port (the service's own or one
+    // started by hand) goes first, or the new one could not listen and launchd would keep retrying.
+    if (running?.app === 'easel' && running.pid) await stopServer(running.pid)
+    if (kickService(true)) {
+      for (let i = 0; i < 120; i++) {
+        await Bun.sleep(150)
+        if (await healthy(version)) return ORIGIN
+      }
+      const now = await health()
+      throw new Error(
+        now?.app === 'easel'
+          ? `The easel service runs other code (${now.version}, expected ${version}); see ${join(EASEL_HOME, 'server.log')}`
+          : `The easel service did not come back; see ${join(EASEL_HOME, 'server.log')}`
+      )
     }
-    throw new Error(`The easel service did not come back; see ${join(EASEL_HOME, 'server.log')}`)
   }
-  if (running?.app === 'easel' && running.pid) {
-    // Left running by an older version of easel.
-    try {
-      process.kill(running.pid)
-    } catch {}
-    for (let i = 0; i < 20 && (await health()); i++) await Bun.sleep(100)
-  }
+  if (running?.app === 'easel' && running.pid) await stopServer(running.pid)
   mkdirSync(EASEL_HOME, { recursive: true })
   const log = openSync(join(EASEL_HOME, 'server.log'), 'a')
   const child = spawn(process.execPath, [join(import.meta.dir, 'cli.ts'), 'serve'], {
@@ -51,7 +74,7 @@ export async function ensureServer(): Promise<string> {
   child.unref()
   for (let i = 0; i < 50; i++) {
     await Bun.sleep(150)
-    if (await healthy()) return ORIGIN
+    if (await healthy(version)) return ORIGIN
   }
   throw new Error(`The easel server did not start; see ${join(EASEL_HOME, 'server.log')}`)
 }
