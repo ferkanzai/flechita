@@ -11,7 +11,7 @@ what agents are told about designing (served by the `guide` tool; keep it accura
 - `src/runtime/screen.js`: runs inside screens (shader fills, path fitting, size reports, element picking).
 - `src/server.ts` + `src/viewer/` (main.ts: home, tabs, sidebar, inspector, compare; canvas.ts: the canvas): the viewer and its API. `src/mcp.ts`: the agent tools. `src/cli.ts`: the `easel` command.
 - `src/agents.ts`: the agents easel can be added to as an MCP server (their config files) and the Settings toggles. `src/usage.ts`: usage stats in ~/.easel/usage.db (sessions and tool calls, written by the MCP processes). `src/viewer/settings.ts`: Settings (⌘,): Agents, Usage, About.
-- `macos/Easel.swift` + `scripts/build-app.ts`: the macOS app (WKWebView window, document types). `src/service.ts`: the launchd login service.
+- `macos/Easel.swift` + `scripts/build-app.ts`: the macOS app (WKWebView window, document types). `src/service.ts`: the launchd login service (opt-in: asked once, Settings → About), idle shutdown without it, self-replacement on code changes.
 - The viewer only views: no editing tools. Designs are made by agents through MCP.
 - Verify rendering changes by screenshotting real screens (`easel screenshot`), and agent-facing changes with `bun scripts/mcp-test.ts`.
 

@@ -8,7 +8,7 @@ import { dirname, join, normalize, resolve } from 'node:path'
 
 import viewer from './viewer/index.html'
 import { AGENTS, agentStatuses, genericConfig, mcpCommand, setAgent } from './agents'
-import { serviceInstalled } from './service'
+import { backgroundState, exitWhenIdle, markBackgroundAsked, SERVICE_LABEL, serviceInstalled, setBackground } from './service'
 import { agentActivity, liveSessions, USAGE_DB, usageReport } from './usage'
 import { captureScreen } from './browser'
 import { listChanges, readVersion, snapshot } from './history'
@@ -52,8 +52,12 @@ export interface Selection {
 
 let selection: Selection | null = null
 
-const json = (data: unknown, status = 200) =>
-  new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } })
+let lastRequest = Date.now()
+
+const json = (data: unknown, status = 200) => {
+  lastRequest = Date.now()
+  return new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } })
+}
 
 function withProject(pid: string): Project | Response {
   return projectById(pid) ?? json({ error: `Unknown document ${pid}` }, 404)
@@ -447,7 +451,8 @@ export function startServer(port = DEFAULT_PORT) {
     development: process.env.EASEL_DEV ? { hmr: false, console: true } : false,
     routes: {
       '/': viewer,
-      '/api/health': () => json({ ok: true, app: 'easel', pid: process.pid, version: CODE_VERSION }),
+      // Not a use of the server: checking on it doesn't keep it running.
+      '/api/health': () => Response.json({ ok: true, app: 'easel', pid: process.pid, version: CODE_VERSION }),
 
       '/api/projects': () => json(recentDocuments()),
 
@@ -464,6 +469,17 @@ export function startServer(port = DEFAULT_PORT) {
           return json(agentsReport())
         }
       },
+      // Running in the background (the login service): asked once, a switch in Settings.
+      '/api/background': {
+        GET: () => json(backgroundState()),
+        POST: async (req) => {
+          const { on } = (await req.json()) as { on: boolean | null }
+          // null: keep things as they are, just don't ask again.
+          if (on === null) markBackgroundAsked()
+          else setTimeout(() => setBackground(on), 100)
+          return json({ ...backgroundState(), asked: true, on: on ?? serviceInstalled() })
+        }
+      },
       '/api/usage': (req) => {
         const days = new URL(req.url).searchParams.get('days')
         return json({ ...usageReport(days && days !== 'all' ? Number(days) : null), live: liveSessions() })
@@ -478,7 +494,7 @@ export function startServer(port = DEFAULT_PORT) {
           home: EASEL_HOME,
           usageDb: USAGE_DB,
           usageBytes: existsSync(USAGE_DB) ? statSync(USAGE_DB).size : 0,
-          service: serviceInstalled(),
+          background: backgroundState(),
           documents: registeredProjects().length,
           command: mcpCommand()
         }),
@@ -750,6 +766,7 @@ export function startServer(port = DEFAULT_PORT) {
   setTimeout(() => void watchRecents(), 50)
   // Documents agents create or touch join the recents; start watching them soon after.
   setInterval(() => void watchRecents(), 10_000)
+  if (process.env.XPC_SERVICE_NAME !== SERVICE_LABEL) exitWhenIdle(() => viewers.size > 0 || server.pendingRequests > 0, () => lastRequest)
   return server
 }
 

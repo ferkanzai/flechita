@@ -62,6 +62,12 @@ interface Usage {
   live: { id: string; agent: string; client: string | null; cwd: string; started: number }[]
 }
 
+interface Background {
+  available: boolean
+  on: boolean
+  asked: boolean
+}
+
 interface About {
   version: string
   pid: number
@@ -71,7 +77,7 @@ interface About {
   home: string
   usageDb: string
   usageBytes: number
-  service: boolean
+  background: Background
   documents: number
   command: { command: string; args: string[] }
 }
@@ -480,16 +486,67 @@ function renderAbout(a: About) {
       <dt>Version</dt><dd class="mono">${escapeHtml(a.version)}</dd>
       <dt>Server</dt><dd>http://127.0.0.1:${escapeHtml(a.port)} · pid ${a.pid} · up ${up}</dd>
       <dt>Runtime</dt><dd>Bun ${escapeHtml(a.bun)}</dd>
-      <dt>Login service</dt><dd>${a.service ? 'Installed: the server starts at login' : 'Not installed (<code>easel service install</code>)'}</dd>
+      ${
+        a.background.available
+          ? `<dt>In the background</dt><dd class="background-row"><label class="switch" title="Run easel in the background"><input type="checkbox" data-act="background" ${a.background.on ? 'checked' : ''} aria-label="Run easel in the background"><span></span></label><span class="muted">${BACKGROUND_HINT[a.background.on ? 'on' : 'off']}</span></dd>`
+          : ''
+      }
       <dt>Documents</dt><dd>${n(a.documents)} recent</dd>
       <dt>Data</dt><dd class="mono">${escapeHtml(tilde(a.home))}</dd>
       <dt>Usage stats</dt><dd><span class="mono">${escapeHtml(tilde(a.usageDb))}</span> · ${(a.usageBytes / 1024).toFixed(0)} KB</dd>
       <dt>MCP command</dt><dd><pre class="snippet">${escapeHtml(command)}</pre><button class="btn small" data-act="copy-command">Copy</button></dd>
     </dl>`
+  body()
+    .querySelector<HTMLInputElement>('[data-act="background"]')
+    ?.addEventListener('change', (e) => void setBackground((e.target as HTMLInputElement).checked))
   body().querySelector('[data-act="copy-command"]')!.addEventListener('click', () =>
     navigator.clipboard.writeText(command).then(
       () => toast('Command copied'),
       () => toast('Could not copy')
     )
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Running in the background: only when the user says so, asked once.
+
+const BACKGROUND_HINT = {
+  on: 'Starts when you log in, so agents can work on designs while the app is closed.',
+  off: 'Runs while the app is open or an agent uses it, and stops a minute after.'
+}
+
+async function setBackground(on: boolean) {
+  try {
+    await post('/api/background', { on })
+    toast(on ? 'easel now runs in the background, from login' : 'easel now runs only while it is in use')
+  } catch (error) {
+    toast(`Could not change it: ${(error as Error).message}`)
+  }
+  // The server hands over to one that runs the new way; the viewer reconnects to it.
+}
+
+/** Asks once whether easel may keep running in the background (on a Mac, where it can). */
+export async function askBackground() {
+  const state = await api<Background>('/api/background').catch(() => null)
+  if (!state?.available || state.asked || document.querySelector('.ask')) return
+  const backdrop = document.createElement('div')
+  backdrop.className = 'settings-backdrop'
+  backdrop.innerHTML = `
+    <div class="ask" role="dialog" aria-modal="true" aria-labelledby="ask-title">
+      <h2 id="ask-title">Keep easel running in the background?</h2>
+      <p>Then your agents can make and screenshot designs while the app is closed: easel starts when you log in and keeps a local server running on this Mac (127.0.0.1). Nothing leaves it.</p>
+      <p class="muted">Otherwise easel runs only while the app is open or an agent uses it, and stops a minute after.${state.on ? ' It runs in the background now.' : ''} You can change this in Settings → About.</p>
+      <div class="ask-actions">
+        <button class="btn" data-on="1">Keep running</button>
+        <button class="btn primary" data-on="0">Only while in use</button>
+      </div>
+    </div>`
+  document.body.append(backdrop)
+  backdrop.querySelector<HTMLButtonElement>('.btn.primary')!.focus()
+  backdrop.querySelectorAll<HTMLButtonElement>('[data-on]').forEach((b) =>
+    b.addEventListener('click', () => {
+      backdrop.remove()
+      void setBackground(b.dataset.on === '1')
+    })
   )
 }

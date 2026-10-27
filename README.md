@@ -33,7 +33,7 @@ cd easel
 bun install        # also downloads headless Chromium, used for screenshots and thumbnails
 bun link           # puts `easel` on your PATH
 easel setup        # registers the MCP server with Claude Code for all your projects
-easel app          # macOS: installs Easel.app and a login service that keeps the server running
+easel app          # macOS: installs Easel.app
 ```
 
 Without the app, run `easel serve` (or let the MCP server start it) and open
@@ -164,8 +164,12 @@ modes and partial ellipses.
 ## How it works
 
 - `easel serve` is a small local server (Bun) at 127.0.0.1:4777. It serves the viewer, renders each
-  screen as a page (tokens, fonts, inlined icons, Tailwind), and watches recent documents. On macOS
-  it runs as a login service, so agents and the app always find it.
+  screen as a page (tokens, fonts, inlined icons, Tailwind), and watches recent documents. It runs
+  while the app is open or an agent uses it (the MCP server starts it) and stops a minute after
+  nothing does. On macOS it can run in the background instead, from login, so agents can work
+  while the app is closed: the app asks once, and Settings → About switches it.
+- When easel's code changes (an update, a pull), the server replaces itself and open viewers
+  reload.
 - Thumbnails at two sizes are rendered with headless Chromium and kept ready in the background,
   so documents with hundreds of screens open instantly. Screens become live pages only when you
   zoom in, and Chromium shuts down after a minute idle.
@@ -186,8 +190,8 @@ easel import <file.pen>       Convert a pen.dev file into <name>.easel next to i
 easel init                    Create design/<name>.easel here
 easel list                    Pages and screens of this repository's document
 easel screenshot <screen>     Save a PNG (-o file, --theme mode:dark, --scale 2, --element <data-id>)
-easel app                     macOS: install Easel.app and the login service
-easel service install|uninstall
+easel app                     macOS: install Easel.app
+easel service install|uninstall   run in the background, from login (macOS)
 easel serve | stop | mcp | setup
 ```
 

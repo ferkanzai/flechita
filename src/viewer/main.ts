@@ -19,7 +19,7 @@ import {
   type WorktreeChanges
 } from './api'
 import * as canvas from './canvas'
-import { closeSettings, openSettings, settingsOpen } from './settings'
+import { askBackground, closeSettings, openSettings, settingsOpen } from './settings'
 import { essentials, keysHtml } from './shortcuts'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
@@ -78,6 +78,7 @@ canvas.initCanvas(canvasEl, {
 
 async function start() {
   connectGlobal()
+  void askBackground()
   await loadRecents()
   tabs = tabs.filter(known)
   const [hashDoc, ...rest] = location.hash.slice(1).split('/')

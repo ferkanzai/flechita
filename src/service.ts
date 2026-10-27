@@ -1,9 +1,11 @@
 /**
  * The server as a macOS login service (a launchd agent): it starts at login, restarts if it
- * stops, and is there for the app and for agents whether or not a window is open.
+ * stops, and is there for the app and for agents whether or not a window is open. Only when the
+ * user says so (asked once in the viewer, a switch in Settings); otherwise the server runs while
+ * the app or an agent uses it and stops when idle.
  */
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
@@ -81,4 +83,60 @@ export function replaceWhenCodeChanges(stop: () => void, every = 3000) {
     spawn(process.execPath, process.argv.slice(1), { detached: true, stdio: 'inherit', env: process.env }).unref()
     process.exit(0)
   }, every).unref()
+}
+
+const BACKGROUND = join(EASEL_HOME, 'background.json')
+
+/** Whether the server runs in the background (the login service), and whether the user was asked. */
+export function backgroundState(): { available: boolean; on: boolean; asked: boolean } {
+  let asked = false
+  try {
+    asked = !!JSON.parse(readFileSync(BACKGROUND, 'utf8')).asked
+  } catch {}
+  return { available: process.platform === 'darwin', on: serviceInstalled(), asked }
+}
+
+/**
+ * Turns running in the background on or off, for the server this is called from: it hands over to
+ * the service, or to a server of its own that stops when idle. Call after responding.
+ */
+export function setBackground(on: boolean) {
+  mkdirSync(EASEL_HOME, { recursive: true })
+  writeFileSync(BACKGROUND, JSON.stringify({ asked: true, on }))
+  const isService = process.env.XPC_SERVICE_NAME === SERVICE_LABEL
+  if (on && !serviceInstalled()) {
+    // The service starts a server of its own; this one makes way for it.
+    installService()
+    process.exit(0)
+  }
+  if (!on && serviceInstalled()) {
+    if (isService) {
+      // Removing the service ends this process: start the replacement first, out of its reach.
+      spawn('/bin/sh', ['-c', `sleep 1; exec '${process.execPath}' '${join(import.meta.dir, 'cli.ts')}' serve >> '${join(EASEL_HOME, 'server.log')}' 2>&1`], {
+        detached: true,
+        stdio: 'ignore'
+      }).unref()
+    }
+    uninstallService()
+  }
+}
+
+/** Remembers the answer without changing anything (the user kept what they had). */
+export function markBackgroundAsked() {
+  mkdirSync(EASEL_HOME, { recursive: true })
+  writeFileSync(BACKGROUND, JSON.stringify({ asked: true, on: serviceInstalled() }))
+}
+
+/**
+ * A server not running in the background stops once nothing uses it: no viewer open (the app or a
+ * browser tab) and no request for `idle` ms. Agents start it again when a tool needs it.
+ */
+export function exitWhenIdle(busy: () => boolean, lastRequest: () => number, idle = 60_000) {
+  let lastBusy = Date.now()
+  setInterval(() => {
+    if (busy()) lastBusy = Date.now()
+    if (Date.now() - Math.max(lastBusy, lastRequest()) < idle) return
+    console.log('easel: nothing uses the server, stopping (it runs in the background only when turned on in Settings)')
+    process.exit(0)
+  }, 5000).unref()
 }

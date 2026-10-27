@@ -18,8 +18,8 @@ Usage:
                                 or --selector <css> captures one element of the screen
 
   open, list and screenshot use the document in this repository; -d <path to .easel> names another.
-  easel app                     Install Easel.app and the login service (macOS)
-  easel service install|uninstall  Run the server at login (macOS)
+  easel app                     Install Easel.app (macOS); it asks whether easel may run in the background
+  easel service install|uninstall  Run the server in the background, from login (macOS)
   easel serve                   Run the server in this terminal
   easel stop                    Stop the server
   easel mcp                     Run the MCP server on stdio (for agents)
@@ -195,22 +195,21 @@ switch (command) {
       console.error('Easel.app is for macOS. Elsewhere, run `easel service`-less: `easel open`.')
       process.exit(1)
     }
-    const { installService } = await import('./service')
-    installService()
-    console.log('Login service installed: the server runs from login, for the app and for agents.')
     const build = spawnSync(process.execPath, [join(import.meta.dir, '..', 'scripts', 'build-app.ts')], { stdio: 'inherit' })
     if (build.status !== 0) process.exit(build.status ?? 1)
     spawnSync('open', ['/Applications/Easel.app'])
     break
   }
   case 'service': {
-    const { installService, uninstallService, serviceInstalled } = await import('./service')
+    const { installService, uninstallService, serviceInstalled, markBackgroundAsked } = await import('./service')
     if (rest[0] === 'install') {
       installService()
+      markBackgroundAsked()
       console.log('Installed: the easel server now starts at login and restarts if it stops.')
     } else if (rest[0] === 'uninstall') {
       uninstallService()
-      console.log('Removed the login service. The server now starts only when a tool needs it.')
+      markBackgroundAsked()
+      console.log('Removed the login service. The server now runs only while the app or an agent uses it.')
     } else {
       console.log(serviceInstalled() ? 'The login service is installed.' : 'No login service. Install it with `easel service install`.')
     }
