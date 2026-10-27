@@ -1,0 +1,40 @@
+{
+  "name": "easel",
+  "version": "0.1.0",
+  "description": "A design viewer for agents: they design screens over MCP, you review them on a canvas.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "easel": "src/cli.ts"
+  },
+  "engines": {
+    "bun": ">=1.4"
+  },
+  "keywords": [
+    "design",
+    "mcp",
+    "agents",
+    "canvas",
+    "figma-alternative",
+    "pen.dev"
+  ],
+  "scripts": {
+    "serve": "bun src/cli.ts serve",
+    "dev": "EASEL_DEV=1 bun src/cli.ts serve",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "bun test",
+    "postinstall": "playwright-core install chromium-headless-shell",
+    "build:app": "bun scripts/build-app.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@tailwindcss/browser": "^4.3.3",
+    "lucide-static": "^1.62.0",
+    "playwright-core": "^1.64.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.4",
+    "typescript": "^7"
+  }
+}

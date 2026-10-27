@@ -1,0 +1,209 @@
+# easel
+
+**A design viewer for the age of agents.** Your coding agents design screens over MCP; you review
+them on an infinite canvas: browse pages, find screens, point at an element and say "change this",
+and see exactly what changed since the last time you looked.
+
+easel has no drawing tools on purpose. Designs are plain HTML files in your repository, written
+by agents (Claude Code, Codex, Cursor, …) with your design tokens, versioned with your code, and
+reviewed in easel.
+
+![The easel viewer: pages and screens on the left, the canvas, and the inspector with the selected element](docs/screenshot.png)
+
+- **Documents, not a service.** A design is a `.easel` document in the repo, a folder of HTML
+  screens, tokens and a manifest. Nothing to sync, no account, no per-seat pricing.
+- **Built for agents.** An MCP server gives agents a design guide, screen tools, screenshots with
+  layout checks, tokens, components, icon search, and what you selected in the viewer.
+- **Made to review.** Pages, a searchable screen list, live updates as agents write, a Changes
+  list, and before/after comparison with the changed areas marked.
+- **iOS, Android and web.** Screens are frames of any size; the guide covers platform frames
+  and conventions, and the HTML is a precise spec for SwiftUI, Compose or React.
+- **Imports pen.dev.** `.pen` files convert with tokens, themes, components, icons, images and
+  shader fills intact.
+
+## Install
+
+Requirements: [Bun](https://bun.sh) 1.4 or newer. The desktop app needs macOS 13 or newer and the
+Xcode Command Line Tools (`xcode-select --install`) to build; elsewhere the viewer runs in any
+browser.
+
+```sh
+git clone https://github.com/ferkanzai/easel.git
+cd easel
+bun install        # also downloads headless Chromium, used for screenshots and thumbnails
+bun link           # puts `easel` on your PATH
+easel setup        # registers the MCP server with Claude Code for all your projects
+easel app          # macOS: installs Easel.app and a login service that keeps the server running
+```
+
+Without the app, run `easel serve` (or let the MCP server start it) and open
+http://127.0.0.1:4777.
+
+### Other agents
+
+The MCP server is a stdio server: `bun /path/to/easel/src/cli.ts mcp`. For example:
+
+```jsonc
+// Cursor: ~/.cursor/mcp.json, Claude Desktop: claude_desktop_config.json
+{ "mcpServers": { "easel": { "command": "bun", "args": ["/path/to/easel/src/cli.ts", "mcp"] } } }
+```
+
+```toml
+# Codex: ~/.codex/config.toml
+[mcp_servers.easel]
+command = "bun"
+args = ["/path/to/easel/src/cli.ts", "mcp"]
+```
+
+## Use
+
+In a repository, ask your agent for a design ("design the onboarding flow for iOS with easel").
+The first time, it creates `design/<name>.easel`. Then open it:
+
+- **Easel.app:** double-click the `.easel` document, or File › Open (⌘O).
+- **Terminal:** `easel open` in the repository.
+- **Try it:** `easel open examples/sample.easel`.
+
+In the viewer:
+
+| | |
+| --- | --- |
+| Home | Recent documents. Open several at once in tabs. |
+| Pages | One area or flow per page; `[` and `]` switch. |
+| Screens | Every screen of the page, grouped by name ("Checkout — Payment" goes under Checkout). Filter it, or `/` to search the whole document. |
+| Changes | Screens edited since you last looked, newest first: uncommitted edits, and every edit easel saw while it was running. |
+| Compare | A screen next to the version before an edit, or the last commit: side by side, swipe, or with the changed areas highlighted. |
+| Select | Click a screen and the element under the pointer, then tell the agent "make the selected button secondary". It reads the selection over MCP. |
+| Screen ids | Every screen has a short id next to its name. Click it (or select the screen and press ⌘C) to copy it, then paste it to an agent: "tighten the spacing on `k3f9a2`". Any tool finds the screen by it, in whichever document it is. |
+| Settings | ⌘, (or the gear). **Agents**: add or remove easel in Claude Code, Codex, OpenCode, Gemini CLI, Cursor, Claude Desktop, Antigravity, Windsurf, VS Code and Kiro with a switch, and see which are connected right now. **Usage**: tool calls per day, by agent, document and tool, response times, errors, the hours agents work, and a live log. Stats stay in `~/.easel/usage.db`. |
+| Navigate | Scroll to pan, pinch or ⌘-scroll to zoom, double-click to zoom to a screen. ⇧1 fits everything, ⇧2 zooms to the selection, ⇧0 is actual size, `I` toggles the inspector. Drag a screen's name to move it. |
+
+### Agent tools
+
+| Tool | |
+| --- | --- |
+| `guide` | How to design here: workflow, files, tokens, icons, components, platform frames, quality bar ([GUIDE.md](GUIDE.md)) |
+| `list_screens`, `create_screen`, `update_screen`, `duplicate_screen`, `delete_screen` | Screens |
+| `list_pages`, `create_page`, `update_page`, `delete_page`, `move_screens`, `arrange_page` | Pages and layout: create, rename, reorder, move screens between pages, tidy a page into rows |
+| `list_changes`, `compare_screen`, `restore_version` | What changed, a before/after image with the changed areas boxed, and reverting a screen |
+| `list_documents` | Documents in the repository and recently opened ones |
+| `screenshot` | Render a screen (any theme, or one element) and report overflow, cut-off text, unknown icons, missing images |
+| `get_tokens`, `list_components`, `get_component`, `search_icons` | The design system |
+| `get_selection` | What the user clicked in the viewer |
+| `open_viewer` | Show a document or screen in the viewer |
+| `init_project`, `import_pen` | Start a document, or convert a pen.dev file |
+
+## The `.easel` document
+
+```
+design/app.easel/
+  manifest.json
+  tokens.css
+  screens/
+    onboarding/
+      welcome-402.html
+      sign-in-402.html
+    checkout/
+      cart-1440.html
+  assets/            (optional) images used by the screens
+```
+
+`manifest.json`
+
+```json
+{
+  "name": "App",
+  "themes": { "mode": ["light", "dark"] },
+  "fonts": ["Inter", "Fraunces"],
+  "pages": [{ "dir": "onboarding", "name": "Onboarding" }, { "dir": "checkout", "name": "Checkout" }]
+}
+```
+
+- `themes`: theme axes and their values; the first is the default. The viewer has a picker per axis.
+- `fonts`: families loaded from Google Fonts in every screen.
+- `pages`: order and names of the folders under `screens/`. Folders not listed come after, by name.
+
+`tokens.css` holds the design tokens as CSS custom properties on `:root`, and theme values under
+`[data-theme-<axis>="<value>"]`. Screens use them as `var(--primary)`, or as Tailwind utilities:
+colour tokens become `bg-*`/`text-*`/`border-*`, `--font-*` becomes `font-*`, `--radius-*` becomes
+`rounded-*`, and so on.
+
+A screen is one HTML file: a header line with its name, position on the page and frame size, then
+one root element, the frame.
+
+```html
+<!-- easel {"id":"k3f9a2","name":"Onboarding — Welcome · 402","x":0,"y":0,"width":402,"height":874} -->
+<div data-name="Welcome" class="flex flex-col bg-background text-foreground font-sans">
+  <i data-icon="lucide:sparkles" class="size-6 text-primary"></i>
+  …
+</div>
+```
+
+- Styling: Tailwind v4 classes and/or inline styles. No scripts.
+- Icons: `<i data-icon="lucide:name">`, any [Lucide](https://lucide.dev) icon, inlined when rendered.
+- Names: `data-name` on meaningful parts, shown in the viewer and in selections.
+- Components: markup marked `data-component-def="Name"` where defined and `data-component="Name"`
+  where used.
+- `height: null` in the header lets the frame grow with its content.
+
+On macOS, Easel.app registers `.easel` as a document package: Finder shows it as one file and
+double-clicking opens it. Everywhere else it is a normal folder.
+
+## Importing from pen.dev
+
+```sh
+easel import design/app.pen        # → design/app.easel, next to it; the .pen is left untouched
+```
+
+Or File › Import .pen File… in the app. Frames become flexbox; component instances are expanded
+with their overrides (and keep `data-component`); variables and themes become tokens; Lucide
+icons, image fills and WebGL shader fills carry over. Canvases with many frames are split into
+pages by their title frames. Not supported yet: image crop transforms, mesh gradients, blend
+modes and partial ellipses.
+
+## How it works
+
+- `easel serve` is a small local server (Bun) at 127.0.0.1:4777. It serves the viewer, renders each
+  screen as a page (tokens, fonts, inlined icons, Tailwind), and watches recent documents. On macOS
+  it runs as a login service, so agents and the app always find it.
+- Thumbnails at two sizes are rendered with headless Chromium and kept ready in the background,
+  so documents with hundreds of screens open instantly. Screens become live pages only when you
+  zoom in, and Chromium shuts down after a minute idle.
+- Change history comes from git (uncommitted edits, recent commits) and from local snapshots the
+  server keeps of each screen it sees change (`~/.easel/cache`), so edits can be compared before
+  anything is committed.
+- Easel.app is a small native macOS window (Swift, system WebKit) around the viewer: no bundled
+  browser, a few tens of MB of memory.
+
+## CLI
+
+```
+easel open [path | screen]    Open a .easel document (or the one in this repository)
+easel import <file.pen>       Convert a pen.dev file into <name>.easel next to it
+easel init                    Create design/<name>.easel here
+easel list                    Pages and screens of this repository's document
+easel screenshot <screen>     Save a PNG (-o file, --theme mode:dark, --scale 2)
+easel app                     macOS: install Easel.app and the login service
+easel service install|uninstall
+easel serve | stop | mcp | setup
+```
+
+`EASEL_HOME` (default `~/.easel`) holds recents, caches and the server log; `EASEL_PORT` (default
+4777) moves the server.
+
+## Development
+
+```sh
+bun test                  # converter and document tests
+bun run typecheck
+bun run dev               # server with the viewer rebuilt on every request
+bun scripts/build-app.ts  # build and install Easel.app
+bun scripts/mcp-test.ts <repo> '[["list_screens",{}]]'   # call MCP tools like an agent
+```
+
+The server replaces itself when its code changes, so a running viewer picks up your edits after
+a reload. See [CLAUDE.md](CLAUDE.md) for a map of the source.
+
+## License
+
+[MIT](LICENSE)

@@ -1,0 +1,127 @@
+export interface DocSummary {
+  id: string
+  name: string
+  dir: string
+  opened?: string
+  themes: Record<string, string[]>
+  screenCount: number
+  pageCount: number
+  modified: number
+  preview: string | null
+}
+
+export interface PageInfo {
+  dir: string
+  name: string
+  screens: number
+}
+
+export interface ScreenInfo {
+  file: string
+  page: string
+  id: string
+  name: string
+  x: number
+  y: number
+  width: number | null
+  height: number | null
+  mtime: number
+  measured: { width: number; height: number } | null
+}
+
+export interface DocDetail extends DocSummary {
+  pages: PageInfo[]
+  screens: ScreenInfo[]
+}
+
+export interface Version {
+  id: string
+  label: string
+  at: number
+  kind: 'local' | 'git'
+}
+
+export interface Change {
+  file: string
+  name: string
+  page: string
+  mtime: number
+  status: 'new' | 'modified' | null
+  versions: Version[]
+  base: string | null
+}
+
+export interface ElementInfo {
+  selector: string
+  tag: string
+  name?: string
+  component?: string
+  path: string
+  text: string
+  html: string
+}
+
+export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(path, init)
+  if (!res.ok) {
+    let message = `${res.status}`
+    try {
+      message = ((await res.json()) as { error?: string }).error ?? message
+    } catch {}
+    throw Object.assign(new Error(message), { status: res.status })
+  }
+  return res.json() as Promise<T>
+}
+
+export const post = <T>(path: string, body: unknown) => api<T>(path, { method: 'POST', body: JSON.stringify(body) })
+
+export function themeQuery(theme: Record<string, string>) {
+  const parts = Object.entries(theme).map(([axis, value]) => `${axis}:${value}`)
+  return parts.length ? `&theme=${encodeURIComponent(parts.join(','))}` : ''
+}
+
+export function renderUrl(doc: string, file: string, theme: Record<string, string>, extra = '') {
+  return `/p/${doc}/render?file=${encodeURIComponent(file)}${themeQuery(theme)}${extra}`
+}
+
+export function thumbUrl(doc: string, file: string, theme: Record<string, string>, size: 's' | 'l', stamp: string, version?: string) {
+  const v = version ? `&version=${encodeURIComponent(version)}` : ''
+  return `/p/${doc}/thumb?file=${encodeURIComponent(file)}&size=${size}${themeQuery(theme)}${v}&t=${stamp}`
+}
+
+export function escapeHtml(s: string) {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+}
+
+export function ago(ms: number): string {
+  const s = Math.max(1, Math.round((Date.now() - ms) / 1000))
+  if (s < 45) return 'just now'
+  if (s < 3600) return `${Math.max(1, Math.round(s / 60))} min ago`
+  if (s < 86400) return `${Math.round(s / 3600)} h ago`
+  if (s < 86400 * 30) return `${Math.round(s / 86400)} d ago`
+  return new Date(ms).toLocaleDateString()
+}
+
+export const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n))
+
+/** The section a screen belongs to in lists: its name before " — " ("Onboarding — Step 1"). */
+export function sectionOf(name: string): string {
+  const m = /^(.+?)\s+[—–]\s+/.exec(name)
+  return m ? m[1]!.trim() : ''
+}
+
+export function shortName(name: string): string {
+  const m = /^(.+?)\s+[—–]\s+(.+)$/.exec(name)
+  return m ? m[2]! : name
+}
+
+let toastTimer: number | undefined
+export function toast(message: string) {
+  document.querySelector('.toast')?.remove()
+  const el = document.createElement('div')
+  el.className = 'toast'
+  el.textContent = message
+  document.body.append(el)
+  clearTimeout(toastTimer)
+  toastTimer = window.setTimeout(() => el.remove(), 2200)
+}

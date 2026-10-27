@@ -1,0 +1,590 @@
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync, unlinkSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { basename, dirname, join, resolve } from 'node:path'
+
+/** Where easel keeps its own state: the project registry, caches and the server log. */
+export const EASEL_HOME = process.env.EASEL_HOME ?? join(homedir(), '.easel')
+export const DEFAULT_PORT = Number(process.env.EASEL_PORT ?? 4777)
+
+/** Changes whenever easel's own code does, so a server left running from older code is replaced. */
+export const CODE_VERSION = (() => {
+  const hash = createHash('sha1')
+  const walk = (dir: string, rel: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      const path = join(dir, entry.name)
+      if (entry.isDirectory()) walk(path, `${rel}/${entry.name}`)
+      else hash.update(`${rel}/${entry.name}:${statSync(path).mtimeMs}`)
+    }
+  }
+  walk(import.meta.dir, 'src')
+  hash.update(String(statSync(join(import.meta.dir, '..', 'GUIDE.md')).mtimeMs))
+  return hash.digest('hex').slice(0, 12)
+})()
+
+export interface PageInfo {
+  /** Folder under screens/ ('' for screens directly in it). */
+  dir: string
+  name: string
+}
+
+export interface ProjectConfig {
+  name: string
+  /** Theme axes and their values; the first value of each axis is the default. */
+  themes?: Record<string, string[]>
+  /** Font families screens use; the server loads them from Google Fonts. */
+  fonts?: string[]
+  /** Page order and names; folders under screens/ that are not listed come after, by name. */
+  pages?: PageInfo[]
+  imported?: { from: string; at: string }
+}
+
+export interface ScreenMeta {
+  id: string
+  name: string
+  x: number
+  y: number
+  /** A number, or null when the screen sizes to its content. */
+  width: number | null
+  height: number | null
+}
+
+export interface Screen extends ScreenMeta {
+  /** Path under screens/, e.g. `onboarding/step-1.html`. */
+  file: string
+  /** The page (folder under screens/) it is on; '' for screens directly in screens/. */
+  page: string
+  mtime: number
+}
+
+/** An open design document: a `.easel` package. */
+export interface Project {
+  id: string
+  /** The package directory, `<name>.easel`. */
+  dir: string
+  config: ProjectConfig
+}
+
+export const EXTENSION = '.easel'
+export const MANIFEST = 'manifest.json'
+
+const HEADER = /^<!--\s*easel\s+(\{.*?\})\s*-->\s*\n?/
+
+/** An absolute path with symlinks resolved, so one directory always has one id. */
+export function canonical(path: string): string {
+  try {
+    return realpathSync(resolve(path))
+  } catch {
+    return resolve(path)
+  }
+}
+
+export function projectId(dir: string): string {
+  return createHash('sha1').update(canonical(dir)).digest('hex').slice(0, 10)
+}
+
+export function isDocument(dir: string): boolean {
+  return dir.endsWith(EXTENSION) && existsSync(join(dir, MANIFEST))
+}
+
+/** `.easel` packages directly inside `dir`. */
+function documentsIn(dir: string): string[] {
+  try {
+    return readdirSync(dir)
+      .filter((name) => name.endsWith(EXTENSION))
+      .map((name) => join(dir, name))
+      .filter(isDocument)
+      .sort()
+  } catch {
+    return []
+  }
+}
+
+/**
+ * The documents for `start`: the package it is (or is inside), or the packages in it or its
+ * `design/` folder, looking further up the tree when there are none.
+ */
+export function findDocuments(start: string): string[] {
+  let dir = resolve(start)
+  for (let up = dir; ; ) {
+    if (isDocument(up)) return [canonical(up)]
+    const parent = dirname(up)
+    if (parent === up) break
+    up = parent
+  }
+  for (;;) {
+    const found = [...documentsIn(dir), ...documentsIn(join(dir, 'design'))]
+    if (found.length) return found.map(canonical)
+    const parent = dirname(dir)
+    if (parent === dir) return []
+    dir = parent
+  }
+}
+
+/** The one document for `start`, or null; several are an error the caller explains. */
+export function findDesignDir(start: string): string | null {
+  return findDocuments(start)[0] ?? null
+}
+
+export function loadProject(dir: string): Project {
+  const abs = canonical(dir)
+  const config = JSON.parse(readFileSync(join(abs, MANIFEST), 'utf8')) as ProjectConfig
+  return { id: projectId(abs), dir: abs, config }
+}
+
+/** Creates `<parent>/<name>.easel` with a starter token set, or returns it if it exists. */
+export function initProject(parent: string, name: string): Project {
+  const dir = join(parent, `${slugify(name)}${EXTENSION}`)
+  mkdirSync(join(dir, 'screens'), { recursive: true })
+  if (!existsSync(join(dir, MANIFEST))) {
+    const config: ProjectConfig = { name, themes: { mode: ['light', 'dark'] }, fonts: ['Inter'] }
+    writeFileSync(join(dir, MANIFEST), JSON.stringify(config, null, 2) + '\n')
+  }
+  if (!existsSync(join(dir, 'tokens.css'))) writeFileSync(join(dir, 'tokens.css'), STARTER_TOKENS)
+  return registerProject(dir)
+}
+
+export function saveConfig(project: Project, config: ProjectConfig): void {
+  writeFileSync(join(project.dir, MANIFEST), JSON.stringify(config, null, 2) + '\n')
+  project.config = config
+}
+
+const STARTER_TOKENS = `/* Design tokens. Every screen gets these; edit freely. Theme values override :root. */
+:root {
+  --background: #ffffff;
+  --foreground: #0a0a0a;
+  --muted: #f4f4f5;
+  --muted-foreground: #71717a;
+  --primary: #18181b;
+  --primary-foreground: #fafafa;
+  --border: #e4e4e7;
+  --font-sans: "Inter";
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+}
+
+[data-theme-mode="dark"] {
+  --background: #0a0a0a;
+  --foreground: #fafafa;
+  --muted: #18181b;
+  --muted-foreground: #a1a1aa;
+  --primary: #fafafa;
+  --primary-foreground: #18181b;
+  --border: #27272a;
+}
+`
+
+// ---------------------------------------------------------------------------
+// Screens and pages
+
+export function screensDir(project: Project): string {
+  return join(project.dir, 'screens')
+}
+
+export function parseScreen(source: string): { meta: Partial<ScreenMeta>; body: string } {
+  const match = HEADER.exec(source)
+  if (!match) return { meta: {}, body: source }
+  try {
+    return { meta: JSON.parse(match[1]!), body: source.slice(match[0].length) }
+  } catch {
+    return { meta: {}, body: source.slice(match[0].length) }
+  }
+}
+
+export function serializeScreen(meta: ScreenMeta, body: string): string {
+  const header = JSON.stringify({
+    id: meta.id,
+    name: meta.name,
+    x: meta.x,
+    y: meta.y,
+    width: meta.width,
+    height: meta.height
+  })
+  return `<!-- easel ${header} -->\n${body.replace(/^\s*\n/, '')}${body.endsWith('\n') ? '' : '\n'}`
+}
+
+function readScreenFile(project: Project, file: string, page: string): Screen {
+  const path = join(screensDir(project), file)
+  const { meta } = parseScreen(readFileSync(path, 'utf8'))
+  const base = basename(file, '.html')
+  return {
+    file,
+    page,
+    mtime: statSync(path).mtimeMs,
+    id: meta.id ?? base,
+    name: meta.name ?? base,
+    x: meta.x ?? 0,
+    y: meta.y ?? 0,
+    width: meta.width ?? null,
+    height: meta.height ?? null
+  }
+}
+
+// Listing reads every screen's header; the server lists often, so it keeps the result until its
+// file watcher says something changed (or the cache gets old, for processes without a watcher).
+const screenCache = new Map<string, { at: number; screens: Screen[] }>()
+let screenCacheTtl = 1000
+
+export function setScreenCacheTtl(ms: number) {
+  screenCacheTtl = ms
+}
+
+export function invalidateScreens(project: Project) {
+  screenCache.delete(project.dir)
+}
+
+export function listScreens(project: Project, page?: string): Screen[] {
+  const cached = screenCache.get(project.dir)
+  const all = cached && Date.now() - cached.at < screenCacheTtl ? cached.screens : readScreens(project)
+  if (!cached || all !== cached.screens) screenCache.set(project.dir, { at: Date.now(), screens: all })
+  return page === undefined ? [...all] : all.filter((s) => s.page === page)
+}
+
+function readScreens(project: Project): Screen[] {
+  const dir = screensDir(project)
+  if (!existsSync(dir)) return []
+  const screens: Screen[] = []
+  for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+    if (entry.isFile() && entry.name.endsWith('.html')) {
+      screens.push(readScreenFile(project, entry.name, ''))
+    } else if (entry.isDirectory() && !entry.name.startsWith('.')) {
+      for (const file of readdirSync(join(dir, entry.name)).sort()) {
+        if (file.endsWith('.html')) screens.push(readScreenFile(project, `${entry.name}/${file}`, entry.name))
+      }
+    }
+  }
+  return screens
+}
+
+/** The document's pages in order: the manifest's, then other folders, then loose screens. */
+export function listPages(project: Project): (PageInfo & { screens: number })[] {
+  const counts = new Map<string, number>()
+  for (const s of listScreens(project)) counts.set(s.page, (counts.get(s.page) ?? 0) + 1)
+  const pages: (PageInfo & { screens: number })[] = []
+  const seen = new Set<string>()
+  for (const p of project.config.pages ?? []) {
+    if (seen.has(p.dir)) continue
+    seen.add(p.dir)
+    pages.push({ ...p, screens: counts.get(p.dir) ?? 0 })
+  }
+  for (const dir of [...counts.keys()].sort()) {
+    if (seen.has(dir)) continue
+    seen.add(dir)
+    pages.push({ dir, name: dir ? humanize(dir) : 'Screens', screens: counts.get(dir)! })
+  }
+  return pages
+}
+
+function humanize(dir: string): string {
+  const words = dir.replace(/[-_]+/g, ' ').trim()
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
+/** A screen by path, file name, id or (case-insensitive) name, optionally within a page. */
+export function findScreen(project: Project, ref: string, page?: string): Screen | undefined {
+  const screens = listScreens(project, page)
+  ref = ref.trim().replace(/^#/, '')
+  const lower = ref.toLowerCase().replace(/\.html$/, '')
+  return (
+    screens.find((s) => s.file === ref || s.file === `${ref}.html` || s.id === ref) ??
+    screens.find((s) => basename(s.file) === ref || basename(s.file) === `${ref}.html`) ??
+    screens.find((s) => s.name.toLowerCase() === lower) ??
+    screens.find((s) => s.file.replace(/\.html$/, '') === lower)
+  )
+}
+
+export function readScreen(project: Project, screen: Screen): { meta: ScreenMeta; body: string } {
+  const { meta, body } = parseScreen(readFileSync(join(screensDir(project), screen.file), 'utf8'))
+  return { meta: { ...screen, ...meta } as ScreenMeta, body }
+}
+
+export function writeScreen(project: Project, file: string, meta: ScreenMeta, body: string): void {
+  mkdirSync(dirname(join(screensDir(project), file)), { recursive: true })
+  writeFileSync(join(screensDir(project), file), serializeScreen(meta, body))
+  invalidateScreens(project)
+}
+
+export function deleteScreen(project: Project, screen: Screen): void {
+  unlinkSync(join(screensDir(project), screen.file))
+  invalidateScreens(project)
+}
+
+export function slugify(name: string): string {
+  return (
+    name
+      .normalize('NFD')
+      .replace(/[̀-ͯ]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 64)
+      .replace(/-+$/g, '') || 'screen'
+  )
+}
+
+/** A path under screens/ for a new screen called `name` on `page`. */
+export function freeFileName(project: Project, name: string, page = ''): string {
+  const taken = new Set(listScreens(project).map((s) => s.file))
+  const prefix = page ? `${page}/` : ''
+  const base = slugify(name)
+  if (!taken.has(`${prefix}${base}.html`)) return `${prefix}${base}.html`
+  for (let i = 2; ; i++) if (!taken.has(`${prefix}${base}-${i}.html`)) return `${prefix}${base}-${i}.html`
+}
+
+/** The page folder for a page given by folder or name, creating it in the manifest if new. */
+export function resolvePage(project: Project, page: string | undefined): string {
+  if (!page) return ''
+  const pages = listPages(project)
+  const found = pages.find((p) => p.dir === page) ?? pages.find((p) => p.name.toLowerCase() === page.toLowerCase())
+  if (found) return found.dir
+  const dir = slugify(page)
+  const config = { ...project.config, pages: [...(project.config.pages ?? []), { dir, name: page }] }
+  saveConfig(project, config)
+  return dir
+}
+
+export function newId(taken?: Set<string>): string {
+  for (;;) {
+    const id = Math.random().toString(36).slice(2, 8)
+    if (id.length === 6 && !taken?.has(id)) return id
+  }
+}
+
+/**
+ * Gives every screen an id of its own, so the user can point an agent at one: screens without an
+ * id in their header, and copies of a screen file (the newer copy gets a new id). Returns the files
+ * it rewrote.
+ */
+export function ensureScreenIds(project: Project): string[] {
+  const screens = listScreens(project)
+  const files = new Set<string>()
+  const seen = new Map<string, Screen>()
+  for (const s of [...screens].sort((a, b) => a.mtime - b.mtime)) {
+    const { meta } = parseScreen(readFileSync(join(screensDir(project), s.file), 'utf8'))
+    if (!meta.id || seen.has(meta.id)) files.add(s.file)
+    else seen.set(meta.id, s)
+  }
+  if (files.size === 0) return []
+  const taken = new Set(screens.map((s) => s.id))
+  for (const file of files) {
+    const screen = screens.find((s) => s.file === file)!
+    const { meta, body } = readScreen(project, screen)
+    const id = newId(taken)
+    taken.add(id)
+    writeScreen(project, file, { ...meta, id }, body)
+  }
+  return [...files]
+}
+
+/**
+ * A free spot for a new screen on its page: right of `near` when given, else right of the screen
+ * edited last, moved further right while it would overlap another screen.
+ */
+export function placeScreen(project: Project, width: number, height: number, near?: Screen, page = ''): { x: number; y: number } {
+  const screens = listScreens(project, near?.page ?? page)
+  if (screens.length === 0) return { x: 0, y: 0 }
+  const anchor = near ?? screens.reduce((a, b) => (b.mtime > a.mtime ? b : a))
+  const gap = 80
+  let x = anchor.x + (anchor.width ?? 400) + gap
+  const y = anchor.y
+  const overlaps = (cx: number) =>
+    screens.some(
+      (s) =>
+        cx < s.x + (s.width ?? 400) + gap &&
+        cx + width + gap > s.x &&
+        y < s.y + (s.height ?? 900) &&
+        y + height > s.y
+    )
+  for (let i = 0; i < 500 && overlaps(x); i++) x += 40
+  return { x, y }
+}
+
+// ---------------------------------------------------------------------------
+// Recent documents: what the home screen lists and the server keeps an eye on.
+
+const RECENTS = join(EASEL_HOME, 'recents.json')
+
+interface Recent {
+  path: string
+  opened: string
+}
+
+function readRecents(): Recent[] {
+  if (!existsSync(RECENTS)) return []
+  try {
+    return JSON.parse(readFileSync(RECENTS, 'utf8')) as Recent[]
+  } catch {
+    return []
+  }
+}
+
+function writeRecents(recents: Recent[]) {
+  mkdirSync(EASEL_HOME, { recursive: true })
+  writeFileSync(RECENTS, JSON.stringify(recents.slice(0, 50), null, 2) + '\n')
+}
+
+export function registeredProjects(): (Project & { opened: string })[] {
+  return readRecents()
+    .filter((r) => isDocument(r.path))
+    .map((r) => ({ ...loadProject(r.path), opened: r.opened }))
+}
+
+/** Remembers a document as recently used (opened, imported, or touched by an agent). */
+export function registerProject(dir: string, touch = true): Project {
+  const abs = canonical(dir)
+  const recents = readRecents().filter((r) => canonical(r.path) !== abs)
+  const previous = readRecents().find((r) => canonical(r.path) === abs)
+  writeRecents([{ path: abs, opened: touch || !previous ? new Date().toISOString() : previous.opened }, ...recents])
+  return loadProject(abs)
+}
+
+export function forgetProject(id: string): void {
+  writeRecents(readRecents().filter((r) => projectId(r.path) !== id))
+}
+
+export function projectById(id: string): Project | undefined {
+  const found = readRecents().find((r) => projectId(r.path) === id && isDocument(r.path))
+  return found ? loadProject(found.path) : undefined
+}
+
+// ---------------------------------------------------------------------------
+// Organizing: pages, and where screens sit
+
+/** The section a screen belongs to: its name before " — " ("Onboarding — Step 1" → Onboarding). */
+export function sectionOf(name: string): string {
+  const m = /^(.+?)\s+[—–]\s+/.exec(name)
+  return m ? m[1]!.trim() : ''
+}
+
+/** A page by folder or (case-insensitive) name. */
+export function findPage(project: Project, page: string) {
+  const pages = listPages(project)
+  return pages.find((p) => p.dir === page) ?? pages.find((p) => p.name.toLowerCase() === page.toLowerCase())
+}
+
+function pageOrThrow(project: Project, page: string) {
+  const found = findPage(project, page)
+  if (!found) throw new Error(`No page "${page}". Pages: ${listPages(project).map((p) => p.name).join(', ')}`)
+  return found
+}
+
+/** The manifest's page list, with every existing page in it, in the order shown. */
+function pageList(project: Project): PageInfo[] {
+  return listPages(project).map(({ dir, name }) => ({ dir, name }))
+}
+
+/** Adds a page; `after` is a page to put it after (default: last). */
+export function createPage(project: Project, name: string, after?: string): PageInfo {
+  if (findPage(project, name)) throw new Error(`There is already a page "${name}".`)
+  const taken = new Set(listPages(project).map((p) => p.dir))
+  let dir = slugify(name)
+  for (let n = 2; taken.has(dir) || dir === ''; n++) dir = `${slugify(name)}-${n}`
+  mkdirSync(join(screensDir(project), dir), { recursive: true })
+  const pages = pageList(project)
+  const at = after ? pages.findIndex((p) => p.dir === pageOrThrow(project, after).dir) + 1 : pages.length
+  pages.splice(at, 0, { dir, name })
+  saveConfig(project, { ...project.config, pages })
+  return { dir, name }
+}
+
+/** Renames a page (its name; the folder stays, so file paths and git history do too) and/or moves it. */
+export function updatePage(project: Project, page: string, changes: { name?: string; position?: number }): PageInfo {
+  const target = pageOrThrow(project, page)
+  const pages = pageList(project)
+  const i = pages.findIndex((p) => p.dir === target.dir)
+  const entry = { dir: target.dir, name: changes.name ?? target.name }
+  pages.splice(i, 1)
+  const at = changes.position === undefined ? i : Math.max(0, Math.min(pages.length, changes.position - 1))
+  pages.splice(at, 0, entry)
+  saveConfig(project, { ...project.config, pages })
+  return entry
+}
+
+/** Moves a screen to another page, placed next to `near` or after the page's last screen. */
+export function moveScreen(project: Project, screen: Screen, page: string, near?: Screen): Screen {
+  const dir = page === '' ? '' : pageOrThrow(project, page).dir
+  if (dir === screen.page && !near) return screen
+  const { meta, body } = readScreen(project, screen)
+  const file = dir === screen.page ? screen.file : freeFileName(project, basename(screen.file, '.html'), dir)
+  const spot = placeScreen(project, meta.width ?? 400, meta.height ?? 900, near, dir)
+  writeScreen(project, file, { ...meta, x: spot.x, y: spot.y }, body)
+  if (file !== screen.file) deleteScreen(project, screen)
+  return findScreen(project, file)!
+}
+
+/** Deletes a page; its screens move to `moveTo` first, or the page must be empty. */
+export function deletePage(project: Project, page: string, moveTo?: string): number {
+  const target = pageOrThrow(project, page)
+  const screens = listScreens(project, target.dir)
+  if (screens.length && moveTo === undefined) {
+    throw new Error(`"${target.name}" has ${screens.length} screen${screens.length === 1 ? '' : 's'}. Pass move_to (a page) to move them first, or delete them.`)
+  }
+  const destination = moveTo === undefined ? '' : moveTo === '' ? '' : pageOrThrow(project, moveTo).dir
+  if (screens.length && destination === target.dir) throw new Error('move_to must be another page.')
+  for (const s of screens) moveScreen(project, s, destination)
+  if (target.dir) rmSync(join(screensDir(project), target.dir), { recursive: true, force: true })
+  const pages = pageList(project).filter((p) => p.dir !== target.dir)
+  saveConfig(project, { ...project.config, pages })
+  invalidateScreens(project)
+  return screens.length
+}
+
+export interface ArrangeOptions {
+  /** 'section': a row per section (name before " — "); 'name': one flow sorted by name; 'grid': keep order, wrap rows. */
+  by?: 'section' | 'name' | 'grid'
+  gap?: number
+  /** Wrap a row after this many screens. */
+  columns?: number
+  /** Measured sizes of screens that fit their content, by file. */
+  measured?: Record<string, { width: number; height: number }>
+}
+
+/** Lays a page out tidily: rows of screens, left to right, from the top left. */
+export function arrangePage(project: Project, page: string, options: ArrangeOptions = {}): number {
+  const dir = page === '' ? '' : pageOrThrow(project, page).dir
+  const gap = options.gap ?? 80
+  const rowGap = gap * 2
+  const columns = options.columns ?? Infinity
+  const screens = listScreens(project, dir).sort((a, b) => a.y - b.y || a.x - b.x)
+  const size = (s: Screen) => {
+    const m = options.measured?.[s.file]
+    const w = s.width ?? m?.width ?? 400
+    return { w, h: s.height ?? m?.height ?? Math.round(w * 1.6) }
+  }
+  let rows: Screen[][]
+  if ((options.by ?? 'section') === 'section') {
+    const groups = new Map<string, Screen[]>()
+    for (const s of screens) {
+      const key = sectionOf(s.name)
+      if (!groups.has(key)) groups.set(key, [])
+      groups.get(key)!.push(s)
+    }
+    rows = [...groups.values()]
+  } else if (options.by === 'name') {
+    rows = [[...screens].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))]
+  } else rows = [screens]
+  // Wrap long rows.
+  rows = rows.flatMap((row) => {
+    if (!Number.isFinite(columns)) return [row]
+    const out: Screen[][] = []
+    for (let i = 0; i < row.length; i += columns) out.push(row.slice(i, i + columns))
+    return out
+  })
+  let y = 0
+  for (const row of rows) {
+    let x = 0
+    let tallest = 0
+    for (const s of row) {
+      const { w, h } = size(s)
+      if (s.x !== x || s.y !== y) {
+        const { meta, body } = readScreen(project, s)
+        writeScreen(project, s.file, { ...meta, x, y }, body)
+      }
+      x += w + gap
+      tallest = Math.max(tallest, h)
+    }
+    y += tallest + rowGap
+  }
+  return screens.length
+}

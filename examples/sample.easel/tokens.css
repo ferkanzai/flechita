@@ -1,0 +1,25 @@
+/* Field notes: a calm notebook palette. Theme values override :root. */
+:root {
+  --background: #f7f5f0;
+  --surface: #ffffff;
+  --foreground: #1f1d1a;
+  --muted-foreground: #77716a;
+  --border: #e6e1d8;
+  --primary: #2f5d50;
+  --primary-foreground: #ffffff;
+  --accent: #e8b04a;
+  --font-sans: "Inter";
+  --font-display: "Fraunces";
+  --radius-md: 10px;
+  --radius-lg: 16px;
+}
+
+[data-theme-mode="dark"] {
+  --background: #141311;
+  --surface: #1f1d1a;
+  --foreground: #f2efe9;
+  --muted-foreground: #a39d94;
+  --border: #33302b;
+  --primary: #7fb8a6;
+  --primary-foreground: #102019;
+}

@@ -1,0 +1,473 @@
+// Settings (⌘,): which agents have easel as an MCP server and which are connected now, usage stats
+// from the tool calls agents make, and about this easel.
+import { ago, api, escapeHtml, post, toast } from './api'
+
+type Section = 'agents' | 'usage' | 'about'
+
+interface Agent {
+  id: string
+  name: string
+  kind: string
+  installed: boolean
+  configured: boolean
+  broken: boolean
+  editable: boolean
+  config: string
+  problem?: string
+  live: number
+  calls: number
+  sessions: number
+  last: number | null
+}
+
+interface AgentsReport {
+  agents: Agent[]
+  others: { id: string; client: string | null; calls: number; sessions: number; last: number | null; live: number }[]
+  generic: string
+}
+
+interface Stats {
+  calls: number
+  errors: number
+  avgMs: number
+  p95Ms: number
+  last: number
+  sessions: number
+}
+
+interface Usage {
+  since: number | null
+  first: number | null
+  totals: {
+    calls: number
+    sessions: number
+    errors: number
+    avgMs: number
+    p95Ms: number
+    screensCreated: number
+    screenshots: number
+    documents: number
+    renderSeconds: number
+    streak: number
+    busiestDay: { day: string; calls: number } | null
+  }
+  byDay: { day: string; calls: number; agents: Record<string, number> }[]
+  byHour: number[]
+  byAgent: ({ agent: string } & Stats)[]
+  byProject: ({ dir: string; name: string; agents: string[] } & Stats)[]
+  byTool: ({ tool: string } & Stats)[]
+  clients: { agent: string; client: string | null; version: string | null; sessions: number; last: number }[]
+  recent: { at: number; agent: string; tool: string; project: string | null; ms: number; ok: boolean; error: string | null }[]
+  live: { id: string; agent: string; client: string | null; cwd: string; started: number }[]
+}
+
+interface About {
+  version: string
+  pid: number
+  uptime: number
+  port: string
+  bun: string
+  home: string
+  usageDb: string
+  usageBytes: number
+  service: boolean
+  documents: number
+  command: { command: string; args: string[] }
+}
+
+const COLORS: Record<string, string> = {
+  'claude-code': '#c8775a',
+  'claude-desktop': '#b5866c',
+  codex: '#4f8f7a',
+  opencode: '#6b6fd4',
+  gemini: '#5a8bd8',
+  antigravity: '#8a6fc9',
+  cursor: '#52525b',
+  windsurf: '#3f9bb8',
+  vscode: '#3b7fd4',
+  kiro: '#9a6bd1'
+}
+const color = (agent: string) => COLORS[agent] ?? '#a1a1aa'
+
+const ICONS = {
+  agents: '<path d="m4 17 6-6-6-6M12 19h8"/>',
+  usage: '<path d="M3 3v18h18"/><path d="M7 16v-4M12 16V8M17 16v-7"/>',
+  about: '<circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/>'
+}
+const icon = (paths: string) =>
+  `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`
+
+let root: HTMLDivElement | null = null
+let section: Section = 'agents'
+let range: '7' | '30' | 'all' = (localStorage.getItem('easel:usage-range') as '7' | '30' | 'all') ?? '30'
+let names: Record<string, string> = {}
+let timer: number | undefined
+let busy = false
+
+export const settingsOpen = () => !!root
+
+export function openSettings(to?: Section) {
+  if (to) section = to
+  if (!root) {
+    root = document.createElement('div')
+    root.className = 'settings-backdrop'
+    root.innerHTML = `
+      <div class="settings" role="dialog" aria-modal="true" aria-label="Settings">
+        <nav class="settings-nav">
+          <h2>Settings</h2>
+          ${(['agents', 'usage', 'about'] as Section[])
+            .map((s) => `<button class="settings-tab" data-section="${s}">${icon(ICONS[s])}<span>${s[0]!.toUpperCase()}${s.slice(1)}</span></button>`)
+            .join('')}
+          <p class="settings-foot">Everything here stays on this Mac.</p>
+        </nav>
+        <div class="settings-body" tabindex="-1"></div>
+        <button class="icon-button settings-close" aria-label="Close settings" title="Close (Esc)">×</button>
+      </div>`
+    document.body.append(root)
+    root.addEventListener('pointerdown', (e) => e.target === root && closeSettings())
+    root.querySelector('.settings-close')!.addEventListener('click', closeSettings)
+    root.querySelectorAll<HTMLElement>('[data-section]').forEach((b) => b.addEventListener('click', () => show(b.dataset.section as Section)))
+    root.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation()
+        closeSettings()
+      }
+    })
+    window.addEventListener('keydown', escape, true)
+  }
+  show(section)
+}
+
+function escape(e: KeyboardEvent) {
+  if (e.key === 'Escape' && root) {
+    e.stopPropagation()
+    e.preventDefault()
+    closeSettings()
+  }
+}
+
+export function closeSettings() {
+  clearInterval(timer)
+  window.removeEventListener('keydown', escape, true)
+  root?.remove()
+  root = null
+}
+
+function body() {
+  return root!.querySelector<HTMLElement>('.settings-body')!
+}
+
+function show(to: Section) {
+  section = to
+  root!.querySelectorAll<HTMLElement>('[data-section]').forEach((b) => b.setAttribute('aria-current', String(b.dataset.section === to)))
+  body().scrollTop = 0
+  body().innerHTML = `<p class="muted settings-loading">Loading…</p>`
+  clearInterval(timer)
+  void refresh()
+  // Connected agents and new calls show up while the panel is open.
+  if (to !== 'about') timer = window.setInterval(() => void refresh(), 4000)
+}
+
+async function refresh() {
+  if (!root || busy) return
+  const at = section
+  try {
+    if (at === 'agents') {
+      const report = await api<AgentsReport>('/api/agents')
+      if (root && section === at && !busy) renderAgents(report)
+    } else if (at === 'usage') {
+      const [usage, agents] = await Promise.all([api<Usage>(`/api/usage?days=${range}`), Object.keys(names).length ? null : api<AgentsReport>('/api/agents')])
+      if (agents) rememberNames(agents)
+      if (root && section === at) renderUsage(usage)
+    } else {
+      const about = await api<About>('/api/about')
+      if (root && section === at) renderAbout(about)
+    }
+  } catch (error) {
+    if (root && section === at) body().innerHTML = `<p class="muted settings-loading">Could not load: ${escapeHtml(String((error as Error).message))}</p>`
+  }
+}
+
+function rememberNames(report: AgentsReport) {
+  names = Object.fromEntries(report.agents.map((a) => [a.id, a.name]))
+}
+const nameOf = (id: string) => names[id] ?? id
+const tilde = (path: string) => path.replace(/^\/Users\/[^/]+/, '~')
+const mark = (id: string, label = nameOf(id)) => `<span class="agent-mark" style="--c:${color(id)}">${escapeHtml(label.replace(/[^A-Za-z]/g, '')[0] ?? '?')}</span>`
+const who = (id: string) => `<span class="who">${mark(id)}${escapeHtml(nameOf(id))}</span>`
+const n = (v: number) => v.toLocaleString()
+
+// ---------------------------------------------------------------------------
+// Agents
+
+function chip(a: Agent): string {
+  if (a.live) return `<span class="chip chip-live" title="An MCP session is running now">Connected${a.live > 1 ? ` · ${a.live}` : ''}</span>`
+  if (a.problem) return `<span class="chip chip-warn" title="${escapeHtml(a.problem)}">Edit by hand</span>`
+  if (!a.installed && !a.configured) return `<span class="chip chip-off">Not installed</span>`
+  if (a.configured && a.broken) return `<span class="chip chip-warn" title="Its easel command no longer exists; turn it off and on to fix it">Command missing</span>`
+  if (a.configured && a.last) return `<span class="chip" title="${n(a.calls)} calls in ${n(a.sessions)} sessions">Used ${ago(a.last)}</span>`
+  if (a.configured) return `<span class="chip" title="In its config. Restart the agent if it doesn't list easel's tools.">Ready</span>`
+  return ''
+}
+
+function renderAgents(report: AgentsReport) {
+  rememberNames(report)
+  const agents = [...report.agents].sort((a, b) => Number(b.installed || b.configured) - Number(a.installed || a.configured))
+  const live = report.agents.filter((a) => a.live).concat(report.others.filter((o) => o.live) as never[])
+  body().innerHTML = `
+    <header class="settings-head">
+      <h1>Agents</h1>
+      <p class="lede">Agents design in easel through its MCP server. Turn one on to add easel to its MCP configuration; it loads the next time the agent starts.</p>
+    </header>
+    ${
+      live.length
+        ? `<p class="live-now"><i></i>Connected now: ${live.map((a) => `<b>${escapeHtml(nameOf(a.id))}</b>${a.live > 1 ? ` × ${a.live}` : ''}`).join(', ')}</p>`
+        : `<p class="live-now idle"><i></i>No agent is connected right now.</p>`
+    }
+    <ul class="agent-list">
+      ${agents
+        .map((a) => {
+          const disabled = !a.editable || (!a.installed && !a.configured)
+          return `<li class="agent-row${a.installed || a.configured ? '' : ' dim'}">
+            ${mark(a.id, a.name)}
+            <div class="agent-main">
+              <div class="agent-name">${escapeHtml(a.name)}<span class="agent-kind">${a.kind}</span></div>
+              <div class="agent-sub mono" title="${escapeHtml(a.config)}">${escapeHtml(tilde(a.config))}</div>
+            </div>
+            ${chip(a)}
+            <label class="switch" title="${disabled ? escapeHtml(a.problem ?? `${a.name} isn't installed`) : a.configured ? `Remove easel from ${escapeHtml(a.name)}` : `Add easel to ${escapeHtml(a.name)}`}">
+              <input type="checkbox" data-agent="${a.id}" ${a.configured ? 'checked' : ''} ${disabled ? 'disabled' : ''} aria-label="easel in ${escapeHtml(a.name)}">
+              <span></span>
+            </label>
+          </li>`
+        })
+        .join('')}
+      <li class="agent-row">
+        <span class="agent-mark" style="--c:#a1a1aa">+</span>
+        <div class="agent-main">
+          <div class="agent-name">Other MCP clients</div>
+          <div class="agent-sub">A stdio server: paste this into the client's MCP settings.</div>
+        </div>
+        <button class="btn" data-act="copy-config">Copy MCP config</button>
+      </li>
+    </ul>
+    ${
+      report.others.length
+        ? `<h3 class="settings-h3">Other clients seen</h3>
+      <ul class="plain-list">${report.others
+        .map((o) => `<li>${mark(o.id, o.client ?? o.id)}<span>${escapeHtml(o.client ?? o.id)}</span><span class="muted">${n(o.calls)} calls · ${n(o.sessions)} sessions${o.last ? ` · ${ago(o.last)}` : ''}</span></li>`)
+        .join('')}</ul>`
+        : ''
+    }`
+  body().querySelector('[data-act="copy-config"]')!.addEventListener('click', () =>
+    navigator.clipboard.writeText(report.generic).then(
+      () => toast('MCP config copied'),
+      () => toast('Could not copy')
+    )
+  )
+  body().querySelectorAll<HTMLInputElement>('input[data-agent]').forEach((input) =>
+    input.addEventListener('change', async () => {
+      const agent = report.agents.find((a) => a.id === input.dataset.agent)!
+      busy = true
+      input.disabled = true
+      try {
+        const next = await post<AgentsReport>(`/api/agents/${agent.id}`, { enabled: input.checked })
+        toast(input.checked ? `Added easel to ${agent.name}. Restart it to load easel.` : `Removed easel from ${agent.name}.`)
+        busy = false
+        if (root && section === 'agents') renderAgents(next)
+      } catch (error) {
+        busy = false
+        input.checked = !input.checked
+        input.disabled = false
+        toast(`Could not change ${agent.name}: ${(error as Error).message}`)
+      }
+    })
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Usage
+
+function duration(ms: number) {
+  if (ms < 1000) return `${ms} ms`
+  if (ms < 60_000) return `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)} s`
+  const m = Math.floor(ms / 60_000)
+  return m < 60 ? `${m}m ${Math.round((ms % 60_000) / 1000)}s` : `${Math.floor(m / 60)}h ${m % 60}m`
+}
+
+const dayKey = (t: Date) => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`
+const dayLabel = (day: string, opts: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' }) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, opts)
+
+function dayChart(u: Usage) {
+  const byDay = new Map(u.byDay.map((d) => [d.day, d]))
+  const count = range === 'all' ? Math.min(90, Math.max(7, Math.ceil((Date.now() - (u.first ?? Date.now())) / 86_400_000) + 1)) : Number(range)
+  const days: string[] = []
+  for (let i = count - 1; i >= 0; i--) days.push(dayKey(new Date(Date.now() - i * 86_400_000)))
+  const max = Math.max(1, ...days.map((d) => byDay.get(d)?.calls ?? 0))
+  const agents = u.byAgent.map((a) => a.agent)
+  const bars = days
+    .map((day) => {
+      const d = byDay.get(day)
+      const parts = d ? agents.filter((a) => d.agents[a]).map((a) => `<i style="height:${(d.agents[a]! / max) * 100}%;background:${color(a)}"></i>`).join('') : ''
+      const tip = d ? `${dayLabel(day)}: ${n(d.calls)} calls (${agents.filter((a) => d.agents[a]).map((a) => `${nameOf(a)} ${d.agents[a]}`).join(', ')})` : `${dayLabel(day)}: no calls`
+      return `<div class="day-bar${day === dayKey(new Date()) ? ' today' : ''}" title="${escapeHtml(tip)}">${parts}</div>`
+    })
+    .join('')
+  const mid = days[Math.floor(days.length / 2)]!
+  return `
+    <section class="stat-card">
+      <div class="stat-card-head"><h3>Calls per day</h3><span class="muted">peak ${n(max)}</span></div>
+      <div class="day-chart" style="--days:${days.length}">${bars}</div>
+      <div class="axis"><span>${dayLabel(days[0]!)}</span><span>${dayLabel(mid)}</span><span>Today</span></div>
+      <div class="legend">${agents.map((a) => `<span><i style="background:${color(a)}"></i>${escapeHtml(nameOf(a))}</span>`).join('')}</div>
+    </section>`
+}
+
+function rows<T extends { calls: number }>(title: string, list: T[], label: (r: T) => string, meta: (r: T) => string) {
+  const max = Math.max(1, ...list.map((r) => r.calls))
+  const total = list.reduce((a, r) => a + r.calls, 0) || 1
+  return `
+    <section class="stat-card">
+      <div class="stat-card-head"><h3>${title}</h3></div>
+      <ul class="bar-rows">${list
+        .slice(0, 8)
+        .map(
+          (r) => `<li>
+            <div class="bar-row-top"><span class="bar-label">${label(r)}</span><span class="bar-value">${n(r.calls)}<span class="muted"> · ${Math.round((r.calls / total) * 100)}%</span></span></div>
+            <div class="bar-track"><i style="width:${(r.calls / max) * 100}%"></i></div>
+            <div class="bar-meta muted">${meta(r)}</div>
+          </li>`
+        )
+        .join('')}</ul>
+    </section>`
+}
+
+function renderUsage(u: Usage) {
+  const t = u.totals
+  const segmented = `<div class="segmented" role="group" aria-label="Range">${(
+    [
+      ['7', '7 days'],
+      ['30', '30 days'],
+      ['all', 'All time']
+    ] as const
+  )
+    .map(([v, label]) => `<button data-range="${v}" aria-pressed="${range === v}">${label}</button>`)
+    .join('')}</div>`
+  const head = `
+    <header class="settings-head row">
+      <div>
+        <h1>Usage</h1>
+        <p class="lede">What your agents do with easel, from every tool call${u.first ? `, counted since ${new Date(u.first).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}` : ''}.</p>
+      </div>
+      ${segmented}
+    </header>`
+  if (t.calls === 0) {
+    body().innerHTML = `${head}<div class="empty-usage"><p><b>No tool calls ${range === 'all' ? 'yet' : 'in this range'}.</b></p><p class="muted">easel counts from now on: every call an agent makes through its MCP server shows up here.</p></div>`
+    bindRange()
+    return
+  }
+  const maxHour = Math.max(1, ...u.byHour)
+  const tile = (label: string, value: string, sub = '') => `<div class="tile"><span class="tile-label">${label}</span><b>${value}</b>${sub ? `<span class="tile-sub">${sub}</span>` : ''}</div>`
+  body().innerHTML = `
+    ${head}
+    ${u.live.length ? `<p class="live-now"><i></i>Live: ${u.live.map((s) => `<b>${escapeHtml(nameOf(s.agent))}</b> in <span class="mono">${escapeHtml(tilde(s.cwd))}</span>`).join(', ')}</p>` : ''}
+    <div class="tiles">
+      ${tile('Tool calls', n(t.calls), `${n(t.sessions)} sessions`)}
+      ${tile('Screens created', n(t.screensCreated), `${n(t.documents)} document${t.documents === 1 ? '' : 's'}`)}
+      ${tile('Screenshots', n(t.screenshots), `${duration(t.renderSeconds * 1000)} rendering`)}
+      ${tile('Response', duration(t.avgMs), `p95 ${duration(t.p95Ms)}`)}
+      ${tile('Errors', n(t.errors), `${((t.errors / t.calls) * 100).toFixed(1)}% of calls`)}
+      ${tile('Longest streak', `${t.streak} day${t.streak === 1 ? '' : 's'}`, t.busiestDay ? `busiest ${dayLabel(t.busiestDay.day)} · ${n(t.busiestDay.calls)}` : '')}
+    </div>
+    ${dayChart(u)}
+    <div class="two-col">
+      ${rows('By agent', u.byAgent, (r) => who(r.agent), (r) => `${n(r.sessions)} sessions · avg ${duration(r.avgMs)} · ${ago(r.last)}`)}
+      ${rows('By document', u.byProject, (r) => escapeHtml(r.name), (r) => `${r.agents.map((a) => escapeHtml(nameOf(a))).join(', ')} · ${ago(r.last)}`)}
+    </div>
+    <section class="stat-card">
+      <div class="stat-card-head"><h3>By tool</h3><span class="muted">${u.byTool.length} tool${u.byTool.length === 1 ? '' : 's'} used</span></div>
+      <table class="tool-table">
+        <thead><tr><th>Tool</th><th>Calls</th><th>Avg</th><th>p95</th><th>Errors</th></tr></thead>
+        <tbody>${u.byTool
+          .map(
+            (r) => `<tr>
+              <td class="mono"><span class="tool-bar" style="width:${(r.calls / u.byTool[0]!.calls) * 100}%"></span>${escapeHtml(r.tool)}</td>
+              <td>${n(r.calls)}</td><td>${duration(r.avgMs)}</td><td>${duration(r.p95Ms)}</td>
+              <td class="${r.errors ? 'err' : 'muted'}">${r.errors ? n(r.errors) : '—'}</td>
+            </tr>`
+          )
+          .join('')}</tbody>
+      </table>
+    </section>
+    <div class="two-col">
+      <section class="stat-card">
+        <div class="stat-card-head"><h3>When agents work</h3><span class="muted">calls by hour</span></div>
+        <div class="hour-chart">${u.byHour.map((v, h) => `<i style="height:${Math.max(v ? 4 : 0, (v / maxHour) * 100)}%" title="${String(h).padStart(2, '0')}:00 · ${n(v)} calls"></i>`).join('')}</div>
+        <div class="axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
+      </section>
+      <section class="stat-card">
+        <div class="stat-card-head"><h3>Clients</h3><span class="muted">as they introduce themselves</span></div>
+        <ul class="plain-list">${u.clients
+          .map((c) => `<li>${mark(c.agent)}<span class="mono">${escapeHtml(c.client ?? '?')}${c.version ? ` <span class="muted">${escapeHtml(c.version)}</span>` : ''}</span><span class="muted">${n(c.sessions)} session${c.sessions === 1 ? '' : 's'}</span></li>`)
+          .join('')}</ul>
+      </section>
+    </div>
+    <section class="stat-card">
+      <div class="stat-card-head"><h3>Recent calls</h3></div>
+      <table class="log">
+        <tbody>${u.recent
+          .map(
+            (c) => `<tr class="${c.ok ? '' : 'failed'}" title="${escapeHtml(c.error ?? '')}">
+              <td class="muted">${new Date(c.at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</td>
+              <td>${who(c.agent)}</td>
+              <td class="mono">${escapeHtml(c.tool)}</td>
+              <td class="muted">${escapeHtml(c.project ?? '')}</td>
+              <td class="num">${duration(c.ms)}</td>
+              <td class="num">${c.ok ? '<span class="ok">ok</span>' : '<span class="err">error</span>'}</td>
+            </tr>`
+          )
+          .join('')}</tbody>
+      </table>
+    </section>`
+  bindRange()
+}
+
+function bindRange() {
+  body().querySelectorAll<HTMLElement>('[data-range]').forEach((b) =>
+    b.addEventListener('click', () => {
+      range = b.dataset.range as typeof range
+      localStorage.setItem('easel:usage-range', range)
+      void refresh()
+    })
+  )
+}
+
+// ---------------------------------------------------------------------------
+// About
+
+function renderAbout(a: About) {
+  const command = [a.command.command, ...a.command.args].join(' ')
+  const up = a.uptime < 3600 ? `${Math.round(a.uptime / 60)} min` : a.uptime < 86400 ? `${Math.round(a.uptime / 3600)} h` : `${Math.round(a.uptime / 86400)} d`
+  body().innerHTML = `
+    <header class="settings-head">
+      <h1>About</h1>
+      <p class="lede">easel runs on this Mac: a local server for the viewer, and an MCP server each agent session starts.</p>
+    </header>
+    <dl class="about">
+      <dt>Version</dt><dd class="mono">${escapeHtml(a.version)}</dd>
+      <dt>Server</dt><dd>http://127.0.0.1:${escapeHtml(a.port)} · pid ${a.pid} · up ${up}</dd>
+      <dt>Runtime</dt><dd>Bun ${escapeHtml(a.bun)}</dd>
+      <dt>Login service</dt><dd>${a.service ? 'Installed: the server starts at login' : 'Not installed (<code>easel service install</code>)'}</dd>
+      <dt>Documents</dt><dd>${n(a.documents)} recent</dd>
+      <dt>Data</dt><dd class="mono">${escapeHtml(tilde(a.home))}</dd>
+      <dt>Usage stats</dt><dd><span class="mono">${escapeHtml(tilde(a.usageDb))}</span> · ${(a.usageBytes / 1024).toFixed(0)} KB</dd>
+      <dt>MCP command</dt><dd><pre class="snippet">${escapeHtml(command)}</pre><button class="btn small" data-act="copy-command">Copy</button></dd>
+      <dt>Keys</dt><dd><kbd>⌘,</kbd> opens these settings</dd>
+    </dl>`
+  body().querySelector('[data-act="copy-command"]')!.addEventListener('click', () =>
+    navigator.clipboard.writeText(command).then(
+      () => toast('Command copied'),
+      () => toast('Could not copy')
+    )
+  )
+}

@@ -1,0 +1,9 @@
+{
+  "name": "Sample: Field notes",
+  "themes": { "mode": ["light", "dark"] },
+  "fonts": ["Inter", "Fraunces"],
+  "pages": [
+    { "dir": "app", "name": "iOS app" },
+    { "dir": "web", "name": "Website" }
+  ]
+}
