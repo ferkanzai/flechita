@@ -1,5 +1,5 @@
 /** Talking to the easel server from the CLI and the MCP server: start it when it is not running. */
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, openSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -30,6 +30,35 @@ async function stopServer(pid: number) {
 }
 
 /**
+ * An easel server that holds the port but does not answer (wedged, e.g. after the Mac slept): the
+ * pid of its process, so it can be replaced. Never another program that happens to use the port.
+ */
+function unresponsiveServer(): number | undefined {
+  const lsof = spawnSync('lsof', ['-nP', '-t', `-iTCP:${DEFAULT_PORT}`, '-sTCP:LISTEN'], { encoding: 'utf8' })
+  for (const pid of (lsof.stdout ?? '').split('\n').map(Number).filter(Boolean)) {
+    const command = spawnSync('ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8' }).stdout ?? ''
+    if (/\bcli\.ts serve\b/.test(command)) return pid
+  }
+}
+
+/** Ends a server that does not answer: asked first, then killed, until the port is free. */
+export async function killUnresponsiveServer(): Promise<boolean> {
+  const pid = unresponsiveServer()
+  if (!pid) return false
+  try {
+    process.kill(pid)
+  } catch {}
+  for (let i = 0; i < 20 && unresponsiveServer() === pid; i++) await Bun.sleep(100)
+  if (unresponsiveServer() === pid) {
+    try {
+      process.kill(pid, 'SIGKILL')
+    } catch {}
+    for (let i = 0; i < 20 && unresponsiveServer() === pid; i++) await Bun.sleep(100)
+  }
+  return true
+}
+
+/**
  * Makes sure the server runs easel's current code, starting (or replacing) it in the background.
  * "Current" is the code on disk, not the code this process started with: an agent session started
  * before an update keeps working with the updated server instead of restarting it on every call.
@@ -46,6 +75,8 @@ async function startServerIfNeeded(): Promise<string> {
   const running = await health()
   const version = codeVersion()
   if (running?.app === 'easel' && running.version === version) return ORIGIN
+  // A server that holds the port without answering would keep the new one from listening.
+  if (!running && (await killUnresponsiveServer())) console.error(`easel: the server on port ${DEFAULT_PORT} did not answer; replacing it`)
   if (serviceInstalled()) {
     // The login service runs the server. A stale server holding the port (the service's own or one
     // started by hand) goes first, or the new one could not listen and launchd would keep retrying.

@@ -222,12 +222,13 @@ switch (command) {
       break
     }
     try {
-      const res = await fetch(`http://127.0.0.1:${DEFAULT_PORT}/api/health`)
+      const res = await fetch(`http://127.0.0.1:${DEFAULT_PORT}/api/health`, { signal: AbortSignal.timeout(2000) })
       const { pid } = (await res.json()) as { pid: number }
       process.kill(pid)
       console.log('Stopped the easel server.')
     } catch {
-      console.log('The easel server is not running.')
+      const { killUnresponsiveServer } = await import('./client')
+      console.log((await killUnresponsiveServer()) ? 'Stopped the easel server (it was not answering).' : 'The easel server is not running.')
     }
     break
   }
