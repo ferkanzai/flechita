@@ -70,10 +70,15 @@ const current = () => (active === 'home' ? undefined : docs.get(active))
 // ---------------------------------------------------------------------------
 // Startup
 
+/** The canvas's zoom, shown in the header unless a comparison (with its own zoom) is open. */
+let canvasZoom = '100%'
 canvas.initCanvas(canvasEl, {
   onSelect: (file, element) => select(file, element),
   onCopyId: (file) => copyScreenId(file),
-  onZoom: (z) => (zoomButton.textContent = `${Math.round(z * 100)}%`)
+  onZoom: (z) => {
+    canvasZoom = `${Math.round(z * 100)}%`
+    if (!compareView) zoomButton.textContent = canvasZoom
+  }
 })
 
 async function start() {
@@ -993,11 +998,6 @@ async function showCompare(o: CompareOptions) {
         ${(['side', 'swipe', 'diff'] as const).map((m) => `<button data-mode="${m}" aria-selected="${m === compareMode}">${{ side: 'Side by side', swipe: 'Swipe', diff: 'Highlight' }[m]}</button>`).join('')}
       </div>`}
       <span id="compare-summary" class="muted"></span>
-      <div class="cmp-zoom">
-        <button class="icon-button" data-zoom="out" aria-label="Zoom out" title="Zoom out (−)">−</button>
-        <button id="cmp-zoom" class="zoom" data-zoom="fit" title="Fit (⇧1)">Fit</button>
-        <button class="icon-button" data-zoom="in" aria-label="Zoom in" title="Zoom in (+)">+</button>
-      </div>
       <button class="icon-button" data-act="close-compare" aria-label="Close comparison" title="Close (Esc)">×</button>
     </div>`
   compareEl.hidden = false
@@ -1152,16 +1152,14 @@ compareEl.addEventListener('click', (e) => {
     body.className = `compare-body mode-${mode}`
     compareView?.layout()
   }
-  const zoom = (target.closest('[data-zoom]') as HTMLElement | null)?.dataset.zoom
-  if (zoom === 'in') compareView?.zoomBy(1.25)
-  else if (zoom === 'out') compareView?.zoomBy(0.8)
-  else if (zoom === 'fit') compareView?.set(1)
 })
 
 function closeCompare() {
   compareEl.hidden = true
   compareEl.innerHTML = ''
   compareView = null
+  zoomButton.textContent = canvasZoom
+  zoomButton.title = 'Fit everything (⇧1)'
 }
 
 // Zoom in a comparison: both sides at the same zoom and scrolled together, so the same spot of
@@ -1180,7 +1178,7 @@ let compareView: CompareView | null = null
 
 function zoomable(screenWidth?: number): CompareView {
   const body = compareEl.querySelector<HTMLElement>('.compare-body')!
-  const label = $<HTMLButtonElement>('cmp-zoom')
+  zoomButton.title = 'Fit (⇧1)'
   const panes = [...body.querySelectorAll<HTMLElement>('.cmp-scroll')]
   const frames = panes.map((p) => p.querySelector<HTMLElement>('.cmp-frame')!)
   const shown = () => panes.find((p) => p.offsetParent) ?? panes[0]!
@@ -1196,7 +1194,7 @@ function zoomable(screenWidth?: number): CompareView {
     const width = fit() * z
     for (const f of frames) f.style.width = `${width}px`
     body.classList.toggle('zoomed', z > 1)
-    label.textContent = z === 1 ? 'Fit' : `${Math.round(screenWidth ? (width / screenWidth) * 100 : z * 100)}%`
+    zoomButton.textContent = `${Math.round(screenWidth ? (width / screenWidth) * 100 : z * 100)}%`
   }
   const set = (next: number, clientX?: number, clientY?: number) => {
     next = Math.min(12, Math.max(0.25, next))
@@ -1441,7 +1439,7 @@ $('open-settings').addEventListener('click', () => openSettings())
 }
 if (localStorage.getItem('easel:panel') === 'hidden') panel.hidden = true
 $('toggle-panel').setAttribute('aria-pressed', String(!panel.hidden))
-zoomButton.addEventListener('click', () => canvas.fitAll())
+zoomButton.addEventListener('click', () => (compareView ? compareView.set(1) : canvas.fitAll()))
 
 window.addEventListener('hashchange', () => {
   const [id, ...rest] = location.hash.slice(1).split('/')

@@ -1297,12 +1297,6 @@ pre.snippet {
   display: none;
 }
 
-.cmp-zoom {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-
 /* Side by side: both, no overlay. */
 .mode-side .cmp-after canvas,
 .mode-side .cmp-swipe {
