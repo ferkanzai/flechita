@@ -103,7 +103,7 @@ export function renderUrl(doc: string, file: string, theme: Record<string, strin
   return `/p/${doc}/render?file=${encodeURIComponent(file)}${themeQuery(theme)}${extra}`
 }
 
-export function thumbUrl(doc: string, file: string, theme: Record<string, string>, size: 's' | 'l', stamp: string, version?: string) {
+export function thumbUrl(doc: string, file: string, theme: Record<string, string>, size: 's' | 'l' | 'x', stamp: string, version?: string) {
   const v = version ? `&version=${encodeURIComponent(version)}` : ''
   return `/p/${doc}/thumb?file=${encodeURIComponent(file)}&size=${size}${themeQuery(theme)}${v}&t=${stamp}`
 }

@@ -111,8 +111,9 @@ function recordSize(project: Project, file: string, width: number, height: numbe
 // ---------------------------------------------------------------------------
 // Thumbnails: two sizes from one render. Requests the viewer is waiting for go first, newest
 // first; the rest of every recent document is rendered in the background so browsing is instant.
+// A sharp one (up to 2×) is rendered only when asked for, to zoom into a comparison.
 
-const THUMB_WIDTHS = { s: 240, l: 720 } as const
+const THUMB_WIDTHS = { s: 240, l: 720, x: 2880 } as const
 type ThumbSize = keyof typeof THUMB_WIDTHS
 
 interface ThumbJob {
@@ -161,18 +162,26 @@ function thumbPath(project: Project, key: string, size: ThumbSize) {
 function thumbnail(target: ThumbTarget, size: ThumbSize, signal: AbortSignal): Promise<string> {
   const path = thumbPath(target.project, target.key, size)
   if (existsSync(path)) return Promise.resolve(path)
-  let job = thumbJobs.get(target.key)
+  const sharp = size === 'x'
+  const jobKey = sharp ? `${target.key}.x` : target.key
+  let job = thumbJobs.get(jobKey)
   if (!job) {
     let resolveDone!: () => void
     let rejectDone!: (e: unknown) => void
     const done = new Promise<void>((res, rej) => ((resolveDone = res), (rejectDone = rej)))
     const created: ThumbJob = {
-      key: target.key,
+      key: jobKey,
       waiters: 0,
       started: false,
       done,
       run: async () => {
         try {
+          if (sharp) {
+            const capture = await captureScreen(target.url, { widths: [THUMB_WIDTHS.x], maxSide: 8000, jpeg: 85 })
+            writeFileSync(path, capture.images![0]!)
+            resolveDone()
+            return
+          }
           const capture = await captureScreen(target.url, { widths: [THUMB_WIDTHS.s, THUMB_WIDTHS.l], maxSide: 5000, jpeg: 82 })
           writeFileSync(thumbPath(target.project, target.key, 's'), capture.images![0]!)
           writeFileSync(thumbPath(target.project, target.key, 'l'), capture.images![1]!)
@@ -181,12 +190,12 @@ function thumbnail(target: ThumbTarget, size: ThumbSize, signal: AbortSignal): P
         } catch (error) {
           rejectDone(error)
         } finally {
-          thumbJobs.delete(target.key)
+          thumbJobs.delete(jobKey)
         }
       }
     }
     job = created
-    thumbJobs.set(target.key, job)
+    thumbJobs.set(jobKey, job)
   } else {
     const at = thumbQueue.indexOf(job)
     if (at >= 0) thumbQueue.splice(at, 1)
@@ -694,7 +703,8 @@ export function startServer(port = DEFAULT_PORT) {
         const project = withProject(req.params.pid)
         if (project instanceof Response) return project
         const url = new URL(req.url)
-        const size: ThumbSize = url.searchParams.get('size') === 'l' ? 'l' : 's'
+        const asked = url.searchParams.get('size')
+        const size: ThumbSize = asked === 'l' || asked === 'x' ? asked : 's'
         const target = screenTarget(
           project,
           url.searchParams.get('file') ?? '',

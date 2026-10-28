@@ -72,7 +72,7 @@ In the viewer:
 | Pages | One area or flow per page; `[` and `]` switch. |
 | Screens | Every screen of the page, grouped by name ("Checkout — Payment" goes under Checkout). Filter it, or `/` to search the whole document. |
 | Changes | Screens edited since you last looked, newest first: uncommitted edits, and every edit easel saw while it was running. |
-| Compare | A screen next to the version before an edit, or the last commit: side by side, swipe, or with the changed areas highlighted. |
+| Compare | A screen next to the version before an edit, or the last commit: side by side, swipe, or with the changed areas highlighted, zoomed in on both together. |
 | Select | Click a screen and the element under the pointer, then tell the agent "make the selected button secondary". It reads the selection over MCP. |
 | Screen ids | Every screen has a short id next to its name. Click it (or select the screen and press ⌘C) to copy it, then paste it to an agent: "tighten the spacing on `k3f9a2`". Any tool finds the screen by it, in whichever document it is. |
 | Settings | ⌘, (or the gear). **Agents**: add or remove easel in Claude Code, Codex, OpenCode, Gemini CLI, Cursor, Claude Desktop, Antigravity, Windsurf, VS Code and Kiro with a switch, and see which are connected right now. **Usage**: tool calls per day, by agent, document and tool, response times, errors, the hours agents work, and a live log. Stats stay in `~/.easel/usage.db`. |

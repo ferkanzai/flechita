@@ -929,7 +929,8 @@ async function openCompare(file: string, version?: string) {
     chosen: base,
     onChoose: (v) => void openCompare(file, v),
     before: { src: thumbUrl(active, file, state.theme, 'l', stamp, base), label: change.versions.find((v) => v.id === base)?.label ?? 'Earlier' },
-    after: { src: thumbUrl(active, file, state.theme, 'l', stamp), label: 'Now' }
+    after: { src: thumbUrl(active, file, state.theme, 'l', stamp), label: 'Now' },
+    width: state.detail.screens.find((s) => s.file === file)?.measured?.width
   })
 }
 
@@ -960,6 +961,7 @@ async function openWorktreeCompare(copyId: string, file: string, against: 'base'
     onChoose: (v) => void openWorktreeCompare(copyId, file, v as 'base' | 'here'),
     before,
     after: { src: theirs, label: `In ${w.label}` },
+    width: here?.measured?.width,
     missing: change.status === 'new' ? `New in ${w.label}` : change.status === 'deleted' ? `Deleted in ${w.label}` : undefined
   })
 }
@@ -971,9 +973,14 @@ interface CompareOptions {
   onChoose: (value: string) => void
   before: { src: string | null; label: string }
   after: { src: string | null; label: string }
+  /** The screen's width, to say the zoom as a share of its real size. */
+  width?: number
   /** Said instead of a diff when one side does not exist. */
   missing?: string
 }
+
+/** The sharp render of a thumbnail, for zooming in. */
+const sharpUrl = (src: string) => src.replace('size=l', 'size=x')
 
 async function showCompare(o: CompareOptions) {
   const single = !o.before.src || !o.after.src
@@ -986,6 +993,11 @@ async function showCompare(o: CompareOptions) {
         ${(['side', 'swipe', 'diff'] as const).map((m) => `<button data-mode="${m}" aria-selected="${m === compareMode}">${{ side: 'Side by side', swipe: 'Swipe', diff: 'Highlight' }[m]}</button>`).join('')}
       </div>`}
       <span id="compare-summary" class="muted"></span>
+      <div class="cmp-zoom">
+        <button class="icon-button" data-zoom="out" aria-label="Zoom out" title="Zoom out (−)">−</button>
+        <button id="cmp-zoom" class="zoom" data-zoom="fit" title="Fit (⇧1)">Fit</button>
+        <button class="icon-button" data-zoom="in" aria-label="Zoom in" title="Zoom in (+)">+</button>
+      </div>
       <button class="icon-button" data-act="close-compare" aria-label="Close comparison" title="Close (Esc)">×</button>
     </div>`
   compareEl.hidden = false
@@ -996,19 +1008,25 @@ async function showCompare(o: CompareOptions) {
     const side = o.after.src ? o.after : o.before
     compareEl.innerHTML = `${bar}
       <div class="compare-body mode-side single">
-        <figure><figcaption>${escapeHtml(side.label)}</figcaption><div class="cmp-frame"><img src="${side.src}" alt=""></div></figure>
+        <figure><figcaption>${escapeHtml(side.label)}</figcaption><div class="cmp-scroll"><div class="cmp-frame"><img src="${side.src}" alt=""></div></div></figure>
       </div>`
     $<HTMLSpanElement>('compare-summary').textContent = o.missing ?? 'Nothing to compare with'
     choose()
+    compareView = zoomable(o.width)
+    const img = compareEl.querySelector<HTMLImageElement>('.cmp-frame img')!
+    const sharp = new Image()
+    sharp.onload = () => (img.src = sharp.src)
+    sharp.src = sharpUrl(side.src!)
     return
   }
   compareEl.innerHTML = `${bar}
     <div class="compare-body mode-${compareMode}">
-      <figure class="cmp-before"><figcaption>${escapeHtml(o.before.label)}</figcaption><div class="cmp-frame"><img id="cmp-before" crossorigin="anonymous" alt=""></div></figure>
-      <figure class="cmp-after"><figcaption>${escapeHtml(o.after.label)}</figcaption><div class="cmp-frame"><img id="cmp-after" crossorigin="anonymous" alt=""><canvas id="cmp-diff"></canvas><div id="cmp-swipe" class="cmp-swipe"><img id="cmp-before-2" crossorigin="anonymous" alt=""></div></div></figure>
+      <figure class="cmp-before"><figcaption>${escapeHtml(o.before.label)}</figcaption><div class="cmp-scroll"><div class="cmp-frame"><img id="cmp-before" crossorigin="anonymous" alt=""></div></div></figure>
+      <figure class="cmp-after"><figcaption>${escapeHtml(o.after.label)}</figcaption><div class="cmp-scroll"><div class="cmp-frame"><img id="cmp-after" crossorigin="anonymous" alt=""><canvas id="cmp-diff"></canvas><div id="cmp-swipe" class="cmp-swipe"><img id="cmp-before-2" crossorigin="anonymous" alt=""></div></div></div></figure>
       <input id="cmp-range" class="cmp-range" type="range" min="0" max="100" value="50" aria-label="Swipe between versions">
     </div>`
   choose()
+  const view = (compareView = zoomable(o.width))
   const before = o.before.src!
   const after = o.after.src!
   const imgBefore = $<HTMLImageElement>('cmp-before')
@@ -1031,6 +1049,19 @@ async function showCompare(o: CompareOptions) {
   }
   const areas = diff(imgBefore, imgAfter, $<HTMLCanvasElement>('cmp-diff'))
   summary.textContent = areas === 0 ? 'No visible changes' : `${areas} changed area${areas === 1 ? '' : 's'}`
+  // Then the sharp renders, for zooming in: swapped in once both are there.
+  const sharpBefore = new Image()
+  const sharpAfter = new Image()
+  sharpBefore.crossOrigin = sharpAfter.crossOrigin = 'anonymous'
+  const sharp = Promise.all([loaded(sharpBefore), loaded(sharpAfter)])
+  sharpBefore.src = sharpUrl(before)
+  sharpAfter.src = sharpUrl(after)
+  void sharp.then(([c, d]) => {
+    if (!c || !d || compareView !== view) return
+    imgBefore.src = imgBefore2.src = sharpBefore.src
+    imgAfter.src = sharpAfter.src
+    diff(sharpBefore, sharpAfter, $<HTMLCanvasElement>('cmp-diff'))
+  })
   const range = $<HTMLInputElement>('cmp-range')
   const swipe = $<HTMLDivElement>('cmp-swipe')
   const setSwipe = () => (swipe.style.clipPath = `inset(0 ${100 - Number(range.value)}% 0 0)`)
@@ -1057,7 +1088,9 @@ function diff(before: HTMLImageElement, after: HTMLImageElement, out: HTMLCanvas
   const A = read(before)
   const B = read(after)
   const ctx = out.getContext('2d')!
-  const CELL = 16
+  // Sized for the 720px render, and as large on a sharper one.
+  const k = Math.max(1, w / 720)
+  const CELL = Math.round(16 * k)
   const cols = Math.ceil(w / CELL)
   const rows = Math.ceil(h / CELL)
   const cells = new Uint8Array(cols * rows)
@@ -1073,7 +1106,7 @@ function diff(before: HTMLImageElement, after: HTMLImageElement, out: HTMLCanvas
   const seen = new Uint8Array(cells.length)
   let areas = 0
   ctx.strokeStyle = 'rgb(249 115 22)'
-  ctx.lineWidth = 3
+  ctx.lineWidth = 3 * k
   for (let i = 0; i < cells.length; i++) {
     if (!cells[i] || seen[i]) continue
     areas++
@@ -1099,7 +1132,7 @@ function diff(before: HTMLImageElement, after: HTMLImageElement, out: HTMLCanvas
         }
       }
     }
-    const box = [l * CELL - 6, t * CELL - 6, (r - l + 1) * CELL + 12, (b - t + 1) * CELL + 12] as const
+    const box = [l * CELL - 6 * k, t * CELL - 6 * k, (r - l + 1) * CELL + 12 * k, (b - t + 1) * CELL + 12 * k] as const
     ctx.fillStyle = 'rgb(249 115 22 / 0.1)'
     ctx.fillRect(...box)
     ctx.strokeRect(...box)
@@ -1117,13 +1150,147 @@ compareEl.addEventListener('click', (e) => {
     compareEl.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-selected', String((b as HTMLElement).dataset.mode === mode)))
     const body = compareEl.querySelector('.compare-body')!
     body.className = `compare-body mode-${mode}`
+    compareView?.layout()
   }
+  const zoom = (target.closest('[data-zoom]') as HTMLElement | null)?.dataset.zoom
+  if (zoom === 'in') compareView?.zoomBy(1.25)
+  else if (zoom === 'out') compareView?.zoomBy(0.8)
+  else if (zoom === 'fit') compareView?.set(1)
 })
 
 function closeCompare() {
   compareEl.hidden = true
   compareEl.innerHTML = ''
+  compareView = null
 }
+
+// Zoom in a comparison: both sides at the same zoom and scrolled together, so the same spot of
+// each stays side by side.
+
+interface CompareView {
+  set: (z: number) => void
+  zoomBy: (factor: number, clientX?: number, clientY?: number) => void
+  /** Zooms so the screen shows at its real size. */
+  actual: () => void
+  /** Sizes the screens again, for a mode or window change. */
+  layout: () => void
+}
+
+let compareView: CompareView | null = null
+
+function zoomable(screenWidth?: number): CompareView {
+  const body = compareEl.querySelector<HTMLElement>('.compare-body')!
+  const label = $<HTMLButtonElement>('cmp-zoom')
+  const panes = [...body.querySelectorAll<HTMLElement>('.cmp-scroll')]
+  const frames = panes.map((p) => p.querySelector<HTMLElement>('.cmp-frame')!)
+  const shown = () => panes.find((p) => p.offsetParent) ?? panes[0]!
+  let z = 1
+  /** The width that fits: the pane's, up to a comfortable reading size. */
+  const fit = () => {
+    const pane = shown()
+    const pad = parseFloat(getComputedStyle(pane).paddingLeft) * 2
+    const most = body.classList.contains('mode-side') && !body.classList.contains('single') ? 720 : 900
+    return Math.max(80, Math.min(most, pane.clientWidth - pad))
+  }
+  const apply = () => {
+    const width = fit() * z
+    for (const f of frames) f.style.width = `${width}px`
+    body.classList.toggle('zoomed', z > 1)
+    label.textContent = z === 1 ? 'Fit' : `${Math.round(screenWidth ? (width / screenWidth) * 100 : z * 100)}%`
+  }
+  const set = (next: number, clientX?: number, clientY?: number) => {
+    next = Math.min(12, Math.max(0.25, next))
+    // Snap to fit when passing it.
+    if ((z < 1 && next > 1) || (z > 1 && next < 1) || Math.abs(next - 1) < 0.02) next = 1
+    const pane = shown()
+    const box = pane.getBoundingClientRect()
+    const x = clientX ?? box.left + box.width / 2
+    const y = clientY ?? box.top + box.height / 2
+    // The spot under the pointer stays under it.
+    const frame = pane.querySelector<HTMLElement>('.cmp-frame')!
+    const before = frame.getBoundingClientRect()
+    const fx = (x - before.left) / before.width
+    const fy = (y - before.top) / before.height
+    z = next
+    apply()
+    const after = frame.getBoundingClientRect()
+    pane.scrollLeft += after.left + fx * after.width - x
+    pane.scrollTop += after.top + fy * after.height - y
+    sync(pane)
+  }
+  let syncing = false
+  const sync = (from: HTMLElement) => {
+    if (syncing) return
+    syncing = true
+    for (const p of panes) {
+      if (p === from) continue
+      p.scrollLeft = from.scrollLeft
+      p.scrollTop = from.scrollTop
+    }
+    requestAnimationFrame(() => (syncing = false))
+  }
+  for (const pane of panes) {
+    pane.addEventListener('scroll', () => sync(pane), { passive: true })
+    // Drag to move around a zoomed screen.
+    pane.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || z <= 1) return
+      e.preventDefault()
+      pane.setPointerCapture(e.pointerId)
+      pane.classList.add('dragging')
+      let lx = e.clientX
+      let ly = e.clientY
+      const move = (m: PointerEvent) => {
+        pane.scrollLeft -= m.clientX - lx
+        pane.scrollTop -= m.clientY - ly
+        lx = m.clientX
+        ly = m.clientY
+      }
+      const up = () => {
+        pane.classList.remove('dragging')
+        pane.removeEventListener('pointermove', move)
+        pane.removeEventListener('pointerup', up)
+        pane.removeEventListener('pointercancel', up)
+      }
+      pane.addEventListener('pointermove', move)
+      pane.addEventListener('pointerup', up)
+      pane.addEventListener('pointercancel', up)
+    })
+    // Double-click: in to 2× there, or back to fit.
+    pane.addEventListener('dblclick', (e) => set(z === 1 ? 2 : 1, e.clientX, e.clientY))
+  }
+  apply()
+  return {
+    set: (next) => set(next),
+    zoomBy: (factor, x, y) => set(z * factor, x, y),
+    actual: () => set(screenWidth ? screenWidth / fit() : 1),
+    layout: apply
+  }
+}
+
+compareEl.addEventListener(
+  'wheel',
+  (e) => {
+    if (!compareView || !(e.ctrlKey || e.metaKey)) return
+    e.preventDefault()
+    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1
+    compareView.zoomBy(Math.exp(-e.deltaY * unit * 0.0095), e.clientX, e.clientY)
+  },
+  { passive: false }
+)
+// WebKit (Safari, the app) reports trackpad pinches as gesture events.
+let compareGesture = 1
+compareEl.addEventListener('gesturestart', (e) => {
+  e.preventDefault()
+  compareGesture = 1
+})
+compareEl.addEventListener('gesturechange', (e) => {
+  e.preventDefault()
+  const g = e as unknown as { scale: number; clientX: number; clientY: number }
+  compareView?.zoomBy(g.scale / compareGesture, g.clientX, g.clientY)
+  compareGesture = g.scale
+})
+compareEl.addEventListener('gestureend', (e) => e.preventDefault())
+window.addEventListener('resize', () => compareView?.layout())
 
 // ---------------------------------------------------------------------------
 // Search: every screen of the document, on any page.
@@ -1208,6 +1375,15 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (!compareEl.hidden) return closeCompare()
     if (!typing) select(null, null)
+    return
+  }
+  if (compareView && !(e.target as HTMLElement).matches('input:not([type=range]), select, textarea') && !e.metaKey && !e.ctrlKey) {
+    if (e.key === '=' || e.key === '+') compareView.zoomBy(1.25)
+    else if (e.key === '-') compareView.zoomBy(0.8)
+    else if (e.shiftKey && (e.code === 'Digit1' || e.key === '!')) compareView.set(1)
+    else if (e.shiftKey && (e.code === 'Digit0' || e.key === ')')) compareView.actual()
+    else return
+    e.preventDefault()
     return
   }
   if (typing || active === 'home') return

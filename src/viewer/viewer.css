@@ -1223,41 +1223,61 @@ pre.snippet {
 .compare-body {
   position: relative;
   display: flex;
-  justify-content: center;
-  gap: 32px;
+  gap: 1px;
   flex: 1;
   min-height: 0;
-  overflow: auto;
-  padding: 28px;
+  background: var(--line);
 }
 
 .compare-body figure {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 8px;
+  flex: 1;
   min-width: 0;
   margin: 0;
+  background: var(--canvas);
 }
 
 .compare-body figcaption {
+  padding: 12px 0 0;
+  text-align: center;
   color: var(--ink-2);
   font-size: 12px;
   font-weight: 600;
 }
 
+/* Each side scrolls on its own, kept in step with the other. */
+.cmp-scroll {
+  display: flex;
+  align-items: flex-start;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 28px 28px;
+}
+
+.compare-body.zoomed .cmp-scroll {
+  cursor: grab;
+}
+
+.compare-body.zoomed .cmp-scroll.dragging {
+  cursor: grabbing;
+}
+
 .cmp-frame {
   position: relative;
-  max-width: 100%;
+  flex: none;
+  margin: 0 auto;
   background: #fff;
   box-shadow: 0 0 0 1px rgb(0 0 0 / 0.08), 0 8px 24px rgb(0 0 0 / 0.08);
 }
 
-.cmp-frame img,
-.cmp-frame canvas {
+.cmp-frame img {
   display: block;
-  max-width: min(720px, 42vw);
+  width: 100%;
   height: auto;
+  user-select: none;
+  -webkit-user-drag: none;
 }
 
 .cmp-frame canvas,
@@ -1268,21 +1288,19 @@ pre.snippet {
 }
 
 .cmp-frame canvas {
+  display: block;
   width: 100%;
   height: 100%;
-  max-width: none;
-}
-
-.cmp-swipe img {
-  max-width: 100%;
 }
 
 .cmp-range {
   display: none;
 }
 
-.compare-body.single .cmp-frame img {
-  max-width: min(900px, 80vw);
+.cmp-zoom {
+  display: flex;
+  align-items: center;
+  gap: 2px;
 }
 
 /* Side by side: both, no overlay. */
@@ -1304,11 +1322,6 @@ pre.snippet {
 .mode-swipe .cmp-swipe {
   display: block;
   box-shadow: 2px 0 0 var(--pick);
-}
-
-.mode-swipe .cmp-frame img,
-.mode-diff .cmp-frame img {
-  max-width: min(900px, 80vw);
 }
 
 .mode-swipe .cmp-range {

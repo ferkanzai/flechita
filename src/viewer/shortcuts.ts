@@ -44,6 +44,17 @@ export const SHORTCUTS: { group: string; note?: string; items: Shortcut[] }[] = 
     ]
   },
   {
+    group: 'Comparing versions',
+    items: [
+      { keys: [['Pinch'], ['⌘', 'Scroll']], label: 'Zoom both sides together' },
+      { keys: [['+'], ['−']], label: 'Zoom in · out' },
+      { keys: [['Scroll'], ['Drag']], label: 'Move around, both sides together' },
+      { keys: [['Double-click']], label: 'Zoom in there · back to fit' },
+      { keys: [['⇧', '1']], label: 'Fit' },
+      { keys: [['⇧', '0']], label: 'Actual size (100%)' }
+    ]
+  },
+  {
     group: 'Find a screen',
     items: [
       { keys: [['↑'], ['↓']], label: 'Move through the results' },
