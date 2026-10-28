@@ -14,7 +14,7 @@ export const SHORTCUTS: { group: string; note?: string; items: Shortcut[] }[] = 
   {
     group: 'General',
     items: [
-      { keys: [['/'], ['⌘', 'K']], label: 'Find a screen, by name, file or id', essential: true },
+      { keys: [['/'], ['⌘', 'F']], label: 'Find a screen (by name, file or id) or an element (by id)', essential: true },
       { keys: [['?'], ['⌘', '/']], label: 'Show these shortcuts', essential: true },
       { keys: [['⌘', ',']], label: 'Settings' },
       { keys: [['Esc']], label: 'Clear the selection, close a comparison or dialog' }

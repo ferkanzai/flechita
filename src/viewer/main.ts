@@ -1294,7 +1294,9 @@ window.addEventListener('resize', () => compareView?.layout())
 // Search: every screen of the document, on any page.
 
 let resultIndex = 0
-let resultScreens: ScreenInfo[] = []
+/** A screen, or an element (by its `data-id`) in one. */
+let results_: { screen: ScreenInfo; element?: string }[] = []
+let searchSeq = 0
 
 function runSearch() {
   const state = current()
@@ -1305,33 +1307,57 @@ function runSearch() {
   }
   const terms = q.split(/\s+/)
   const pages = new Map(state.detail.pages.map((p) => [p.dir, p.name]))
-  resultScreens = state.detail.screens.filter((s) => terms.every((t) => `${s.id} ${s.name} ${s.file}`.toLowerCase().includes(t))).slice(0, 60)
-  resultIndex = 0
-  results.innerHTML = resultScreens.length
-    ? resultScreens
-        .map(
-          (s, i) =>
-            `<li role="option" data-i="${i}" aria-selected="${i === 0}"><span>${escapeHtml(s.name)}</span><span>${pages.size > 1 ? escapeHtml(pages.get(s.page) ?? '') : (s.width ?? '')}</span></li>`
-        )
-        .join('')
-    : `<li class="muted">No screens match</li>`
-  results.hidden = false
+  const screens = state.detail.screens.filter((s) => terms.every((t) => `${s.id} ${s.name} ${s.file}`.toLowerCase().includes(t))).slice(0, 60)
+  const show = (found: typeof results_) => {
+    results_ = found
+    resultIndex = 0
+    results.innerHTML = found.length
+      ? found
+          .map(({ screen: s, element }, i) => {
+            const where = pages.size > 1 ? escapeHtml(pages.get(s.page) ?? '') : String(s.width ?? '')
+            const label = element ? `<span><span class="mono">${escapeHtml(element)}</span> <span class="muted">in</span> ${escapeHtml(s.name)}</span>` : `<span>${escapeHtml(s.name)}</span>`
+            return `<li role="option" data-i="${i}" aria-selected="${i === 0}">${label}<span>${element ? 'Element' : where}</span></li>`
+          })
+          .join('')
+      : `<li class="muted">No screens match</li>`
+    results.hidden = false
+  }
+  const found = screens.map((screen) => ({ screen }))
+  // One word that could be an element id: ask which screen holds it.
+  const raw = search.value.trim().replace(/^#/, '')
+  if (terms.length === 1 && /^[\w-]{3,}$/.test(raw)) {
+    const seq = ++searchSeq
+    const doc = active
+    if (!found.length) results.hidden = true
+    void api<{ file: string; id: string } | null>(`/api/projects/${doc}/element?id=${encodeURIComponent(raw)}`)
+      .catch(() => null)
+      .then((hit) => {
+        if (seq !== searchSeq || doc !== active || !search.value.trim()) return
+        const screen = hit && state.detail.screens.find((s) => s.file === hit.file)
+        show(screen ? [{ screen, element: hit!.id }, ...found] : found)
+      })
+    if (found.length) show(found)
+    return
+  }
+  searchSeq++
+  show(found)
 }
 
 function chooseResult(i: number) {
-  const screen = resultScreens[i]
-  if (!screen) return
+  const result = results_[i]
+  if (!result) return
   results.hidden = true
   search.value = ''
   search.blur()
-  goTo(screen.file)
+  goTo(result.screen.file)
+  if (result.element) canvas.selectElement(result.screen.file, `[data-id="${result.element}"]`)
 }
 
 search.addEventListener('input', runSearch)
 search.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     e.preventDefault()
-    resultIndex = Math.max(0, Math.min(resultScreens.length - 1, resultIndex + (e.key === 'ArrowDown' ? 1 : -1)))
+    resultIndex = Math.max(0, Math.min(results_.length - 1, resultIndex + (e.key === 'ArrowDown' ? 1 : -1)))
     results.querySelectorAll('li').forEach((li, i) => li.setAttribute('aria-selected', String(i === resultIndex)))
     results.querySelector(`[data-i="${resultIndex}"]`)?.scrollIntoView({ block: 'nearest' })
   } else if (e.key === 'Enter') chooseResult(resultIndex)
@@ -1392,7 +1418,7 @@ window.addEventListener('keydown', (e) => {
     copyScreenId(state.selected.file)
     return
   }
-  if (e.key === '/' || ((e.metaKey || e.ctrlKey) && e.key === 'k')) {
+  if (e.key === '/' || ((e.metaKey || e.ctrlKey) && (e.key === 'f' || e.key === 'k'))) {
     e.preventDefault()
     search.focus()
     search.select()

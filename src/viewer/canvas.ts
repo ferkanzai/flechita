@@ -267,6 +267,13 @@ function setMode(card: Card, mode: Mode) {
         const element = callIframe(card, 'pick', x, y) ?? null
         if (selectedFile === card.s.file) host.onSelect(card.s.file, element)
       }, 60)
+    } else if (pendingSelect?.file === card.s.file) {
+      const { selector } = pendingSelect
+      pendingSelect = null
+      setTimeout(() => {
+        const element = callIframe(card, 'select', selector, null)
+        if (element && selectedFile === card.s.file) host.onSelect(card.s.file, element)
+      }, 60)
     } else if (selectedFile === card.s.file && selectedElement) {
       setTimeout(() => callIframe(card, 'select', selectedElement!.selector, null), 60)
     }
@@ -535,6 +542,15 @@ export function selectCard(file: string | null, element: ElementInfo | null) {
   selectedElement = element
   updateModes()
 }
+
+/** Selects an element of a screen by selector, once the screen is live if it is not yet. */
+export function selectElement(file: string, selector: string) {
+  const card = cards.get(file)
+  const element = card ? callIframe(card, 'select', selector, null) : undefined
+  if (element) return host.onSelect(file, element)
+  pendingSelect = { file, selector }
+}
+let pendingSelect: { file: string; selector: string } | null = null
 
 export function cardIsLive(file: string) {
   return !!cards.get(file)?.iframe

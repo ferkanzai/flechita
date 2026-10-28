@@ -70,7 +70,7 @@ In the viewer:
 | --- | --- |
 | Home | Recent documents. Open several at once in tabs. |
 | Pages | One area or flow per page; `[` and `]` switch. |
-| Screens | Every screen of the page, grouped by name ("Checkout — Payment" goes under Checkout). Filter it, or `/` to search the whole document. |
+| Screens | Every screen of the page, grouped by name ("Checkout — Payment" goes under Checkout). Filter it, or `/` (⌘F) to search the whole document, for a screen or an element id. |
 | Changes | Screens edited since you last looked, newest first: uncommitted edits, and every edit easel saw while it was running. |
 | Compare | A screen next to the version before an edit, or the last commit: side by side, swipe, or with the changed areas highlighted, zoomed in on both together. |
 | Select | Click a screen and the element under the pointer, then tell the agent "make the selected button secondary". It reads the selection over MCP. |

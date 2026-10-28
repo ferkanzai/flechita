@@ -366,14 +366,28 @@ export function findScreen(project: Project, ref: string, page?: string): Screen
 
 /** The screen holding the element with this id (`data-id`, which pen imports keep). */
 export function findElement(project: Project, id: string): Screen | undefined {
-  const needle = `data-id="${id.trim().replace(/^#/, '')}"`
-  return listScreens(project).find((s) => {
+  return elementIn(project, id)?.screen
+}
+
+/** The screen holding an element id (`data-id`), and the id as written there; case is a fallback. */
+export function elementIn(project: Project, id: string): { screen: Screen; id: string } | undefined {
+  const wanted = id.trim().replace(/^#/, '')
+  if (!/^[\w-]+$/.test(wanted)) return undefined
+  const needle = `data-id="${wanted}"`
+  const loose = new RegExp(`data-id="(${wanted})"`, 'i')
+  const files = listScreens(project).map((screen) => {
     try {
-      return readFileSync(join(screensDir(project), s.file), 'utf8').includes(needle)
+      return { screen, html: readFileSync(join(screensDir(project), screen.file), 'utf8') }
     } catch {
-      return false
+      return { screen, html: '' }
     }
   })
+  const exact = files.find((f) => f.html.includes(needle))
+  if (exact) return { screen: exact.screen, id: wanted }
+  for (const f of files) {
+    const m = f.html.match(loose)
+    if (m) return { screen: f.screen, id: m[1]! }
+  }
 }
 
 export function readScreen(project: Project, screen: Screen): { meta: ScreenMeta; body: string } {

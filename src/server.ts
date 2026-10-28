@@ -19,6 +19,7 @@ import {
   DEFAULT_PORT,
   EASEL_HOME,
   findDocuments,
+  elementIn,
   findScreen,
   forgetProject,
   initProject,
@@ -594,6 +595,12 @@ export function startServer(port = DEFAULT_PORT) {
           forgetProject(req.params.pid)
           return json({ ok: true })
         }
+      },
+      '/api/projects/:pid/element': (req) => {
+        const project = withProject(req.params.pid)
+        if (project instanceof Response) return project
+        const found = elementIn(project, new URL(req.url).searchParams.get('id') ?? '')
+        return json(found ? { file: found.screen.file, id: found.id } : null)
       },
       '/api/projects/:pid/changes': (req) => {
         const project = withProject(req.params.pid)
