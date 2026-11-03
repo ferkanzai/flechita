@@ -87,6 +87,9 @@ changed, on which pages.
   resolve: `list_screens({ query: "mWYJ8" })` names the screen holding it, `screenshot({ screen:
   "mWYJ8" })` captures just that element, and `[data-id="mWYJ8"]` finds it in the file. Keep
   `data-id` when you edit those elements.
+- An element id belongs to one screen: `duplicate_screen`, `create_screen` and a copied file give
+  ids another screen already holds new ones, and the original keeps its own. Cite the copy's ids
+  as they are in its file; don't remove them to tell the copies apart.
 - The body is **one root element: the frame**. It gets the frame's width; give it the screen's
   background. `height` in the header fixes the frame height (app screens). `null` lets it grow
   with its content (long web pages, documentation boards).

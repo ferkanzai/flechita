@@ -447,10 +447,38 @@ export function newId(taken?: Set<string>): string {
   }
 }
 
+const ELEMENT_ID = /(?<![\w-])data-id=(["'])([^"'\s]+)\1/g
+
+/**
+ * A screen's html with new ids for the elements (`data-id`) whose id another screen holds, so an id
+ * finds one screen. `file` is the screen's own file when it already has one.
+ */
+export function ownElementIds(project: Project, html: string, file?: string): { html: string; renamed: number } {
+  const ids = new Set(Array.from(html.matchAll(ELEMENT_ID), (m) => m[2]!))
+  if (ids.size === 0) return { html, renamed: 0 }
+  const screens = listScreens(project)
+  const taken = new Set(screens.map((s) => s.id))
+  for (const s of screens) {
+    if (s.file === file) continue
+    for (const m of readFileSync(join(screensDir(project), s.file), 'utf8').matchAll(ELEMENT_ID)) taken.add(m[2]!)
+  }
+  const renames = new Map<string, string>()
+  for (const id of ids) {
+    if (!taken.has(id)) continue
+    const fresh = newId(new Set([...taken, ...ids]))
+    taken.add(fresh)
+    renames.set(id, fresh)
+  }
+  return {
+    html: html.replace(ELEMENT_ID, (attr, quote, id) => (renames.has(id) ? `data-id=${quote}${renames.get(id)}${quote}` : attr)),
+    renamed: renames.size
+  }
+}
+
 /**
  * Gives every screen an id of its own, so the user can point an agent at one: screens without an
- * id in their header, and copies of a screen file (the newer copy gets a new id). Returns the files
- * it rewrote.
+ * id in their header, and copies of a screen file (the newer copy gets a new id, and new ids for
+ * the elements it copied). Returns the files it rewrote.
  */
 export function ensureScreenIds(project: Project): string[] {
   const screens = listScreens(project)
@@ -468,7 +496,7 @@ export function ensureScreenIds(project: Project): string[] {
     const { meta, body } = readScreen(project, screen)
     const id = newId(taken)
     taken.add(id)
-    writeScreen(project, file, { ...meta, id }, body)
+    writeScreen(project, file, { ...meta, id }, ownElementIds(project, body, file).html)
   }
   return [...files]
 }

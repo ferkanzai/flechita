@@ -36,6 +36,7 @@ import {
   loadProject,
   moveScreen,
   newId,
+  ownElementIds,
   placeScreen,
   readScreen,
   registerProject,
@@ -156,6 +157,10 @@ function rel(project: Project, file: string) {
 }
 
 /** The body a tool was given: one root element, header stripped if the agent included one. */
+function elementIdsNote(renamed: number): string {
+  return renamed ? ` ${renamed} element id${renamed === 1 ? '' : 's'} (data-id) already in another screen got a new id here.` : ''
+}
+
 function cleanBody(html: string): string {
   return html.replace(/^\s*<!--\s*easel[\s\S]*?-->\s*/, '').trim() + '\n'
 }
@@ -549,10 +554,11 @@ server.registerTool(
     const pageDir = anchor ? anchor.page : resolvePage(project, page)
     const spot = x !== undefined && y !== undefined ? { x, y } : placeScreen(project, width, height ?? 900, anchor, pageDir)
     const file = freeFileName(project, name, pageDir)
-    writeScreen(project, file, { id: newId(new Set(listScreens(project).map((s) => s.id))), name, x: Math.round(spot.x), y: Math.round(spot.y), width, height: height ?? null, tokens }, cleanBody(html))
+    const own = ownElementIds(project, cleanBody(html))
+    writeScreen(project, file, { id: newId(new Set(listScreens(project).map((s) => s.id))), name, x: Math.round(spot.x), y: Math.round(spot.y), width, height: height ?? null, tokens }, own.html)
     const sets = tokenSetsFor(project, { tokens, page: pageDir })
     return text(
-      `Created ${rel(project, file)} at ${Math.round(spot.x)},${Math.round(spot.y)}${sets.length ? `, with token sets ${sets.join(', ')}` : tokens ? ', with tokens.css only' : ''}. Call screenshot("${file}") to check it.`
+      `Created ${rel(project, file)} at ${Math.round(spot.x)},${Math.round(spot.y)}${sets.length ? `, with token sets ${sets.join(', ')}` : tokens ? ', with tokens.css only' : ''}.${elementIdsNote(own.renamed)} Call screenshot("${file}") to check it.`
     )
   }
 )
@@ -599,7 +605,7 @@ server.registerTool(
 server.registerTool(
   'duplicate_screen',
   {
-    description: 'Copy a screen to start a variant or another state of it, placed next to the original.',
+    description: 'Copy a screen to start a variant or another state of it, placed next to the original. The copy gets its own element ids (data-id).',
     inputSchema: { screen: z.string(), name: z.string(), document: projectArg }
   },
   async ({ screen: ref, name, document: path }) => {
@@ -607,8 +613,9 @@ server.registerTool(
     const { meta, body } = readScreen(project, screen)
     const spot = placeScreen(project, meta.width ?? 400, meta.height ?? 900, screen)
     const file = freeFileName(project, name, screen.page)
-    writeScreen(project, file, { ...meta, id: newId(new Set(listScreens(project).map((s) => s.id))), name, x: spot.x, y: spot.y }, body)
-    return text(`Created ${rel(project, file)} from ${screen.file}. Edit it, then screenshot.`)
+    const own = ownElementIds(project, body)
+    writeScreen(project, file, { ...meta, id: newId(new Set(listScreens(project).map((s) => s.id))), name, x: spot.x, y: spot.y }, own.html)
+    return text(`Created ${rel(project, file)} from ${screen.file}.${elementIdsNote(own.renamed)} Edit it, then screenshot.`)
   }
 )
 
