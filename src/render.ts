@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 
 import { EASEL_HOME, readScreen, TOKEN_SETS_DIR, tokenSetPath, tokenSetsFor, type Project, type Screen } from './project'
@@ -11,13 +11,20 @@ const ROOT = join(import.meta.dir, '..')
 
 const iconCache = new Map<string, string | null>()
 
+// Lucide dropped its brand logos in 1.0, and pen.dev files still use them: src/icons keeps those.
+const BRAND_ICONS = join(ROOT, 'src', 'icons')
+
+export function brandIcons(): string[] {
+  return readdirSync(BRAND_ICONS).map((f) => basename(f, '.svg'))
+}
+
 function iconSvg(library: string, name: string): string | null {
   const key = `${library}:${name}`
   if (iconCache.has(key)) return iconCache.get(key)!
   let svg: string | null = null
   if (library === 'lucide') {
-    const path = join(ROOT, 'node_modules', 'lucide-static', 'icons', `${name}.svg`)
-    if (existsSync(path)) {
+    const path = [join(ROOT, 'node_modules', 'lucide-static', 'icons', `${name}.svg`), join(BRAND_ICONS, `${name}.svg`)].find(existsSync)
+    if (path) {
       svg = readFileSync(path, 'utf8')
         .replace(/<!--[\s\S]*?-->/g, '')
         .replace(/\s(width|height)="24"/g, '')

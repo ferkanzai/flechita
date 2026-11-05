@@ -5,7 +5,8 @@ import { join } from 'node:path'
 
 process.env.EASEL_HOME = mkdtempSync(join(tmpdir(), 'easel-home-'))
 
-const { elementIn, ensureScreenIds, findScreen, initProject, invalidateScreens, listScreens, ownElementIds, readScreen, writeScreen } = await import('../src/project')
+const project = await import('../src/project')
+const { elementIn, ensureScreenIds, findScreen, initProject, invalidateScreens, listScreens, ownElementIds, readScreen, writeScreen } = project
 
 test('copied and header-less screens get ids of their own; # prefixes still find screens', () => {
   const project = initProject(mkdtempSync(join(tmpdir(), 'easel-ids-')), 'Ids')
@@ -64,4 +65,29 @@ test('a copied file gets its own element ids; the original keeps its', () => {
   expect(ids).toHaveLength(3)
   expect(new Set(ids).size).toBe(3)
   expect(readScreen(project, findScreen(project, 'abc123')!).body).toContain('data-id="root"')
+})
+
+test("a screen's root keeps its id and name in step with the header, when it was", () => {
+  const { rootFollowsHeader } = project
+  const from = { id: 'abc123', name: 'Plans & prices · 1440' }
+  const to = { id: 'def456', name: 'Plans & prices · loading' }
+  const root = '<div data-id="abc123" data-name="Plans &amp; prices · 1440" style="content:\'>\'"><p data-id="abc123" data-name="Plans &amp; prices · 1440"></p></div>\n'
+  expect(rootFollowsHeader(root, from, to)).toBe(
+    '<div data-id="def456" data-name="Plans &amp; prices · loading" style="content:\'>\'"><p data-id="abc123" data-name="Plans &amp; prices · 1440"></p></div>\n'
+  )
+  expect(rootFollowsHeader(root, from, { name: 'Plain' })).toStartWith('<div data-id="abc123" data-name="Plain"')
+  const own = '<div data-id="panel" data-name="Panel"></div>\n'
+  expect(rootFollowsHeader(own, from, to)).toBe(own)
+})
+
+test('a new screen lands at the gap its page uses', () => {
+  const doc = project.initProject(mkdtempSync(join(tmpdir(), 'easel-ids-')), 'Gaps')
+  const add = (name: string, x: number, y = 0) => project.writeScreen(doc, `app/${name}.html`, { id: `id${name}`, name, x, y, width: 100, height: 100 }, '<div></div>\n')
+  add('a', 0)
+  expect(project.placeScreen(doc, 100, 100, project.findScreen(doc, 'a'))).toEqual({ x: 180, y: 0 })
+  add('b', 220)
+  add('c', 440)
+  add('d', 590)
+  project.invalidateScreens(doc)
+  expect(project.placeScreen(doc, 100, 100, project.findScreen(doc, 'd'))).toEqual({ x: 810, y: 0 })
 })

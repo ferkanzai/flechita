@@ -475,6 +475,23 @@ export function ownElementIds(project: Project, html: string, file?: string): { 
   }
 }
 
+const escapeAttr = (value: string) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+
+/**
+ * A screen's html with its root element's `data-id` and `data-name` following the header's when they
+ * matched the header before. A root named something else ("Panel") is left alone.
+ */
+export function rootFollowsHeader(html: string, from: { id?: string; name?: string }, to: { id?: string; name?: string }): string {
+  return html.replace(/^\s*<[a-zA-Z][\w-]*(?:[^>"']|"[^"]*"|'[^']*')*>/, (tag) =>
+    tag.replace(/(?<![\w-])data-(id|name)=(["'])(.*?)\2/g, (attr, key: 'id' | 'name', quote, value) => {
+      const next = to[key]
+      const old = from[key]
+      if (next === undefined || old === undefined || (value !== old && value !== escapeAttr(old))) return attr
+      return `data-${key}=${quote}${escapeAttr(next)}${quote}`
+    })
+  )
+}
+
 /**
  * Gives every screen an id of its own, so the user can point an agent at one: screens without an
  * id in their header, and copies of a screen file (the newer copy gets a new id, and new ids for
@@ -496,9 +513,22 @@ export function ensureScreenIds(project: Project): string[] {
     const { meta, body } = readScreen(project, screen)
     const id = newId(taken)
     taken.add(id)
-    writeScreen(project, file, { ...meta, id }, ownElementIds(project, body, file).html)
+    writeScreen(project, file, { ...meta, id }, ownElementIds(project, rootFollowsHeader(body, meta, { id }), file).html)
   }
   return [...files]
+}
+
+/** The gap screens keep from their neighbour in a row, so a new one lands in the page's columns. */
+function usualGap(screens: Screen[]): number {
+  const rows = [...screens].sort((a, b) => a.y - b.y || a.x - b.x)
+  const counts = new Map<number, number>()
+  rows.forEach((s, i) => {
+    const next = rows[i + 1]
+    if (next?.y !== s.y) return
+    const gap = next.x - s.x - (s.width ?? 400)
+    if (gap > 0) counts.set(gap, (counts.get(gap) ?? 0) + 1)
+  })
+  return [...counts].reduce((best, c) => (c[1] > best[1] ? c : best), [80, 0])[0]
 }
 
 /**
@@ -509,7 +539,7 @@ export function placeScreen(project: Project, width: number, height: number, nea
   const screens = listScreens(project, near?.page ?? page)
   if (screens.length === 0) return { x: 0, y: 0 }
   const anchor = near ?? screens.reduce((a, b) => (b.mtime > a.mtime ? b : a))
-  const gap = 80
+  const gap = usualGap(screens)
   let x = anchor.x + (anchor.width ?? 400) + gap
   const y = anchor.y
   const overlaps = (cx: number) =>

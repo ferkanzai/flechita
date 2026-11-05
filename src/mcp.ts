@@ -38,6 +38,7 @@ import {
   newId,
   ownElementIds,
   placeScreen,
+  rootFollowsHeader,
   readScreen,
   registerProject,
   registeredProjects,
@@ -51,7 +52,7 @@ import {
   type Project,
   type Screen
 } from './project'
-import { iconExists, parseTokens, tailwindTheme } from './render'
+import { brandIcons, iconExists, parseTokens, tailwindTheme } from './render'
 import { agentFromClient, endSession, recordCall, startSession } from './usage'
 
 const ROOT = join(import.meta.dir, '..')
@@ -595,7 +596,7 @@ server.registerTool(
       ...(x !== undefined && { x: Math.round(x) }),
       ...(y !== undefined && { y: Math.round(y) })
     }
-    writeScreen(project, screen.file, next, html !== undefined ? cleanBody(html) : body)
+    writeScreen(project, screen.file, next, rootFollowsHeader(html !== undefined ? cleanBody(html) : body, meta, { name }))
     const sets = tokenSetsFor(project, { tokens: next.tokens, page: screen.page })
     const setsNote = tokens === undefined ? '' : ` It gets ${sets.length ? `token sets ${sets.join(', ')}` : 'tokens.css only'}${next.tokens ? '' : ", its page's"}.`
     return text(`Updated ${rel(project, screen.file)}.${setsNote}`)
@@ -605,7 +606,7 @@ server.registerTool(
 server.registerTool(
   'duplicate_screen',
   {
-    description: 'Copy a screen to start a variant or another state of it, placed next to the original. The copy gets its own element ids (data-id).',
+    description: "Copy a screen to start a variant or another state of it, placed next to the original. The copy gets its own element ids (data-id), and a root element carrying the screen's id and name follows the copy's.",
     inputSchema: { screen: z.string(), name: z.string(), document: projectArg }
   },
   async ({ screen: ref, name, document: path }) => {
@@ -613,8 +614,9 @@ server.registerTool(
     const { meta, body } = readScreen(project, screen)
     const spot = placeScreen(project, meta.width ?? 400, meta.height ?? 900, screen)
     const file = freeFileName(project, name, screen.page)
-    const own = ownElementIds(project, body)
-    writeScreen(project, file, { ...meta, id: newId(new Set(listScreens(project).map((s) => s.id))), name, x: spot.x, y: spot.y }, own.html)
+    const id = newId(new Set(listScreens(project).map((s) => s.id)))
+    const own = ownElementIds(project, rootFollowsHeader(body, meta, { id, name }))
+    writeScreen(project, file, { ...meta, id, name, x: spot.x, y: spot.y }, own.html)
     return text(`Created ${rel(project, file)} from ${screen.file}.${elementIdsNote(own.renamed)} Edit it, then screenshot.`)
   }
 )
@@ -755,6 +757,7 @@ server.registerTool(
   },
   async ({ query, limit }) => {
     const tags = JSON.parse(readFileSync(join(ROOT, 'node_modules', 'lucide-static', 'tags.json'), 'utf8')) as Record<string, string[]>
+    for (const name of brandIcons()) tags[name] = ['brand', 'logo']
     const terms = query.toLowerCase().split(/\s+/).filter(Boolean)
     const scored = Object.entries(tags)
       .map(([name, words]) => {

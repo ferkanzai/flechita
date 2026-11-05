@@ -88,7 +88,8 @@ changed, on which pages.
   "mWYJ8" })` captures just that element, and `[data-id="mWYJ8"]` finds it in the file. Keep
   `data-id` when you edit those elements.
 - An element id belongs to one screen: `duplicate_screen`, `create_screen` and a copied file give
-  ids another screen already holds new ones, and the original keeps its own. Cite the copy's ids
+  ids another screen already holds new ones, and the original keeps its own. A root element with
+  the screen's id or name in `data-id` and `data-name` follows the copy's, and a rename. Cite the copy's ids
   as they are in its file; don't remove them to tell the copies apart.
 - The body is **one root element: the frame**. It gets the frame's width; give it the screen's
   background. `height` in the header fixes the frame height (app screens). `null` lets it grow
@@ -116,10 +117,11 @@ changed, on which pages.
 
 - Icons: `<i data-icon="lucide:shopping-bag" class="size-5 text-foreground"></i>`. The size comes
   from width/height, the colour from `color`. Only [Lucide](https://lucide.dev) names exist; find
-  them with `search_icons`.
-- Images: files in the document (`assets/hero.jpg`) or next to it (`../assets/hero.jpg`),
-  referenced relative to the document, or
-  `https://` URLs. Use `<img class="object-cover">` or a `background-image`. Never invent
+  them with `search_icons`. It also finds the brand logos Lucide dropped in 1.0 (`github`, `slack`,
+  `chrome`…), kept for pen.dev files; a logo not among them needs an inline `<svg>`.
+- Images: files in the document (`assets/hero.jpg`) or next to it (`../assets/hero.jpg`), or
+  `https://` URLs. Paths start at the document's folder wherever the screen's file sits, so
+  `../assets/hero.jpg` in `design/x.easel/screens/app/a.html` is `design/assets/hero.jpg`. Use `<img class="object-cover">` or a `background-image`. Never invent
   image URLs you have not seen work; a missing image shows up in the screenshot report. When no
   real image is available, use a tasteful neutral block with an icon, not a broken image.
 - Fonts: families listed in `manifest.json` under `fonts` load from Google Fonts in every
