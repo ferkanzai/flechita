@@ -55,6 +55,30 @@ A document the user can navigate is part of the job:
 - **Tidy layout**: states and breakpoints of a screen next to each other (`near`). After adding
   many screens, `arrange_page` lays a page out in rows, one per section.
 
+## Prototypes (click-through flows)
+
+Only when the user asks for a flow to click through, a prototype, or to compare ways through a
+task: the viewer's Play mode shows screens full screen and follows links between them.
+
+- **Links live in the screens.** On the element a person would tap, add
+  `data-goto="<screen id>"` (a screen's short id from `list_screens`; a name works too, but an id
+  survives renames). `data-goto="back"` returns to the previous screen: use it for Back, Close,
+  Cancel, Not now, and a sheet's dimmed background. Put it on the whole tappable element (the
+  button, the row), not on its label.
+- **Transitions** (optional, on the same element): `data-transition="dissolve"` (default),
+  `"push"` (navigation stack), `"slide"` (over, from the right), `"slide-up"` (a modal), `"none"`.
+  Going back plays the one that came in, reversed.
+- **A flow is a named start.** `save_flow({ name, start, description })` names where it begins;
+  everything reachable through links from there is the flow. Name competing options so they read
+  as a choice ("Option A — Plan first", "Option B — Try first") and describe what each tries in
+  one line. Several flows can share screens.
+- **States are screens.** A spinner that finishes, a sheet that opens, a toggle that flips: make
+  each state its own screen (`duplicate_screen`) and link them. Something that happens on its own
+  (a loading screen) links on from its main area, so a click moves past it.
+- **Check it.** `save_flow` and `list_flows` list each screen the flow reaches and where it links,
+  broken links and the ends (screens with no way on). `screenshot` reports a `data-goto` that names
+  no screen. Then `play_flow({ flow })` opens it for the user; leave links nobody asked for out.
+
 ## What changed
 
 The user reviews your work in the viewer's Changes list. You can see the same:

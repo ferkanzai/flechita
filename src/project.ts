@@ -41,7 +41,17 @@ export interface ProjectConfig {
   fonts?: string[]
   /** Page order and names; folders under screens/ that are not listed come after, by name. */
   pages?: PageInfo[]
+  /** Click-through prototypes: named starting points; screens link on with data-goto. */
+  flows?: Flow[]
   imported?: { from: string; at: string }
+}
+
+/** A named way through screens: where it starts. The links themselves live in the screens (`data-goto`). */
+export interface Flow {
+  name: string
+  /** The id of the screen it starts at. */
+  start: string
+  description?: string
 }
 
 export interface ScreenMeta {
@@ -756,4 +766,95 @@ export function arrangePage(project: Project, page: string, options: ArrangeOpti
     y += tallest + rowGap
   }
   return screens.length
+}
+
+// ---------------------------------------------------------------------------
+// Flows: click-through prototypes. An element with data-goto="<screen id or name>" (or "back")
+// takes the viewer's Play mode to that screen; a flow names the screen to start at.
+
+/** Every data-goto target written in a screen body, in order, once each. */
+export function gotoTargets(html: string): string[] {
+  const out = new Set<string>()
+  for (const m of html.matchAll(/\sdata-goto\s*=\s*("([^"]*)"|'([^']*)')/g)) {
+    const target = (m[2] ?? m[3] ?? '').trim()
+    if (target) out.add(target)
+  }
+  return [...out]
+}
+
+/** The screen a data-goto target names; 'back' and empty targets name none. */
+export function gotoScreen(project: Project, target: string): Screen | undefined {
+  if (!target || target === 'back') return undefined
+  return findScreen(project, target)
+}
+
+/** data-goto targets in a screen that name no screen. */
+export function brokenLinks(project: Project, html: string): string[] {
+  return gotoTargets(html).filter((t) => t !== 'back' && !gotoScreen(project, t))
+}
+
+export interface FlowMap {
+  /** Screens the flow reaches, in the order a walk from the start finds them. */
+  screens: Screen[]
+  links: { from: Screen; to: Screen }[]
+  broken: { from: Screen; target: string }[]
+  /** Reached screens with no way on (no data-goto other than back). */
+  deadEnds: Screen[]
+}
+
+/** Walks the links from a screen: what a flow starting there reaches. */
+export function mapFlow(project: Project, start: Screen): FlowMap {
+  const map: FlowMap = { screens: [], links: [], broken: [], deadEnds: [] }
+  const seen = new Set<string>([start.file])
+  const queue = [start]
+  while (queue.length) {
+    const from = queue.shift()!
+    map.screens.push(from)
+    let targets: string[] = []
+    try {
+      targets = gotoTargets(readFileSync(join(screensDir(project), from.file), 'utf8'))
+    } catch {}
+    const onward = targets.filter((t) => t !== 'back')
+    if (!onward.length) map.deadEnds.push(from)
+    for (const target of onward) {
+      const to = gotoScreen(project, target)
+      if (!to) {
+        map.broken.push({ from, target })
+        continue
+      }
+      map.links.push({ from, to })
+      if (!seen.has(to.file)) {
+        seen.add(to.file)
+        queue.push(to)
+      }
+    }
+  }
+  return map
+}
+
+export function listFlows(project: Project): Flow[] {
+  return project.config.flows ?? []
+}
+
+/** Adds a flow or replaces the one with the same name (or `rename`'s). */
+export function saveFlow(project: Project, flow: Flow, rename?: string): Flow {
+  const flows = listFlows(project)
+  const key = (rename ?? flow.name).toLowerCase()
+  const i = flows.findIndex((f) => f.name.toLowerCase() === key)
+  if (rename && i < 0) throw new Error(`No flow "${rename}".`)
+  if (flows.some((f, j) => j !== i && f.name.toLowerCase() === flow.name.toLowerCase())) throw new Error(`There is already a flow "${flow.name}".`)
+  const entry: Flow = { name: flow.name, start: flow.start, ...(flow.description ? { description: flow.description } : {}) }
+  const next = [...flows]
+  if (i >= 0) next[i] = entry
+  else next.push(entry)
+  saveConfig(project, { ...project.config, flows: next })
+  return entry
+}
+
+export function deleteFlow(project: Project, name: string): void {
+  const flows = listFlows(project)
+  const next = flows.filter((f) => f.name.toLowerCase() !== name.toLowerCase())
+  if (next.length === flows.length) throw new Error(`No flow "${name}".`)
+  const { flows: _, ...rest } = project.config
+  saveConfig(project, next.length ? { ...rest, flows: next } : rest)
 }

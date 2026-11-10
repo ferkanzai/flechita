@@ -2128,3 +2128,34 @@ dl.shortcuts dd {
 .search:focus-within kbd {
   display: none;
 }
+
+.flows {
+  margin: 0 0 4px;
+  padding: 0;
+  list-style: none;
+}
+
+.flows li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.flows li:hover {
+  background: var(--hover);
+}
+
+.flows li span:first-of-type {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.flows .play-icon {
+  color: var(--accent);
+}

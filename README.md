@@ -73,6 +73,7 @@ In the viewer:
 | Screens | Every screen of the page, grouped by name ("Checkout — Payment" goes under Checkout). Filter it, or `/` (⌘F) to search the whole document, for a screen or an element id. |
 | Changes | Screens edited since you last looked, newest first: uncommitted edits, and every edit easel saw while it was running. |
 | Compare | A screen next to the version before an edit, or the last commit: side by side, swipe, or with the changed areas highlighted, zoomed in on both together. |
+| Play | Click through a flow full screen, like a prototype: buttons an agent linked (`data-goto`) take you to the next screen. Pick a flow under Flows in the sidebar or from the switcher at the top, or press `P` to play from the selected screen. `←` back, `R` restart, `H` (or a click on nothing) shows what is clickable, Esc leaves. Ask your agent for one: "make D-10's two options clickable so I can compare them". |
 | Select | Click a screen and the element under the pointer, then tell the agent "make the selected button secondary". It reads the selection over MCP. |
 | Screen ids | Every screen has a short id next to its name. Click it (or select the screen and press ⌘C) to copy it, then paste it to an agent: "tighten the spacing on `k3f9a2`". Any tool finds the screen by it, in whichever document it is. |
 | Settings | ⌘, (or the gear). **Agents**: add or remove easel in Claude Code, Codex, OpenCode, Gemini CLI, Cursor, Claude Desktop, Antigravity, Windsurf, VS Code and Kiro with a switch, and see which are connected right now. **Usage**: tool calls per day, by agent, document and tool, response times, errors, the hours agents work, and a live log. Stats stay in `~/.easel/usage.db`. |
@@ -90,7 +91,8 @@ tailscale serve --bg --http=4777 http://127.0.0.1:4777
 Then open `http://<computer>.<tailnet>.ts.net:4777` on the phone. A phone gets its own viewer
 (`/m`): recent documents, a document's screens and changes as lists, and one screen at a time,
 full screen. Pinch or double-tap to zoom, swipe sideways for the next screen, flip between
-Before and Now on a changed one, and tap the screen's id to copy it for your agent. It updates
+Before and Now on a changed one, and tap the screen's id to copy it for your agent. A
+document's flows are listed above its screens; tap one to click through it. It updates
 live as agents work. Links are the same as on the computer (`#<document>/<screen>`).
 
 There are no accounts: anything that reaches the server can also do what the viewer can (open or
@@ -110,6 +112,7 @@ devices and never on a public tunnel.
 | `get_tokens`, `list_components`, `get_component`, `search_icons` | The design system |
 | `get_selection` | What the user clicked in the viewer |
 | `open_viewer` | Show a document or screen in the viewer |
+| `list_flows`, `save_flow`, `delete_flow`, `play_flow` | Click-through prototypes: name where a flow starts (screens link on with `data-goto`), see what it reaches and any broken links, open it in Play mode |
 | `init_project`, `import_pen` | Start a document, or convert a pen.dev file |
 
 ## The `.easel` document
@@ -140,6 +143,7 @@ design/app.easel/
 
 - `themes`: theme axes and their values; the first is the default. The viewer has a picker per axis.
 - `fonts`: families loaded from Google Fonts in every screen.
+- `flows` (optional): click-through prototypes, `[{ "name": "Option A", "start": "<screen id>", "description": "…" }]`. The links are in the screens: `data-goto="<screen id>"` or `"back"` on an element, optionally `data-transition` (`dissolve`, `push`, `slide`, `slide-up`, `none`).
 - `pages`: order and names of the folders under `screens/`. Folders not listed come after, by name.
 
 `tokens.css` holds the design tokens as CSS custom properties on `:root`, and theme values under

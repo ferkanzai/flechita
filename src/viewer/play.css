@@ -1,0 +1,174 @@
+/* Play mode: a flow full screen, clicked through. */
+.play {
+  position: fixed;
+  inset: 0;
+  font: 13px/1.4 ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  background: #111113;
+  color: #f4f4f5;
+}
+
+.play-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 48px;
+  padding: 0 10px 0 16px;
+  border-bottom: 1px solid #27272a;
+}
+
+.play-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.play-title .select {
+  max-width: 320px;
+}
+
+.play-screen {
+  overflow: hidden;
+  color: #a1a1aa;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.play-tools {
+  display: flex;
+  gap: 6px;
+}
+
+.play-stage {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: 24px;
+}
+
+.play-frame {
+  position: relative;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 24px 80px rgb(0 0 0 / 0.5);
+}
+
+.play-frame.device {
+  border-radius: calc(62px * var(--play-scale, 1));
+}
+
+.play-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #fff;
+}
+
+.play-layer iframe {
+  display: block;
+  border: 0;
+  transform-origin: 0 0;
+}
+
+.play-hint {
+  margin: 0;
+  padding: 0 0 14px;
+  text-align: center;
+  color: #71717a;
+  font-size: 12px;
+}
+
+.play-hint kbd {
+  padding: 0 4px;
+  border: 1px solid #3f3f46;
+  border-radius: 4px;
+  font: 11px var(--mono);
+}
+
+.play .btn {
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid #3f3f46;
+  border-radius: 7px;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  background: #18181b;
+  color: #f4f4f5;
+}
+
+.play .btn:hover {
+  background: #27272a;
+}
+
+.play .btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.play .btn.primary {
+  border-color: #f4f4f5;
+  background: #f4f4f5;
+  color: #18181b;
+}
+
+.play .select {
+  height: 30px;
+  min-width: 0;
+  padding: 0 24px 0 9px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent
+    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='m7 10 5 5 5-5' fill='none' stroke='%23a1a1aa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>")
+    no-repeat right 5px center / 14px;
+  appearance: none;
+  font: inherit;
+  color: #f4f4f5;
+  font-weight: 600;
+}
+
+/* On a phone: the screen as big as it gets, the bar compact. */
+@media (max-width: 700px) {
+  .play {
+    height: 100dvh;
+  }
+
+  .play-bar {
+    gap: 8px;
+    height: auto;
+    padding: calc(env(safe-area-inset-top) + 6px) 8px 6px 8px;
+  }
+
+  .play-screen,
+  .play-hint,
+  .play [data-act='hotspots'] {
+    display: none;
+  }
+
+  .play-title {
+    flex: 1 1 0;
+  }
+
+  .play-title .select {
+    max-width: 100%;
+  }
+
+  .play-tools {
+    flex: none;
+    gap: 4px;
+  }
+
+  .play .btn {
+    padding: 0 10px;
+  }
+
+  .play-stage {
+    padding: 8px 8px calc(env(safe-area-inset-bottom) + 8px);
+  }
+}

@@ -17,6 +17,7 @@ import {
   type ScreenInfo,
   type WorktreeChanges
 } from './api'
+import { openPlay, updatePlay } from './play'
 import { changeList, committedScreens, labelChange } from './changes'
 
 const app = document.getElementById('app') as HTMLElement
@@ -240,6 +241,7 @@ async function refresh() {
     const detail = await api<DocDetail>(`/api/projects/${state.detail.id}`)
     if (doc !== state) return
     state.detail = detail
+    updatePlay(detail, [])
   } catch {
     return
   }
@@ -391,7 +393,12 @@ function screensBody(state: Doc) {
       .map((g) => `${g.section ? `<h2 class="section">${escapeHtml(g.section)} <span class="count">${g.items.length}</span></h2>` : ''}<div class="grid">${g.items.map((s) => tile(s, state, g.section !== '')).join('')}</div>`)
       .join('')
   }
-  return list
+  const flows = searching || !state.detail.flows.length
+    ? ''
+    : `<h2 class="section">Flows <span class="count">${state.detail.flows.length}</span></h2><div class="flow-list">${state.detail.flows
+        .map((f) => `<button class="flow" data-flow="${escapeHtml(f.name)}"><span class="flow-play" aria-hidden="true">▶</span><span><b>${escapeHtml(f.name)}</b>${f.description ? `<span class="muted">${escapeHtml(f.description)}</span>` : ''}</span></button>`)
+        .join('')}</div>`
+  return flows + list
 }
 
 interface Row {
@@ -527,6 +534,8 @@ app.addEventListener('click', (e) => {
     renderBody()
     return toTop()
   }
+  const flow = target.closest('[data-flow]') as HTMLElement | null
+  if (flow) return openPlay({ doc: doc.detail.id, detail: doc.detail, theme: doc.theme, flow: flow.dataset.flow! })
   const screen = target.closest('[data-file]') as HTMLElement | null
   if (screen) {
     listed = screenShots

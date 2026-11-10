@@ -234,6 +234,55 @@
     document.documentElement.setAttribute('data-easel-ready', '')
   }
 
+  // -- Play mode (the viewer's click-through prototypes, ?play=1): an element with data-goto
+  // takes the viewer to that screen; a click anywhere else flashes the elements that do.
+  function flashHotspots() {
+    const spots = [...document.querySelectorAll('[data-goto]')]
+    for (const spot of spots) {
+      const r = spot.getBoundingClientRect()
+      if (!r.width || !r.height) continue
+      const el = document.createElement('div')
+      el.setAttribute('data-easel-overlay', '')
+      el.style.cssText = `position:absolute;left:${r.left + scrollX}px;top:${r.top + scrollY}px;width:${r.width}px;height:${r.height}px;pointer-events:none;z-index:2147483647;border-radius:${getComputedStyle(spot).borderRadius || '6px'};background:rgba(59,130,246,.22);outline:2px solid rgba(59,130,246,.85);transition:opacity .45s ease-out .35s`
+      document.documentElement.appendChild(el)
+      requestAnimationFrame(() => requestAnimationFrame(() => (el.style.opacity = '0')))
+      setTimeout(() => el.remove(), 900)
+    }
+    return spots.length
+  }
+
+  window.__easel.hotspots = flashHotspots
+
+  if (new URLSearchParams(location.search).get('play') === '1' && window.parent !== window) {
+    const style = document.createElement('style')
+    style.textContent = '[data-goto]{cursor:pointer}'
+    document.head.appendChild(style)
+    document.addEventListener(
+      'click',
+      (e) => {
+        const link = e.target instanceof Element ? e.target.closest('[data-goto]') : null
+        if (!link) {
+          window.parent.postMessage({ type: 'easel:miss', hotspots: flashHotspots() }, '*')
+          return
+        }
+        e.preventDefault()
+        e.stopPropagation()
+        window.parent.postMessage(
+          { type: 'easel:goto', target: link.getAttribute('data-goto'), transition: link.getAttribute('data-transition') || undefined },
+          '*'
+        )
+      },
+      true
+    )
+    // Arrow keys and Esc belong to the viewer while playing.
+    window.addEventListener('keydown', (e) => {
+      if (e.target instanceof Element && e.target.matches('input, textarea, select, [contenteditable]')) return
+      if (['Escape', 'ArrowLeft', 'ArrowRight', 'Backspace'].includes(e.key) || (e.key.length === 1 && !e.metaKey && !e.ctrlKey)) {
+        window.parent.postMessage({ type: 'easel:key', key: e.key }, '*')
+      }
+    })
+  }
+
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready)
   else ready()
   window.addEventListener('load', reportSize)

@@ -123,9 +123,9 @@ const APP = '/Applications/Easel.app'
  * Shows a document (and a screen of it) in the viewer: in an open window when there is one,
  * else in Easel.app when installed, else in the browser.
  */
-export async function showInViewer(projectId: string, file?: string): Promise<'focused' | 'opened'> {
+export async function showInViewer(projectId: string, file?: string, play?: { flow?: string }): Promise<'focused' | 'opened'> {
   const origin = await ensureServer()
-  const show = () => serverJson<{ viewers: number }>('/api/show', { method: 'POST', body: JSON.stringify({ id: projectId, file }) })
+  const show = () => serverJson<{ viewers: number }>('/api/show', { method: 'POST', body: JSON.stringify({ id: projectId, file, play }) })
   if ((await show()).viewers > 0) return 'focused'
   if (process.platform === 'darwin' && existsSync(APP)) {
     spawn('open', [APP], { detached: true, stdio: 'ignore' }).unref()
@@ -134,7 +134,8 @@ export async function showInViewer(projectId: string, file?: string): Promise<'f
       if ((await show()).viewers > 0) return 'opened'
     }
   }
-  const url = `${origin}/#${projectId}${file ? `/${encodeURIComponent(file)}` : ''}`
+  const playQuery = play ? `?play=${encodeURIComponent(play.flow ?? '')}` : ''
+  const url = `${origin}/${playQuery}#${projectId}${file ? `/${encodeURIComponent(file)}` : ''}`
   const opener = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'explorer' : 'xdg-open'
   spawn(opener, [url], { detached: true, stdio: 'ignore' }).unref()
   return 'opened'

@@ -531,9 +531,9 @@ export function startServer(port = DEFAULT_PORT) {
       // Asks open viewers to show a document (opening a tab for it) and optionally a screen.
       '/api/show': {
         POST: async (req) => {
-          const { id, file } = (await req.json()) as { id: string; file?: string }
+          const { id, file, play } = (await req.json()) as { id: string; file?: string; play?: { flow?: string } }
           if (!projectById(id)) return json({ error: 'Unknown document' }, 404)
-          return json({ viewers: broadcastAll({ type: 'show', id, file: file ?? null }) })
+          return json({ viewers: broadcastAll({ type: 'show', id, file: file ?? null, play: play ?? null }) })
         }
       },
 
@@ -589,6 +589,7 @@ export function startServer(port = DEFAULT_PORT) {
             ...summary(project),
             worktree: worktreeLabel(project),
             pages: listPages(project),
+            flows: project.config.flows ?? [],
             screens: listScreens(project).map((s) => {
               const m = measured[s.file]
               return { ...s, measured: m ? { width: m.width, height: m.height } : null }

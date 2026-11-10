@@ -20,6 +20,7 @@ import {
 } from './api'
 import * as canvas from './canvas'
 import * as changes from './changes'
+import { closePlay, openPlay, playing, updatePlay } from './play'
 import { askBackground, closeSettings, openSettings, settingsOpen } from './settings'
 import { essentials, keysHtml } from './shortcuts'
 
@@ -92,8 +93,12 @@ async function start() {
   tabs = tabs.filter(known)
   const [hashDoc, ...rest] = location.hash.slice(1).split('/')
   const hashFile = rest.length ? decodeURIComponent(rest.join('/')) : undefined
-  if (hashDoc && known(hashDoc)) await openDoc(hashDoc, hashFile)
-  else {
+  const play = new URLSearchParams(location.search).get('play')
+  if (play !== null) history.replaceState(null, '', `/${location.hash}`)
+  if (hashDoc && known(hashDoc)) {
+    await openDoc(hashDoc, hashFile)
+    if (play !== null) startPlay({ flow: play || undefined, file: play ? undefined : hashFile })
+  } else {
     const last = localStorage.getItem('easel:active')
     if (last && tabs.includes(last)) await openDoc(last)
     else showHome()
@@ -116,7 +121,9 @@ function connectGlobal() {
     const msg = JSON.parse(e.data)
     if (msg.type === 'show') {
       window.focus()
-      void loadRecents().then(() => openDoc(msg.id, msg.file ?? undefined))
+      void loadRecents()
+        .then(() => openDoc(msg.id, msg.file ?? undefined))
+        .then(() => msg.play && startPlay({ flow: msg.play.flow ?? undefined, file: msg.play.flow ? undefined : (msg.file ?? undefined) }))
     }
   }
   let version: string | undefined
@@ -441,6 +448,7 @@ async function refresh() {
   const detail = await api<DocDetail>(`/api/projects/${id}`)
   if (active !== id) return
   state.detail = detail
+  updatePlay(detail, files)
   if (files.some((f) => !f.startsWith('screens/'))) {
     if (files.includes('manifest.json')) renderThemes()
     canvas.reloadAll()
@@ -549,11 +557,22 @@ function renderSidebar({ newList = false } = {}) {
             .join('')}</ul>
         </div>`
       : ''
+  const flows = detail.flows.length
+    ? `<div class="side-section">
+          <h3>Flows</h3>
+          <ul class="flows">${detail.flows
+            .map(
+              (f) =>
+                `<li data-flow="${escapeHtml(f.name)}" title="${escapeHtml(f.description ? `${f.description} · ` : '')}Play this flow"><span>${escapeHtml(f.name)}</span><span class="play-icon" aria-hidden="true">▶</span></li>`
+            )
+            .join('')}</ul>
+        </div>`
+    : ''
   const tabsHtml = `<div class="seg" role="tablist">
       <button role="tab" data-side="screens" aria-selected="${state.sideTab === 'screens'}">Screens</button>
       <button role="tab" data-side="changes" aria-selected="${state.sideTab === 'changes'}">Changes${unseen ? ` <span class="badge">${unseen}</span>` : ''}</button>
     </div>`
-  sidebar.innerHTML = `${pages}<div class="side-section grow">${tabsHtml}${state.sideTab === 'screens' ? screensList(state) : changesList(state)}</div>`
+  sidebar.innerHTML = `${pages}${flows}<div class="side-section grow">${tabsHtml}${state.sideTab === 'screens' ? screensList(state) : changesList(state)}</div>`
   const pagesEl = sidebar.querySelector('.pages')
   if (pagesEl) pagesEl.scrollTop = pagesTop
   const listEl = sidebar.querySelector('.side-scroll')
@@ -702,6 +721,8 @@ sidebar.addEventListener('click', (e) => {
     if (state.detail.screens.some((s) => s.file === file)) goTo(file)
     return void openWorktreeCompare(wt.dataset.wt!, file)
   }
+  const flow = target.closest('[data-flow]') as HTMLElement | null
+  if (flow) return startPlay({ flow: flow.dataset.flow! })
   const page = target.closest('[data-page]') as HTMLElement | null
   if (page) return setPage(page.dataset.page!)
   const side = target.closest('[data-side]') as HTMLElement | null
@@ -824,6 +845,7 @@ function renderPanel() {
         <dt>Edited</dt><dd>${ago(screen.mtime)}${change?.status === 'new' ? ' · not committed' : change?.status === 'modified' ? ' · uncommitted changes' : ''}</dd>
       </dl>
       <div class="actions">
+        <button class="btn" data-act="play" title="Click through from this screen (P)">Play</button>
         <button class="btn" data-act="zoom">Zoom to</button>
         <button class="btn" data-act="open">Open</button>
         <button class="btn" data-act="copy-path">Copy path</button>
@@ -858,6 +880,7 @@ function renderPanel() {
         : `<div class="section"><p class="hint">Click inside the screen to select an element.</p></div>`
     }`
   const on = (act: string, fn: () => void) => panel.querySelector(`[data-act="${act}"]`)?.addEventListener('click', fn)
+  on('play', () => startPlay({ file: screen.file }))
   on('zoom', () => canvas.focusCard(screen.file))
   on('open', () => window.open(renderUrl(active, screen.file, state.theme), '_blank'))
   on('copy-path', () => copy(path, 'Path copied'))
@@ -1363,7 +1386,7 @@ window.addEventListener('keydown', (e) => {
     openSettings('shortcuts')
     return
   }
-  if (settingsOpen()) return
+  if (settingsOpen() || playing()) return
   if (e.key === ' ' && !typing) {
     canvas.setSpace(true)
     e.preventDefault()
@@ -1401,6 +1424,7 @@ window.addEventListener('keydown', (e) => {
   else if ((e.key === '=' || e.key === '+') && !e.metaKey) canvas.zoomBy(1.25)
   else if (e.key === '-' && !e.metaKey) canvas.zoomBy(0.8)
   else if (e.key === 'i' || e.key === 'I') togglePanel()
+  else if (e.key === 'p' || e.key === 'P') playDefault()
   else if (e.key === '[' || e.key === ']') {
     const pages = state.detail.pages
     const i = pages.findIndex((p) => p.dir === state.page)
@@ -1409,6 +1433,32 @@ window.addEventListener('keydown', (e) => {
   }
 })
 window.addEventListener('keyup', (e) => e.key === ' ' && canvas.setSpace(false))
+
+// ---------------------------------------------------------------------------
+// Play mode
+
+function startPlay(o: { flow?: string; file?: string }) {
+  const state = current()
+  if (!state) return
+  openPlay({ doc: active, detail: state.detail, theme: state.theme, ...o, onClose: () => canvasEl.focus() })
+}
+
+/** P / the Play button: the selected screen, else the first flow starting on this page, else the first flow. */
+function playDefault() {
+  const state = current()
+  if (!state) return
+  const { flows, screens } = state.detail
+  const startOf = (start: string) => screens.find((s) => s.id === start || s.file === start)
+  const selected = state.selected?.file
+  const startingHere = flows.find((f) => startOf(f.start)?.file === selected)
+  if (selected && !startingHere) return startPlay({ file: selected })
+  const flow = startingHere ?? flows.find((f) => startOf(f.start)?.page === state.page) ?? flows[0]
+  if (flow) return startPlay({ flow: flow.name })
+  const first = pageScreens(state).sort((a, b) => a.y - b.y || a.x - b.x)[0]
+  if (first) startPlay({ file: first.file })
+}
+
+$('play').addEventListener('click', playDefault)
 
 function togglePanel() {
   panel.hidden = !panel.hidden
@@ -1422,6 +1472,10 @@ $('open-settings').addEventListener('click', () => openSettings())
 ;(window as any).easelSettings = () => openSettings()
 // The app's ⌘W: closes the innermost open thing; false when there is none, so the app closes the window.
 ;(window as any).easelClose = (): boolean => {
+  if (playing()) {
+    closePlay()
+    return true
+  }
   if (settingsOpen()) {
     closeSettings()
     return true

@@ -44,6 +44,18 @@ export const SHORTCUTS: { group: string; note?: string; items: Shortcut[] }[] = 
     ]
   },
   {
+    group: 'Play (click-through flows)',
+    items: [
+      { keys: [['P']], label: 'Play: the selected screen, or the flow starting on this page', essential: true },
+      { keys: [['Click']], label: 'Follow a link (elsewhere: show what is clickable)' },
+      { keys: [['←']], label: 'Back' },
+      { keys: [['→']], label: 'Next, when a screen has one way on' },
+      { keys: [['R']], label: 'Restart the flow' },
+      { keys: [['H']], label: 'Show what is clickable' },
+      { keys: [['Esc']], label: 'Leave Play mode' }
+    ]
+  },
+  {
     group: 'Comparing versions',
     items: [
       { keys: [['Pinch'], ['⌘', 'Scroll']], label: 'Zoom both sides together' },

@@ -41,12 +41,21 @@ export interface ScreenInfo {
   mtime: number
   measured: { width: number; height: number } | null
   tokens?: string[]
+  device?: string
+}
+
+/** A click-through prototype: where it starts (a screen id); screens link on with data-goto. */
+export interface Flow {
+  name: string
+  start: string
+  description?: string
 }
 
 export interface DocDetail extends DocSummary {
   /** The branch of the worktree this copy is in; null in the main checkout. */
   worktree: string | null
   pages: PageInfo[]
+  flows: Flow[]
   screens: ScreenInfo[]
 }
 

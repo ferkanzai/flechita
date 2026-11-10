@@ -205,6 +205,7 @@ code {
 
 .tools {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 2px var(--gutter) 10px;
@@ -635,4 +636,50 @@ code {
   .v-img {
     transition: opacity 120ms ease-out;
   }
+}
+
+/* Flows: click-through prototypes, played full screen. */
+.flow-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 var(--gutter) 4px;
+}
+
+.flow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--chrome);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+}
+
+.flow > span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.flow .muted {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+.flow-play {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 16px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 12px;
 }

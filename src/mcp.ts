@@ -18,7 +18,9 @@ import { listChanges, restoreVersion } from './history'
 import { convertPen, packageFor } from './pen/convert'
 import {
   arrangePage,
+  brokenLinks,
   createPage,
+  deleteFlow,
   deletePage,
   deleteScreen,
   EASEL_HOME,
@@ -30,8 +32,10 @@ import {
   findScreen,
   freeFileName,
   initProject,
+  listFlows,
   listPages,
   listScreens,
+  mapFlow,
   listTokenSets,
   loadProject,
   moveScreen,
@@ -43,6 +47,7 @@ import {
   registerProject,
   registeredProjects,
   resolvePage,
+  saveFlow,
   slugify,
   TOKEN_SETS_DIR,
   tokenSetPath,
@@ -69,7 +74,8 @@ const INSTRUCTIONS = `easel is the user's design tool: designs are .easel docume
 - Phone apps: give each screen a \`device\` (iphone-17-pro, pixel-9, …). easel then draws the status bar, Dynamic Island or camera and home indicator, exposes the safe areas, and checks the screen against Apple's HIG or Material 3. Use the platform's icons (\`sf:\` SF Symbols on iOS, \`material:\` Material Symbols on Android); the guide's "Phone apps" section has the rest.
 - Keep documents organised: one area or flow per page (\`create_page\`, \`move_screens\`, \`arrange_page\`), screens named "Area — State · width".
 - \`list_changes\` and \`compare_screen\` show what changed; \`restore_version\` reverts when asked.
-- Show work with \`open_viewer\`. Import pen.dev files with \`import_pen\`.`
+- Show work with \`open_viewer\`. Import pen.dev files with \`import_pen\`.
+- Click-through prototypes, only when the user asks for one: link elements to screens with \`data-goto="<screen id>"\`, name where each flow starts with \`save_flow\`, and open it full screen with \`play_flow\` (the guide's "Prototypes" section).`
 
 // ---------------------------------------------------------------------------
 
@@ -671,6 +677,9 @@ server.registerTool(
       writeFileSync(out, shot.png)
     }
     if (shot.issues.some((i) => i.startsWith('Unknown icon "sf:')) && sfUnavailable()) shot.issues.push(sfUnavailable())
+    for (const target of brokenLinks(project, readScreen(project, screen).body)) {
+      shot.issues.push(`data-goto="${target}" names no screen: use a screen id from list_screens, or "back".`)
+    }
     const report = shot.issues.length ? `Problems:\n- ${shot.issues.join('\n- ')}` : 'No layout problems found.'
     return {
       content: [
@@ -863,6 +872,106 @@ server.registerTool(
     const { project, screen } = ref ? screenTarget(path, ref, true) : { project: cwdProject(path), screen: undefined }
     const how = await showInViewer(project.id, screen?.file)
     return text(`${how === 'focused' ? 'Showing' : 'Opened'} ${screen ? screen.name : project.config.name} in the easel viewer.`)
+  }
+)
+
+// -- Flows: click-through prototypes
+
+function describeFlow(project: Project, flow: { name: string; start: string; description?: string }): string {
+  const start = findScreen(project, flow.start)
+  const head = `"${flow.name}"${flow.description ? ` (${flow.description})` : ''}`
+  if (!start) return `${head}: its start screen "${flow.start}" no longer exists. save_flow it with another start.`
+  const map = mapFlow(project, start)
+  const label = (s: Screen) => `${s.name} (${s.id})`
+  const lines = map.screens.map((s) => {
+    const to = [...new Set(map.links.filter((l) => l.from === s).map((l) => label(l.to)))]
+    return `  ${label(s)}${to.length ? ` → ${to.join(', ')}` : ''}`
+  })
+  const broken = map.broken.map((b) => `  ${label(b.from)}: data-goto="${b.target}" names no screen`)
+  return (
+    `${head} starts at ${label(start)} and reaches ${map.screens.length} screen${map.screens.length === 1 ? '' : 's'}:\n${lines.join('\n')}` +
+    (broken.length ? `\nBroken links:\n${broken.join('\n')}` : '') +
+    (map.deadEnds.length ? `\nEnds (no data-goto on): ${map.deadEnds.map(label).join(', ')}` : '')
+  )
+}
+
+server.registerTool(
+  'list_flows',
+  {
+    description: 'The click-through prototypes (flows) in the document: where each starts, which screens its data-goto links reach, broken links and ends.',
+    inputSchema: { document: projectArg }
+  },
+  async ({ document: path }) => {
+    const project = cwdProject(path)
+    const flows = listFlows(project)
+    if (!flows.length) return text('No flows yet. Link elements with data-goto="<screen id>", then save_flow to name where a flow starts.')
+    return text(flows.map((f) => describeFlow(project, f)).join('\n\n'))
+  }
+)
+
+server.registerTool(
+  'save_flow',
+  {
+    description:
+      'Name a click-through prototype and the screen it starts at (adds it, or replaces the flow with that name). The links between screens are in the screens: an element with data-goto="<screen id>" goes there when clicked in Play mode, data-goto="back" goes back. Only when the user asked for a prototype or a flow to click through. Returns the screens the flow reaches and any broken links.',
+    inputSchema: {
+      name: z.string().describe('e.g. "Option A — Plan first"'),
+      start: z.string().describe('The screen it starts at (id, file or name)'),
+      description: z.string().optional().describe('One line: what this flow tries, shown in the viewer'),
+      rename: z.string().optional().describe('The current name, to rename that flow'),
+      document: projectArg
+    }
+  },
+  async ({ name, start, description, rename, document: path }) => {
+    const { project, screen } = screenTarget(path, start)
+    const flow = saveFlow(project, { name, start: screen.id, description }, rename)
+    return text(`Saved flow. ${describeFlow(project, flow)}\n\nOpen it with play_flow({ flow: "${flow.name}" }).`)
+  }
+)
+
+server.registerTool(
+  'delete_flow',
+  {
+    description: 'Remove a flow (its name and start). The data-goto links in the screens stay. Only when the user asked.',
+    inputSchema: { name: z.string(), document: projectArg }
+  },
+  async ({ name, document: path }) => {
+    const project = cwdProject(path)
+    deleteFlow(project, name)
+    return text(`Deleted flow "${name}".`)
+  }
+)
+
+server.registerTool(
+  'play_flow',
+  {
+    description: 'Open a flow (or any screen) in the viewer\'s Play mode: full screen, clicking data-goto elements moves through the screens, so the user can try it.',
+    inputSchema: {
+      flow: z.string().optional().describe('A flow name (list_flows)'),
+      screen: z.string().optional().describe('Or a screen to play from'),
+      document: projectArg
+    }
+  },
+  async ({ flow: name, screen: ref, document: path }) => {
+    let project: Project
+    let file: string | undefined
+    let flowName: string | undefined
+    if (ref) {
+      const target = screenTarget(path, ref)
+      project = target.project
+      file = target.screen.file
+    } else {
+      project = cwdProject(path)
+      const flows = listFlows(project)
+      const flow = name ? flows.find((f) => f.name.toLowerCase() === name.toLowerCase()) : flows[0]
+      if (!flow) throw new Error(name ? `No flow "${name}". Flows: ${flows.map((f) => f.name).join(', ') || 'none yet (save_flow)'}.` : 'No flows yet: save_flow first, or pass a screen.')
+      const start = findScreen(project, flow.start)
+      if (!start) throw new Error(`The start screen of "${flow.name}" no longer exists; save_flow it with another start.`)
+      file = start.file
+      flowName = flow.name
+    }
+    const how = await showInViewer(project.id, file, { flow: flowName })
+    return text(`${how === 'focused' ? 'Playing' : 'Opened'} ${flowName ? `flow "${flowName}"` : file} in the easel viewer. The user clicks through it; Esc leaves Play mode.`)
   }
 )
 
