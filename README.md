@@ -106,7 +106,7 @@ devices and never on a public tunnel.
 | `list_pages`, `create_page`, `update_page`, `delete_page`, `move_screens`, `arrange_page` | Pages and layout: create, rename, reorder, move screens between pages, tidy a page into rows |
 | `list_changes`, `compare_screen`, `restore_version` | What changed, a before/after image with the changed areas boxed, and reverting a screen |
 | `list_documents` | Documents in the repository and recently opened ones |
-| `screenshot` | Render a screen (any theme, or one element) and report overflow, cut-off text, low contrast, unknown icons, missing images |
+| `screenshot` | Render a screen (any theme, or one element) and report overflow, cut-off text, low contrast, unknown icons, missing images, and on phone screens the platform's guidelines (safe areas, touch targets, text size, icons) |
 | `get_tokens`, `list_components`, `get_component`, `search_icons` | The design system |
 | `get_selection` | What the user clicked in the viewer |
 | `open_viewer` | Show a document or screen in the viewer |
@@ -159,7 +159,8 @@ one root element, the frame.
 ```
 
 - Styling: Tailwind v4 classes and/or inline styles. No scripts.
-- Icons: `<i data-icon="lucide:name">`, any [Lucide](https://lucide.dev) icon, inlined when rendered.
+- Icons: `<i data-icon="lucide:name">`, any [Lucide](https://lucide.dev) icon, inlined when rendered. Phone apps use their platform's: `sf:name` (SF Symbols, read from the Mac's own; needs the Xcode command line tools) and `material:name` (Material Symbols).
+- Phone apps: a screen with a `device` (`iphone-17-pro`, `iphone-17-pro-max`, `iphone-air`, `iphone-17`, `pixel-9`) gets its size, safe areas (`pt-safe-top`, `pb-safe-bottom`) and the system's status bar, Dynamic Island or camera, and home indicator or gesture bar, drawn by easel over the screen.
 - Names: `data-name` on meaningful parts, shown in the viewer and in selections.
 - Components: markup marked `data-component-def="Name"` where defined and `data-component="Name"`
   where used.

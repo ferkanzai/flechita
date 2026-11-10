@@ -4,6 +4,8 @@
  */
 import { chromium, type Browser, type Page } from 'playwright-core'
 
+import { brandIcons } from './render'
+
 let browser: Promise<Browser> | undefined
 let idleTimer: Timer | undefined
 let busy = 0
@@ -138,7 +140,7 @@ async function screenshotScaled(page: Page, box: { x: number; y: number; width: 
 
 /** Layout problems a reviewer would flag: things spilling out, clipped text, broken images. */
 async function layoutIssues(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
+  return page.evaluate((brands) => {
     const issues: string[] = []
     const root = document.body.firstElementChild as HTMLElement | null
     if (!root) return ['The screen is empty']
@@ -232,6 +234,67 @@ async function layoutIssues(page: Page): Promise<string[]> {
           return `Low contrast ${Math.floor(ratio * 10) / 10}:1 (needs ${needed}:1), ${key}: ${texts.slice(0, 3).join(', ')}${more}`
         })
     }
+    // Phone screens (a `device` in the header): what Apple's and Google's guidelines ask of every
+    // screen. Content clear of the status bar and the home indicator, touch targets of 44pt (iOS)
+    // or 48dp (Android), text no smaller than 11, and the platform's own icons.
+    const platformIssues = (root: HTMLElement, rootBox: DOMRect, label: (el: Element) => string, brands: string[]): string[] => {
+      const html = document.documentElement
+      const platform = html.dataset.easelPlatform
+      if (!platform) return []
+      const ios = platform === 'ios'
+      const top = Number(html.dataset.safeTop)
+      const bottom = Number(html.dataset.safeBottom)
+      const target = Number(html.dataset.touchTarget)
+      const out: string[] = []
+      const interactive = 'button, a[href], input:not([type="hidden"]), select, textarea, [role="button"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"], [role="link"], [role="menuitem"], [data-tap]'
+      const underTop: string[] = []
+      const underBottom: string[] = []
+      const small: string[] = []
+      const tiny: string[] = []
+      const flagged = new Set<Element>()
+      for (const el of root.querySelectorAll<HTMLElement>('*')) {
+        if (el.closest('svg') && el.tagName.toLowerCase() !== 'svg') continue
+        const style = getComputedStyle(el)
+        const r = el.getBoundingClientRect()
+        if (r.width === 0 || r.height === 0 || style.visibility === 'hidden') continue
+        const hasText = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim())
+        const isControl = el.matches(interactive)
+        const isIcon = el.matches('i[data-icon]')
+        if (!hasText && !isControl && !isIcon) continue
+        // Inside something already reported (a button's label under the status bar).
+        let inFlagged = false
+        for (let a = el.parentElement; a && !inFlagged; a = a.parentElement) inFlagged = flagged.has(a)
+        const ignoreSafeArea = !!el.closest('[data-ignore-safe-area]')
+        const y0 = r.top - rootBox.top
+        const y1 = r.bottom - rootBox.top
+        if (!inFlagged && !ignoreSafeArea && y0 < top - 1 && y1 > 1) {
+          underTop.push(label(el))
+          flagged.add(el)
+        } else if (!inFlagged && !ignoreSafeArea && rootBox.height > 0 && y1 > rootBox.height - bottom + 1 && y0 < rootBox.height) {
+          underBottom.push(label(el))
+          flagged.add(el)
+        }
+        // A link inside running text is sized by its line, as on the platforms.
+        const inline = el.tagName === 'A' && [...(el.parentElement?.childNodes ?? [])].some((n) => n.nodeType === 3 && n.textContent!.trim())
+        if (isControl && !inline && (r.width < target - 0.5 || r.height < target - 0.5)) small.push(`${Math.round(r.width)}×${Math.round(r.height)} ${label(el)}`)
+        if (hasText && parseFloat(style.fontSize) < 11 && !el.closest('[aria-hidden="true"]')) tiny.push(`${parseFloat(style.fontSize)}px ${label(el)}`)
+      }
+      const list = (items: string[]) => items.slice(0, 3).join(', ') + (items.length > 3 ? `, and ${items.length - 3} more` : '')
+      if (underTop.length) out.push(`Under the status bar (top ${top}px are the safe area; start content at var(--safe-top), or pt-safe-top): ${list(underTop)}`)
+      if (underBottom.length)
+        out.push(`Under the ${ios ? 'home indicator' : 'gesture bar'} (bottom ${bottom}px are the safe area; keep controls and text above var(--safe-bottom), or pb-safe-bottom): ${list(underBottom)}`)
+      if (small.length) out.push(`Touch targets smaller than ${target}×${target} (${ios ? "Apple's HIG: 44pt" : "Material: 48dp"}); pad the control, not just its drawing: ${list(small)}`)
+      if (tiny.length) out.push(`Text smaller than 11 (${ios ? 'iOS' : 'Material'} minimum): ${list(tiny)}`)
+      // The platform's own icons, so the build uses the system's.
+      const lucide = [...root.querySelectorAll('i[data-icon]')]
+        .map((i) => i.getAttribute('data-icon')!)
+        .filter((ref) => (ref.startsWith('lucide:') || !ref.includes(':')) && !brands.includes(ref.replace(/^lucide:/, '')))
+      if (lucide.length) {
+        const set = ios ? 'SF Symbols: data-icon="sf:NAME", search_icons({ set: "sf" })' : 'Material Symbols: data-icon="material:NAME", search_icons({ set: "material" })'
+        out.push(`${lucide.length} Lucide icon${lucide.length === 1 ? '' : 's'} on ${ios ? 'an iOS' : 'an Android'} screen (${[...new Set(lucide)].slice(0, 5).join(', ')}); use ${set}`)
+      }
+      return out
+    }
     let outside = 0
     let clipped = 0
     for (const el of root.querySelectorAll<HTMLElement>('*')) {
@@ -274,10 +337,11 @@ async function layoutIssues(page: Page): Promise<string[]> {
       }
     }
     issues.push(...contrastIssues(root, label))
+    issues.push(...platformIssues(root, rootBox, label, brands))
     for (const img of root.querySelectorAll('img')) if (!img.complete || img.naturalWidth === 0) issues.push(`Image did not load: ${img.getAttribute('src')}`)
     for (const icon of root.querySelectorAll('i[data-icon]')) if (!icon.querySelector('svg')) issues.push(`Unknown icon "${icon.getAttribute('data-icon')}"`)
     return issues
-  })
+  }, brandIcons())
 }
 
 export interface Comparison {

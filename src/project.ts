@@ -54,6 +54,8 @@ export interface ScreenMeta {
   height: number | null
   /** Token sets this screen gets on top of tokens.css, instead of its page's ([] for none). Absent: its page's. */
   tokens?: string[]
+  /** The phone it is designed for (devices.ts): its safe areas and system chrome. Absent: none. */
+  device?: string
 }
 
 export interface Screen extends ScreenMeta {
@@ -207,7 +209,8 @@ export function serializeScreen(meta: ScreenMeta, body: string): string {
     y: meta.y,
     width: meta.width,
     height: meta.height,
-    ...(meta.tokens ? { tokens: meta.tokens } : {})
+    ...(meta.tokens ? { tokens: meta.tokens } : {}),
+    ...(meta.device ? { device: meta.device } : {})
   })
   return `<!-- easel ${header} -->\n${body.replace(/^\s*\n/, '')}${body.endsWith('\n') ? '' : '\n'}`
 }
@@ -235,7 +238,8 @@ function readScreenFile(project: Project, file: string, page: string): Screen | 
     y: meta.y ?? 0,
     width: meta.width ?? null,
     height: meta.height ?? null,
-    ...(Array.isArray(meta.tokens) ? { tokens: meta.tokens.map(String) } : {})
+    ...(Array.isArray(meta.tokens) ? { tokens: meta.tokens.map(String) } : {}),
+    ...(typeof meta.device === 'string' ? { device: meta.device } : {})
   }
 }
 

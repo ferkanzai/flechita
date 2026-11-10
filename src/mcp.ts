@@ -52,7 +52,9 @@ import {
   type Project,
   type Screen
 } from './project'
+import { DEVICE_IDS, describeDevices, deviceOrThrow } from './devices'
 import { brandIcons, iconExists, parseTokens, tailwindTheme } from './render'
+import { materialSymbolNames, sfSymbolIndex, sfUnavailable } from './symbols'
 import { agentFromClient, endSession, recordCall, startSession } from './usage'
 
 const ROOT = join(import.meta.dir, '..')
@@ -64,6 +66,7 @@ const INSTRUCTIONS = `easel is the user's design tool: designs are .easel docume
 - After every change call \`screenshot\`, look at it, and fix the problems it reports.
 - When the user refers to "this", "here" or "the selected" element, call \`get_selection\`.
 - Every screen has a short id (e.g. \`k3f9a2\`, shown and copyable in the viewer, in the file's header line). When the user gives one, pass it as \`screen\` to any tool; it finds the screen in any of their documents. Elements imported from pen.dev keep their ids as \`data-id\`: \`list_screens({ query: id })\` says which screen holds one, and \`screenshot({ screen: id })\` captures it.
+- Phone apps: give each screen a \`device\` (iphone-17-pro, pixel-9, …). easel then draws the status bar, Dynamic Island or camera and home indicator, exposes the safe areas, and checks the screen against Apple's HIG or Material 3. Use the platform's icons (\`sf:\` SF Symbols on iOS, \`material:\` Material Symbols on Android); the guide's "Phone apps" section has the rest.
 - Keep documents organised: one area or flow per page (\`create_page\`, \`move_screens\`, \`arrange_page\`), screens named "Area — State · width".
 - \`list_changes\` and \`compare_screen\` show what changed; \`restore_version\` reverts when asked.
 - Show work with \`open_viewer\`. Import pen.dev files with \`import_pen\`.`
@@ -304,8 +307,8 @@ server.registerTool(
       }
     }
     if (screens.length === 0) return text(`${header}\n\n${query ? `No screens match "${query}".` : 'No screens yet.'}`)
-    const rows = screens.map((s) => `${s.id} | ${s.file} | ${s.name} | ${s.width ?? 'fit'}×${s.height ?? 'fit'} | ${s.x},${s.y}`)
-    return text(`${header}\n\n${screens.length} screens in ${project.dir}/screens (id | file | name | size | position on its page):\n${rows.join('\n')}`)
+    const rows = screens.map((s) => `${s.id} | ${s.file} | ${s.name} | ${s.width ?? 'fit'}×${s.height ?? 'fit'}${s.device ? ` ${s.device}` : ''} | ${s.x},${s.y}`)
+    return text(`${header}\n\n${screens.length} screens in ${project.dir}/screens (id | file | name | size and device | position on its page):\n${rows.join('\n')}`)
   }
 )
 
@@ -534,12 +537,13 @@ server.registerTool(
 server.registerTool(
   'create_screen',
   {
-    description: 'Create a screen. `html` is the body: one root element, the frame. It is placed right of `near` (or of the screen edited last) unless x/y are given. Returns the file path; then call screenshot.',
+    description: `Create a screen. \`html\` is the body: one root element, the frame. It is placed right of \`near\` (or of the screen edited last) unless x/y are given. For a phone app pass \`device\` instead of a size: easel draws the system chrome (status bar, Dynamic Island or camera, home indicator or gesture bar) over the screen and checks it against the platform's guidelines. Returns the file path; then call screenshot.\n\nDevices:\n${describeDevices()}`,
     inputSchema: {
       name: z.string().describe('e.g. "Checkout — Payment failed · 402"'),
       html: z.string().describe('One root element; Tailwind classes and token variables available'),
-      width: z.number().int().positive().describe('Frame width, e.g. 402 (iPhone), 412 (Android), 1440 (desktop)'),
-      height: z.number().int().positive().optional().describe('Frame height; omit to fit the content'),
+      device: z.enum(DEVICE_IDS).optional().describe("A phone: sets the frame to its size, adds its system chrome and safe areas (var(--safe-top), pt-safe-top…)"),
+      width: z.number().int().positive().optional().describe("Frame width, e.g. 1440 (desktop), 390 (mobile web); a device's own by default"),
+      height: z.number().int().positive().optional().describe("Frame height; a device's own by default, else omit to fit the content"),
       near: z.string().optional().describe('A screen to place it next to (file, id or name); it goes on that screen\'s page'),
       page: z.string().optional().describe('Page (name or folder) when not using `near`; a new name creates the page'),
       x: z.number().optional(),
@@ -548,18 +552,22 @@ server.registerTool(
       document: projectArg
     }
   },
-  async ({ name, html, width, height, near, page, x, y, tokens, document: path }) => {
+  async ({ name, html, device: deviceId, width: givenWidth, height: givenHeight, near, page, x, y, tokens, document: path }) => {
     const project = cwdProject(path)
     if (tokens) checkTokenSets(project, tokens)
+    const device = deviceId ? deviceOrThrow(deviceId) : undefined
+    const width = givenWidth ?? device?.width
+    const height = givenHeight ?? device?.height
+    if (!width) throw new Error('Give the screen a `width`, or a `device` for a phone app.')
     const anchor = near ? screenOrThrow(project, near) : undefined
     const pageDir = anchor ? anchor.page : resolvePage(project, page)
     const spot = x !== undefined && y !== undefined ? { x, y } : placeScreen(project, width, height ?? 900, anchor, pageDir)
     const file = freeFileName(project, name, pageDir)
     const own = ownElementIds(project, cleanBody(html))
-    writeScreen(project, file, { id: newId(new Set(listScreens(project).map((s) => s.id))), name, x: Math.round(spot.x), y: Math.round(spot.y), width, height: height ?? null, tokens }, own.html)
+    writeScreen(project, file, { id: newId(new Set(listScreens(project).map((s) => s.id))), name, x: Math.round(spot.x), y: Math.round(spot.y), width, height: height ?? null, tokens, ...(device && { device: device.id }) }, own.html)
     const sets = tokenSetsFor(project, { tokens, page: pageDir })
     return text(
-      `Created ${rel(project, file)} at ${Math.round(spot.x)},${Math.round(spot.y)}${sets.length ? `, with token sets ${sets.join(', ')}` : tokens ? ', with tokens.css only' : ''}.${elementIdsNote(own.renamed)} Call screenshot("${file}") to check it.`
+      `Created ${rel(project, file)} at ${Math.round(spot.x)},${Math.round(spot.y)}${device ? ` as ${device.name}` : ''}${sets.length ? `, with token sets ${sets.join(', ')}` : tokens ? ', with tokens.css only' : ''}.${elementIdsNote(own.renamed)} Call screenshot("${file}") to check it.`
     )
   }
 )
@@ -567,10 +575,11 @@ server.registerTool(
 server.registerTool(
   'update_screen',
   {
-    description: "Change a screen's name, frame size or position, or replace its whole body. For partial edits, edit the file directly.",
+    description: "Change a screen's name, frame size, device or position, or replace its whole body. For partial edits, edit the file directly.",
     inputSchema: {
       screen: z.string().describe('File, id or name'),
       name: z.string().optional(),
+      device: z.enum(DEVICE_IDS).nullable().optional().describe("The phone it is for (also sets its frame size), null for none"),
       width: z.number().int().positive().optional(),
       height: z.number().int().positive().nullable().optional().describe('null to fit the content'),
       x: z.number().optional(),
@@ -582,14 +591,17 @@ server.registerTool(
       document: projectArg
     }
   },
-  async ({ screen: ref, name, width, height, x, y, html, tokens, document: path }) => {
+  async ({ screen: ref, name, device: deviceId, width, height, x, y, html, tokens, document: path }) => {
     const { project, screen } = screenTarget(path, ref)
     if (tokens) checkTokenSets(project, tokens)
     const { meta, body } = readScreen(project, screen)
     const { tokens: _, ...rest } = meta
+    const device = deviceId ? deviceOrThrow(deviceId) : undefined
     const next = {
       ...(tokens === null ? rest : meta),
       ...(tokens && { tokens }),
+      ...(deviceId === null && { device: undefined }),
+      ...(device && { device: device.id, width: device.width, height: device.height }),
       ...(name !== undefined && { name }),
       ...(width !== undefined && { width }),
       ...(height !== undefined && { height }),
@@ -658,6 +670,7 @@ server.registerTool(
       mkdirSync(dirname(out), { recursive: true })
       writeFileSync(out, shot.png)
     }
+    if (shot.issues.some((i) => i.startsWith('Unknown icon "sf:')) && sfUnavailable()) shot.issues.push(sfUnavailable())
     const report = shot.issues.length ? `Problems:\n- ${shot.issues.join('\n- ')}` : 'No layout problems found.'
     return {
       content: [
@@ -752,13 +765,46 @@ server.registerTool(
 server.registerTool(
   'search_icons',
   {
-    description: 'Find Lucide icon names by meaning, e.g. "calendar", "share", "trash". Use the names as <i data-icon="lucide:NAME">.',
-    inputSchema: { query: z.string(), limit: z.number().int().positive().max(100).optional() }
+    description:
+      'Find icon names by meaning, e.g. "calendar", "share", "trash". `set`: "lucide" (default; <i data-icon="lucide:NAME">), "sf" for iOS screens (SF Symbols; <i data-icon="sf:NAME">), "material" for Android screens (Material Symbols; <i data-icon="material:NAME">).',
+    inputSchema: {
+      query: z.string(),
+      set: z.enum(['lucide', 'sf', 'material']).optional().describe('Icon set: lucide (web), sf (iOS), material (Android)'),
+      limit: z.number().int().positive().max(100).optional()
+    }
   },
-  async ({ query, limit }) => {
+  async ({ query, set, limit }) => {
+    const terms = query.toLowerCase().split(/[\s_.-]+/).filter(Boolean)
+    if (set === 'sf' || set === 'material') {
+      const why = set === 'sf' ? sfUnavailable() : ''
+      if (why) return text(why)
+      const entries = set === 'sf' ? sfSymbolIndex() : materialSymbolNames().map((name) => ({ name, words: [] as string[] }))
+      const sep = set === 'sf' ? '.' : '_'
+      const scored = entries
+        .map(({ name, words }) => {
+          const parts = name.split(sep)
+          let score = 0
+          for (const t of terms) {
+            if (name === t) score += 25
+            else if (parts[0] === t) score += 8
+            else if (parts.includes(t)) score += 6
+            else if (name.includes(t)) score += 3
+            if (words.includes(t)) score += 3
+            else if (words.some((w) => w.includes(t))) score += 1
+          }
+          return { name, score }
+        })
+        .filter((x) => x.score > 0)
+        .sort((a, b) => b.score - a.score || a.name.length - b.name.length)
+        .slice(0, limit ?? 30)
+      const how =
+        set === 'sf'
+          ? 'Use as <i data-icon="sf:NAME" data-weight="regular">; weights ultralight…black, match the text beside it. ".fill" names are the filled versions.'
+          : 'Use as <i data-icon="material:NAME">; "material:NAME-fill" is filled, "material-rounded:" and "material-sharp:" the other styles.'
+      return text(scored.length ? `${scored.map((x) => x.name).join(', ')}\n\n${how}` : `No icons match "${query}".`)
+    }
     const tags = JSON.parse(readFileSync(join(ROOT, 'node_modules', 'lucide-static', 'tags.json'), 'utf8')) as Record<string, string[]>
     for (const name of brandIcons()) tags[name] = ['brand', 'logo']
-    const terms = query.toLowerCase().split(/\s+/).filter(Boolean)
     const scored = Object.entries(tags)
       .map(([name, words]) => {
         let score = 0

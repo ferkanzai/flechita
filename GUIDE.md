@@ -78,7 +78,8 @@ changed, on which pages.
 </div>
 ```
 
-- The first line is the screen's header (id, name, canvas position, frame size). The tools write it;
+- The first line is the screen's header (id, name, canvas position, frame size, and `device` for a
+  phone app). The tools write it;
   change it with `update_screen` rather than by hand.
 - The `id` is how the user points you at a screen: they copy it from the viewer and paste it, e.g.
   "make `k3f9a2` denser". Every tool's `screen` accepts it, and `"id":"k3f9a2"` finds the file
@@ -116,9 +117,11 @@ changed, on which pages.
 ## Icons, images, fonts
 
 - Icons: `<i data-icon="lucide:shopping-bag" class="size-5 text-foreground"></i>`. The size comes
-  from width/height, the colour from `color`. Only [Lucide](https://lucide.dev) names exist; find
-  them with `search_icons`. It also finds the brand logos Lucide dropped in 1.0 (`github`, `slack`,
-  `chrome`…), kept for pen.dev files; a logo not among them needs an inline `<svg>`.
+  from width/height, the colour from `color`. [Lucide](https://lucide.dev) for the web; find
+  them with `search_icons`. It also finds the brand logos Lucide dropped in 1.0 (`github`,
+  `slack`, `chrome`…), kept for pen.dev files; a logo not among them needs an inline `<svg>`.
+  Phone apps use their platform's set instead: `sf:` (SF Symbols) on iOS, `material:` (Material
+  Symbols) on Android, see "Phone apps".
 - Images: files in the document (`assets/hero.jpg`) or next to it (`../assets/hero.jpg`), or
   `https://` URLs. Paths start at the document's folder wherever the screen's file sits, so
   `../assets/hero.jpg` in `design/x.easel/screens/app/a.html` is `design/assets/hero.jpg`. Use `<img class="object-cover">` or a `background-image`. Never invent
@@ -168,14 +171,92 @@ There is no component runtime: a component is markup with a name.
 
 | Target | Frame | Notes |
 | --- | --- | --- |
-| iPhone | 402 × 874 (16/17 Pro), 393 × 852 | Status bar 62 tall (time 9:41), home indicator area 34 at the bottom. Large title 34, body 17, tab bar 83 including the safe area. Touch targets ≥ 44. |
-| Android | 412 × 917 | Status bar 32, gesture bar 24. Material 3: top app bar 64, body 14–16, touch targets ≥ 48. |
+| iPhone | `device: "iphone-17-pro"` (402 × 874); also `iphone-17`, `iphone-17-pro-max` (440 × 956), `iphone-air` (420 × 912) | See "Phone apps". |
+| Android | `device: "pixel-9"` (412 × 923) | See "Phone apps". |
 | iPad | 820 × 1180 | Split views and sidebars, not stretched phone layouts. |
 | Web, desktop | 1440 × 900 (or fit content) | Content max width ~1200, generous whitespace. |
 | Web, mobile | 390 × 844 (or fit content) | |
 
 Name screens `<Area> — <State> · <width>` (e.g. `Checkout — Payment failed · 402`) so the canvas
 reads like a map. Put a screen's states and breakpoints next to each other (`near`).
+
+## Phone apps (iOS and Android)
+
+Give every screen of a native app a **device**: `create_screen({ device: "iphone-17-pro" })` or
+`update_screen({ device })`. It is saved in the header (`"device":"iphone-17-pro"`) and does
+three things:
+
+- **easel draws the system chrome** over the screen: on iPhone the status bar (9:41, signal,
+  Wi-Fi, battery), the Dynamic Island and the home indicator; on Android the status bar, the
+  camera punch hole and the gesture bar. Never draw these yourself: your markup is only what the
+  app draws. The status bar's content is black on light screens and white in dark mode; set
+  `data-status-bar="light"` (white) or `"dark"` on the root when the screen's top says
+  otherwise (a dark hero, a photo), or `"hidden"` for full-screen media.
+- **Safe areas** are variables and Tailwind spacing: `var(--safe-top)` / `pt-safe-top`,
+  `var(--safe-bottom)` / `pb-safe-bottom` (iPhone 62 top, 68 on Air, 34 bottom; Pixel 54 and
+  24). Backgrounds run edge to edge, under the bars; text and controls start below the top
+  safe area and end above the bottom one. A bar at the bottom (tab bar, navigation bar) pads
+  its content with `pb-safe-bottom` so its background fills to the edge.
+- **The screenshot report checks the platform's guidelines**: text or controls under the status
+  bar or the home indicator, touch targets under 44 × 44 pt (iOS) or 48 × 48 dp (Android),
+  text under 11, and Lucide icons where the platform's own belong. Something placed in a safe
+  area on purpose (a full-bleed photo's caption) takes `data-ignore-safe-area`.
+
+**Icons.** Use the platform's own set, so the build uses the system's icons:
+
+- iOS: SF Symbols, `<i data-icon="sf:chevron.backward" data-weight="semibold" class="size-5">`.
+  Find names with `search_icons({ query, set: "sf" })`; `.fill` names are filled (tab bars use
+  filled for the selected tab). Match the weight to the text beside the symbol (`regular` in
+  body text, `semibold` in navigation bars). They are read from this Mac's own SF Symbols, so
+  only macOS renders them.
+- Android: Material Symbols, `<i data-icon="material:arrow_back" class="size-6">`, Outlined (the
+  default); `material:home-fill` is filled (the selected navigation item);
+  `material-rounded:` and `material-sharp:` are the other styles, one style per app. Find names
+  with `search_icons({ query, set: "material" })`. 24 dp is the standard size.
+
+**Type.** `font-system` (`var(--font-system)`) is the platform's font: SF Pro on iOS, Roboto on
+Android. Use it unless the product has its own typeface in its tokens.
+
+**iOS (Apple's Human Interface Guidelines).**
+
+- Type: Large Title 34 bold, Title 1 28, Title 2 22, Title 3 20, Headline 17 semibold, Body 17,
+  Callout 16, Subheadline 15, Footnote 13, Caption 12 and 11. Body is 17, not 14 or 16.
+- Navigation bar: 44 tall below the status bar; back is `sf:chevron.backward` (semibold) with
+  the previous screen's title, in the tint colour. Top-level screens use a large title (34
+  bold) under the bar that collapses into it on scroll.
+- Tab bar: 2 to 5 items, a symbol over a 10 pt label, 49 tall plus the bottom safe area; the
+  selected tab in the tint colour with the `.fill` symbol. Hierarchy goes in navigation, not in
+  more tabs.
+- Lists: inset grouped sections (rounded 10–12, 16 from the edges) on the grouped background;
+  rows at least 44 tall, separators inset to the text, `sf:chevron.forward` (tertiary colour)
+  on rows that open something.
+- Margins 16 (20 on Max-size phones). Sheets come up from the bottom with a grabber and rounded
+  top corners; alerts are for decisions only; the primary action of a screen is often in the
+  navigation bar (Done, Save) rather than a big button.
+- Colours: system backgrounds (white / #F2F2F7 grouped; black / #1C1C1E in dark mode), labels at
+  full, 60%, 30% and 18% opacity for primary to quaternary, one tint colour for everything
+  tappable. Every screen in light and dark.
+
+**Android (Material 3).**
+
+- Type scale: Display 57/45/36, Headline 32/28/24, Title 22/16/14, Body 16/14/12, Label
+  14/12/11. Body is 14–16.
+- Top app bar: 64 tall below the status bar (small), or medium (112) and large (152) with the
+  title below; navigation icon `material:arrow_back` in a 48 touch target, actions on the right.
+- Navigation bar: 3 to 5 destinations, 80 tall plus the gesture bar; each a 24 dp icon over a
+  12 label, the selected one in a pill (64 × 32 indicator, secondary container colour) with its
+  filled icon.
+- Floating action button: 56 × 56 (16 radius) bottom right, 16 from the edges, for the screen's
+  primary action; extended FAB with a label when there is room.
+- Surfaces from tonal colour roles (surface, surface container, primary container…) rather than
+  shadows; corner radii 4/8/12/16/28 by component size; cards 12. Margins 16; list items 56,
+  72 or 88 tall.
+- Every screen in light and dark (dynamic colour is the user's wallpaper on device, so tokens
+  should hold up with any primary).
+
+Design iOS and Android separately when the user wants both: same content and flow, each
+platform's own navigation, controls and icons. Put them on separate pages, or side by side
+with names ending `· iOS` and `· Android`.
 
 ## Quality bar
 
@@ -194,11 +275,33 @@ Before you call a screen done:
   separate screens next to the main one.
 - **Edges.** Long names, large numbers and translations must not break the layout; the
   screenshot report must be clean.
-- **Platform.** iOS screens look like iOS (navigation bars, sheets, SF-like type), Android like
-  Material, web like the web. Follow the existing screens of the project first.
+- **Platform.** iOS screens look like iOS and Android like Material 3 (see "Phone apps"), with
+  a `device` and the platform's icons; web looks like the web. Follow the existing screens of the
+  project first.
 
 ## Handing off to code
 
 A screen is a precise spec, not production code. When implementing it (SwiftUI, Compose,
 React, …), read the screen file for exact values and the screenshot for intent, map tokens
 one-to-one to the codebase's theme, and build with the codebase's own components.
+
+For a phone screen (a `device` in its header):
+
+- The status bar, Dynamic Island, camera, home indicator and gesture bar are the system's: do
+  not build them. `data-status-bar` on the root is the status bar style to set
+  (`light` = light content: `.preferredColorScheme(.dark)` / `.toolbarColorScheme`, or
+  `SystemBarStyle.dark` in `enableEdgeToEdge`).
+- `var(--safe-top)`, `pt-safe-top`, `pb-safe-bottom` mean the system's safe area insets, not
+  fixed numbers: SwiftUI's safe area (`.safeAreaInset`, `.ignoresSafeArea()` for backgrounds
+  that run under the bars), Compose's `WindowInsets.safeDrawing` / `Scaffold` padding.
+- `sf:NAME` is an SF Symbol: `Image(systemName: "NAME")` with `.fontWeight(...)` from
+  `data-weight`; in UIKit `UIImage(systemName:)`. `material:NAME` is a Material Symbol:
+  `Icons.Outlined.<Name>` in Compose (`material-rounded:` → `Icons.Rounded`, `-fill` →
+  `Icons.Filled`), or the symbol's vector drawable. In React Native / Expo, `expo-symbols`
+  (`SymbolView name="NAME"`) on iOS and `@expo/vector-icons` MaterialIcons on Android.
+- `font-system` is the platform font: use the system font (`.body`, `MaterialTheme.typography`),
+  not a bundled copy. Text sizes map to the platform's text styles (17 → `.body`, 34 bold →
+  `.largeTitle`; 16 → `bodyLarge`, 22 → `titleLarge`) so Dynamic Type and font scaling work.
+- Navigation bars, tab bars, lists, sheets and top app bars are the platform's components
+  (`NavigationStack`, `TabView`, `List`; `TopAppBar`, `NavigationBar`, `ListItem`), not custom
+  views drawn to look like them.

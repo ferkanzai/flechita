@@ -2,12 +2,15 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 
-import { EASEL_HOME, readScreen, TOKEN_SETS_DIR, tokenSetPath, tokenSetsFor, type Project, type Screen } from './project'
+import { deviceChrome, deviceCss, deviceTheme, findDevice, statusBarStyle } from './devices'
+import { EASEL_HOME, listScreens, readScreen, TOKEN_SETS_DIR, tokenSetPath, tokenSetsFor, type Project, type Screen } from './project'
+import { loadSfSymbols, materialSymbol, sfSymbol, SF_WEIGHTS } from './symbols'
 
 const ROOT = join(import.meta.dir, '..')
 
 // ---------------------------------------------------------------------------
-// Icons: `<i data-icon="lucide:name" style="...">` gets the icon's SVG inlined.
+// Icons: `<i data-icon="lucide:name" style="...">` gets the icon's SVG inlined. Besides Lucide:
+// `sf:` (SF Symbols, iOS) and `material:` (Material Symbols, Android), see symbols.ts.
 
 const iconCache = new Map<string, string | null>()
 
@@ -18,10 +21,12 @@ export function brandIcons(): string[] {
   return readdirSync(BRAND_ICONS).map((f) => basename(f, '.svg'))
 }
 
-function iconSvg(library: string, name: string): string | null {
+function iconSvg(library: string, name: string, weight?: string): string | null {
+  if (library === 'sf') return sized(sfSymbol(name, weight))
   const key = `${library}:${name}`
   if (iconCache.has(key)) return iconCache.get(key)!
   let svg: string | null = null
+  if (library.startsWith('material')) svg = sized(materialSymbol(library, name))
   if (library === 'lucide') {
     const path = [join(ROOT, 'node_modules', 'lucide-static', 'icons', `${name}.svg`), join(BRAND_ICONS, `${name}.svg`)].find(existsSync)
     if (path) {
@@ -37,10 +42,25 @@ function iconSvg(library: string, name: string): string | null {
   return svg
 }
 
+/** A symbol's SVG filling its icon box, like Lucide's. */
+function sized(svg: string | null): string | null {
+  return svg && svg.replace('<svg', '<svg width="100%" height="100%" aria-hidden="true"')
+}
+
+const ICON = /<i\b([^>]*?)\bdata-icon="([^"]+)"([^>]*)>\s*<\/i>/g
+
+function iconWeight(attrs: string): string {
+  const weight = /\bdata-weight="([a-z]+)"/.exec(attrs)?.[1]
+  return weight && (SF_WEIGHTS as readonly string[]).includes(weight) ? weight : 'regular'
+}
+
 export function inlineIcons(html: string): string {
-  return html.replace(/<i\b([^>]*?)\bdata-icon="([^"]+)"([^>]*)>\s*<\/i>/g, (match, before, ref, after) => {
+  // SF Symbols come from a helper process: one run for all of a screen's uncached ones.
+  const sf = [...html.matchAll(ICON)].filter((m) => m[2]!.startsWith('sf:')).map((m) => ({ name: m[2]!.slice(3), weight: iconWeight(m[1]! + m[3]!) }))
+  if (sf.length) loadSfSymbols(sf)
+  return html.replace(ICON, (match, before, ref, after) => {
     const [library, name] = ref.includes(':') ? ref.split(':', 2) : ['lucide', ref]
-    const svg = iconSvg(library, name)
+    const svg = iconSvg(library, name, iconWeight(before + after))
     if (!svg) return match
     const attrs = `${before}data-icon="${ref}"${after}`
     const styled = /\bstyle="/.test(attrs) ? attrs.replace(/\bstyle="/, 'style="display:inline-flex;') : `${attrs} style="display:inline-flex"`
@@ -91,7 +111,9 @@ async function fontCss(family: string): Promise<string> {
 }
 
 export async function projectFontsCss(project: Project): Promise<string> {
-  const families = project.config.fonts ?? []
+  const families = [...(project.config.fonts ?? [])]
+  // The Android status bar's own font, when the document has Android screens.
+  if (!families.includes('Roboto') && listScreens(project).some((s) => findDevice(s.device)?.platform === 'android')) families.push('Roboto')
   return (await Promise.all(families.map(fontCss))).join('\n')
 }
 
@@ -99,11 +121,11 @@ export async function projectFontsCss(project: Project): Promise<string> {
 // Tailwind: screens that use classes get the browser build, themed with the project tokens.
 
 /** `@theme` entries mapping token custom properties to Tailwind's namespaces. */
-export function tailwindTheme(project: Project, tokensCss?: string, sets: string[] = []): string {
+export function tailwindTheme(project: Project, tokensCss?: string, sets: string[] = [], extra = ''): string {
   const path = join(project.dir, 'tokens.css')
   const sources = [tokensCss ?? (existsSync(path) ? readFileSync(path, 'utf8') : '')]
   for (const set of sets) if (existsSync(tokenSetPath(project, set))) sources.push(readFileSync(tokenSetPath(project, set), 'utf8'))
-  if (!sources.some((s) => s.trim())) return ''
+  if (!sources.some((s) => s.trim())) return extra ? `@theme inline {\n${extra}\n}` : ''
   const tokens = parseTokens(sources.join('\n'))
   const theme = new Map<string, string>()
   const add = (key: string, name: string) => {
@@ -122,7 +144,7 @@ export function tailwindTheme(project: Project, tokensCss?: string, sets: string
   // The project's main family is Tailwind's default (font-sans, and the page's base font).
   const main = ['font-sans', 'font-primary', 'font-body', 'font', 'font-text', 'font-base'].find((n) => n in tokens.root)
   if (main && !theme.has('--font-sans')) add('--font-sans', main)
-  return `@theme inline {\n${[...theme].map(([k, v]) => `${k}: ${v};`).join('\n')}\n}`
+  return `@theme inline {\n${[...theme].map(([k, v]) => `${k}: ${v};`).join('\n')}${extra ? `\n${extra}` : ''}\n}`
 }
 
 export interface Tokens {
@@ -152,7 +174,7 @@ export interface RenderOptions {
   embedded?: boolean
 }
 
-type RenderMeta = { name: string; width: number | null; height: number | null; tokens?: string[]; page?: string }
+type RenderMeta = { name: string; width: number | null; height: number | null; tokens?: string[]; page?: string; device?: string }
 
 // In the lowest cascade layer, so Tailwind's utilities (layered too) and inline styles win.
 const RESET = `@layer easel-reset{*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;border:0 solid}
@@ -184,24 +206,31 @@ export function renderHtml(project: Project, meta: RenderMeta, body: string, opt
   const width = meta.width ? `body{width:${meta.width}px}body>:first-child{width:${meta.width}px}` : ''
   const height = meta.height ? `body>:first-child{min-height:${meta.height}px}` : ''
   const sets = tokenSetsFor(project, meta).filter((set) => existsSync(tokenSetPath(project, set)))
+  // A phone screen: its safe areas as variables, and the system chrome drawn over it.
+  const device = findDevice(meta.device)
+  const theme = { ...defaults, ...options.theme }
+  const chrome = device ? `\n${deviceChrome(device, statusBarStyle(body, theme))}` : ''
+  const deviceAttrs = device
+    ? ` data-easel-device="${device.id}" data-easel-platform="${device.platform}" data-safe-top="${device.safeTop}" data-safe-bottom="${device.safeBottom}" data-touch-target="${device.touchTarget}"`
+    : ''
   const tokens =
     (options.tokensCss !== undefined
       ? `<style>${options.tokensCss}</style>`
       : `<link rel="stylesheet" href="${base}tokens.css?v=${fileVersion(join(project.dir, 'tokens.css'))}">`) +
     sets.map((set) => `\n<link rel="stylesheet" href="${base}${TOKEN_SETS_DIR}/${encodeURIComponent(set)}.css?v=${fileVersion(tokenSetPath(project, set))}">`).join('')
   return `<!doctype html>
-<html lang="en"${themeAttrs}>
+<html lang="en"${themeAttrs}${deviceAttrs}>
 <head>
 <meta charset="utf-8">
 <title>${escapeHtml(meta.name)}</title>
 <base href="${base}">
 <link rel="stylesheet" href="/p/${project.id}/fonts.css">
 ${tokens}
-<style>${RESET}${width}${height}</style>
-${usesTailwind ? `<script src="/_easel/tailwind.js?v=${v}"></script>\n<style type="text/tailwindcss">${tailwindTheme(project, options.tokensCss, sets)}</style>\n` : ''}<script src="/_easel/runtime.js?v=${v}"></script>
+<style>${RESET}${width}${height}${device ? deviceCss(device) : ''}</style>
+${usesTailwind ? `<script src="/_easel/tailwind.js?v=${v}"></script>\n<style type="text/tailwindcss">${tailwindTheme(project, options.tokensCss, sets, device ? deviceTheme(device) : '')}</style>\n` : ''}<script src="/_easel/runtime.js?v=${v}"></script>
 </head>
 <body>
-${inlineIcons(body)}
+${inlineIcons(body)}${chrome}
 </body>
 </html>`
 }

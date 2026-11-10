@@ -27,6 +27,7 @@
     "build:app": "bun scripts/build-app.ts"
   },
   "dependencies": {
+    "@material-symbols/svg-400": "^0.48.3",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@tailwindcss/browser": "^4.3.3",
     "lucide-static": "^1.62.0",
