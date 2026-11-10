@@ -10,6 +10,16 @@ let serverURL = URL(string: info["EaselURL"] as? String ?? "http://127.0.0.1:477
 let bunPath = info["EaselBun"] as? String ?? "\(NSHomeDirectory())/.bun/bin/bun"
 let cliPath = info["EaselCLI"] as? String ?? "\(NSHomeDirectory())/GitHub/easel/src/cli.ts"
 
+/// A key the page did not use (an arrow with nothing to scroll, a letter outside a text field)
+/// travels up to the window, and AppKit beeps for it. The viewer is all keyboard shortcuts, so
+/// unused keys pass silently; menu shortcuts are matched before this and still work.
+final class QuietWindow: NSWindow {
+  override func noResponder(for eventSelector: Selector) {
+    if eventSelector == #selector(NSResponder.keyDown(with:)) { return }
+    super.noResponder(for: eventSelector)
+  }
+}
+
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
   var window: NSWindow!
@@ -47,7 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     webView.setValue(false, forKey: "drawsBackground")
     webView.allowsMagnification = false
 
-    window = NSWindow(
+    window = QuietWindow(
       contentRect: NSRect(x: 0, y: 0, width: 1440, height: 900),
       styleMask: [.titled, .closable, .miniaturizable, .resizable],
       backing: .buffered,

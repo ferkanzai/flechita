@@ -278,6 +278,7 @@
     window.addEventListener('keydown', (e) => {
       if (e.target instanceof Element && e.target.matches('input, textarea, select, [contenteditable]')) return
       if (['Escape', 'ArrowLeft', 'ArrowRight', 'Backspace'].includes(e.key) || (e.key.length === 1 && !e.metaKey && !e.ctrlKey)) {
+        e.preventDefault()
         window.parent.postMessage({ type: 'easel:key', key: e.key }, '*')
       }
     })
