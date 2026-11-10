@@ -78,6 +78,25 @@ In the viewer:
 | Settings | ⌘, (or the gear). **Agents**: add or remove easel in Claude Code, Codex, OpenCode, Gemini CLI, Cursor, Claude Desktop, Antigravity, Windsurf, VS Code and Kiro with a switch, and see which are connected right now. **Usage**: tool calls per day, by agent, document and tool, response times, errors, the hours agents work, and a live log. Stats stay in `~/.easel/usage.db`. |
 | Navigate | Scroll to pan, pinch or ⌘-scroll to zoom, double-click to zoom to a screen. ⇧1 fits everything, ⇧2 zooms to the selection, ⇧0 is actual size, `I` toggles the inspector. Drag a screen's name to move it. `?` or ⌘/ lists every shortcut. |
 
+### On your phone
+
+The server only listens on your computer. To see designs on a phone, put both on a private
+network such as [Tailscale](https://tailscale.com) and serve easel's port to it:
+
+```sh
+tailscale serve --bg --http=4777 http://127.0.0.1:4777
+```
+
+Then open `http://<computer>.<tailnet>.ts.net:4777` on the phone. A phone gets its own viewer
+(`/m`): recent documents, a document's screens and changes as lists, and one screen at a time,
+full screen. Pinch or double-tap to zoom, swipe sideways for the next screen, flip between
+Before and Now on a changed one, and tap the screen's id to copy it for your agent. It updates
+live as agents work. Links are the same as on the computer (`#<document>/<screen>`).
+
+There are no accounts: anything that reaches the server can also do what the viewer can (open or
+create a document at a path, move screens, change Settings), so keep it on a network of your own
+devices and never on a public tunnel.
+
 ### Agent tools
 
 | Tool | |

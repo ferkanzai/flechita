@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, watch, writ
 import { dirname, join, normalize, resolve } from 'node:path'
 
 import viewer from './viewer/index.html'
+import phone from './viewer/phone.html'
 import { AGENTS, agentStatuses, genericConfig, mcpCommand, setAgent } from './agents'
 import { backgroundState, exitWhenIdle, isServiceProcess, markBackgroundAsked, serviceInstalled, setBackground } from './service'
 import { agentActivity, liveSessions, USAGE_DB, usageReport } from './usage'
@@ -287,6 +288,7 @@ function broadcastAll(message: unknown) {
   }
   return viewers.size
 }
+/** This server's own address. Captures load screens from it, whatever name a request came in on (a phone's). */
 let origin = `http://127.0.0.1:${DEFAULT_PORT}`
 
 function broadcast(project: Project, message: unknown) {
@@ -461,6 +463,8 @@ export function startServer(port = DEFAULT_PORT) {
     development: process.env.EASEL_DEV ? { hmr: false, console: true } : false,
     routes: {
       '/': viewer,
+      // The viewer for phones: lists and one screen at a time (the viewer sends phones here).
+      '/m': phone,
       // Not a use of the server: checking on it doesn't keep it running.
       '/api/health': () => Response.json({ ok: true, app: 'easel', pid: process.pid, version: CODE_VERSION }),
 
@@ -715,7 +719,7 @@ export function startServer(port = DEFAULT_PORT) {
         const target = screenTarget(
           project,
           url.searchParams.get('file') ?? '',
-          url.origin,
+          origin,
           url.searchParams.get('theme') ?? '',
           url.searchParams.get('version') ?? undefined
         )
@@ -738,7 +742,7 @@ export function startServer(port = DEFAULT_PORT) {
         const project = withProject(req.params.pid)
         if (project instanceof Response) return project
         const entry = watchProject(project)
-        warm(project, new URL(req.url).origin)
+        warm(project, origin)
         let controller: ReadableStreamDefaultController | undefined
         const stream = new ReadableStream({
           start(c) {

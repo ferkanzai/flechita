@@ -19,6 +19,7 @@ import {
   type WorktreeChanges
 } from './api'
 import * as canvas from './canvas'
+import * as changes from './changes'
 import { askBackground, closeSettings, openSettings, settingsOpen } from './settings'
 import { essentials, keysHtml } from './shortcuts'
 
@@ -38,6 +39,9 @@ const results = $<HTMLUListElement>('results')
 const zoomButton = $<HTMLButtonElement>('zoom')
 const live = $<HTMLSpanElement>('live')
 const themesBox = $<HTMLDivElement>('themes')
+
+// A phone gets the viewer made for it (lists, one screen at a time), on the same address after #.
+if (matchMedia('(pointer: coarse) and (max-width: 700px)').matches) location.replace(`/m${location.hash}`)
 
 /** The native app passes Open/Import to its own dialogs. */
 const bridge = (window as any).webkit?.messageHandlers?.easel as { postMessage(m: unknown): void } | undefined
@@ -613,35 +617,17 @@ function screensList(state: DocState) {
     <div class="side-scroll">${list || '<p class="hint">No screens match.</p>'}</div>`
 }
 
-/**
- * What really changed: uncommitted edits, and edits easel saw happen since the screen was last
- * committed. "New" says nothing when the whole document is new (never committed), so then only
- * seen edits count.
- */
 function changedScreens(state: DocState): Change[] {
-  const changes = state.changes ?? []
-  const allNew = changes.length > 0 && changes.every((c) => c.status === 'new')
-  return changes.filter((c) => (c.status !== null && !(allNew && c.status === 'new')) || c.versions.some((v) => v.kind === 'local' && v.at > (c.commit?.at ?? 0)))
+  return changes.changedScreens(state.changes ?? [])
 }
 
-/**
- * Screens the latest commits changed (a merged pull request, a pull), unless listed as changed
- * already. Leaves out commits that made most of the document (an import).
- */
-function committedScreens(state: DocState, count = 3): Change[] {
-  const changed = new Set(changedScreens(state).map((c) => c.file))
-  const screens = state.detail.screens.length
-  const shas = [...new Map((state.changes ?? []).flatMap((c) => (c.commit ? [[c.commit.sha, c.commit] as const] : []))).values()]
-    .filter((c) => c.screens < screens / 2)
-    .sort((a, b) => b.at - a.at)
-    .slice(0, count)
-    .map((c) => c.sha)
-  return (state.changes ?? []).filter((c) => c.commit && shas.includes(c.commit.sha) && !changed.has(c.file))
+function committedScreens(state: DocState): Change[] {
+  return changes.committedScreens(state.changes ?? [], state.detail.screens.length)
 }
 
 /** Everything listed under Changed, newest first: edits not committed yet, and the latest commits. */
 function changeList(state: DocState): Change[] {
-  return [...changedScreens(state), ...committedScreens(state)].sort((a, b) => b.mtime - a.mtime)
+  return changes.changeList(state.changes ?? [], state.detail.screens.length)
 }
 
 function changesList(state: DocState) {
@@ -654,21 +640,8 @@ function changesList(state: DocState) {
   const recent = state.changes.filter((c) => !changedFiles.has(c.file)).slice(0, 40)
   const row = (c: Change) => {
     const unseen = changedFiles.has(c.file) && isUnseen(state, c.file, c.mtime)
-    const local = c.versions.some((v) => v.kind === 'local')
-    // A screen a commit brought in is compared with what that commit replaced.
-    const commit = committedFiles.has(c.file) ? c.commit : null
-    const badge = commit
-      ? commit.added
-        ? '<span class="tag new">New</span>'
-        : '<span class="tag edited">Changed</span>'
-      : c.status === 'modified'
-        ? '<span class="tag edited">Uncommitted</span>'
-        : c.status === 'new' && changedFiles.has(c.file) && !local
-          ? '<span class="tag new">New</span>'
-          : local
-            ? '<span class="tag">Edited</span>'
-            : ''
-    const compare = commit ? (commit.added ? '' : `git:${commit.sha}^`) : (c.base ?? '')
+    const { tag, compare, commit } = changes.labelChange(c, changedFiles.has(c.file), committedFiles.has(c.file))
+    const badge = tag ? `<span class="tag${tag.kind ? ` ${tag.kind}` : ''}">${tag.text}</span>` : ''
     const title = commit ? ` title="${escapeHtml(`In “${commit.subject}” · ${ago(commit.at)}`)}"` : ''
     return `<li class="change${unseen ? ' unseen' : ''}${c.file === state.selected?.file ? ' active' : ''}" data-file="${escapeHtml(c.file)}" data-compare="${escapeHtml(compare)}"${title}>
       <img src="${thumbUrl(state.detail.id, c.file, state.theme, 's', String(Math.round(c.mtime)))}" alt="" loading="lazy">
