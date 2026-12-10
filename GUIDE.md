@@ -90,6 +90,10 @@ The user reviews your work in the viewer's Changes list. You can see the same:
 - `restore_version`: put a screen back to an earlier version, only when the user asks. The
   replaced version is kept, so it can be undone.
 
+The earlier versions live in easel's cache (~/.easel/cache). When the user asks to free disk space,
+use `cache_status` and `clear_cache` (try `dry_run` first) rather than deleting files: clearing
+thumbnails or unused documents never removes the version history of a document that exists.
+
 When you finish a piece of work, summarise it from `list_changes`: which screens you added or
 changed, on which pages.
 

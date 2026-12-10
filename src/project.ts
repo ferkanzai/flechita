@@ -592,6 +592,11 @@ function writeRecents(recents: Recent[]) {
   writeFileSync(RECENTS, JSON.stringify(recents.slice(0, 50), null, 2) + '\n')
 }
 
+/** Every recent entry as recorded, including documents that no longer exist (for cache cleanup). */
+export function recentEntries(): { path: string; opened: string }[] {
+  return readRecents()
+}
+
 export function registeredProjects(): (Project & { opened: string })[] {
   return readRecents()
     .filter((r) => isDocument(r.path))

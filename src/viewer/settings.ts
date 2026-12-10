@@ -1,9 +1,9 @@
 // Settings (⌘,): which agents have easel as an MCP server and which are connected now, usage stats
-// from the tool calls agents make, and about this easel.
+// from the tool calls agents make, the cache on disk (Storage), and about this easel.
 import { ago, api, escapeHtml, post, toast } from './api'
 import { keysHtml, SHORTCUTS } from './shortcuts'
 
-type Section = 'agents' | 'usage' | 'shortcuts' | 'about'
+type Section = 'agents' | 'usage' | 'storage' | 'shortcuts' | 'about'
 
 interface Agent {
   id: string
@@ -99,6 +99,7 @@ const color = (agent: string) => COLORS[agent] ?? '#a1a1aa'
 const ICONS = {
   agents: '<path d="m4 17 6-6-6-6M12 19h8"/>',
   usage: '<path d="M3 3v18h18"/><path d="M7 16v-4M12 16V8M17 16v-7"/>',
+  storage: '<path d="M22 12H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><path d="M6 16h.01M10 16h.01"/>',
   shortcuts: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
   about: '<circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/>'
 }
@@ -123,7 +124,7 @@ export function openSettings(to?: Section) {
       <div class="settings" role="dialog" aria-modal="true" aria-label="Settings">
         <nav class="settings-nav">
           <h2>Settings</h2>
-          ${(['agents', 'usage', 'shortcuts', 'about'] as Section[])
+          ${(['agents', 'usage', 'storage', 'shortcuts', 'about'] as Section[])
             .map((s) => `<button class="settings-tab" data-section="${s}">${icon(ICONS[s])}<span>${s[0]!.toUpperCase()}${s.slice(1)}</span></button>`)
             .join('')}
           <p class="settings-foot">Everything here stays on this Mac.</p>
@@ -169,7 +170,8 @@ function show(to: Section) {
   section = to
   root!.querySelectorAll<HTMLElement>('[data-section]').forEach((b) => b.setAttribute('aria-current', String(b.dataset.section === to)))
   body().scrollTop = 0
-  body().innerHTML = `<p class="muted settings-loading">Loading…</p>`
+  body().innerHTML = `<p class="muted settings-loading">${to === 'storage' ? 'Measuring the cache…' : 'Loading…'}</p>`
+  if (to !== 'storage') outcomes.clear()
   clearInterval(timer)
   void refresh()
   // Connected agents and new calls show up while the panel is open.
@@ -187,6 +189,9 @@ async function refresh() {
       const [usage, agents] = await Promise.all([api<Usage>(`/api/usage?days=${range}`), Object.keys(names).length ? null : api<AgentsReport>('/api/agents')])
       if (agents) rememberNames(agents)
       if (root && section === at) renderUsage(usage)
+    } else if (at === 'storage') {
+      const status = await api<CacheStatus>('/api/cache')
+      if (root && section === at && !busy) renderStorage(status)
     } else if (at === 'shortcuts') {
       renderShortcuts()
     } else {
@@ -450,6 +455,304 @@ function bindRange() {
       void refresh()
     })
   )
+}
+
+// ---------------------------------------------------------------------------
+// Storage: easel's cache on disk, what each kind of thing in it is, and freeing space safely.
+
+interface CacheDoc {
+  id: string
+  name: string
+  path: string | null
+  exists: boolean | null
+  open: boolean
+  lastUsed: number | null
+  thumbs: { bytes: number; files: number }
+  sizes: number
+  history: { bytes: number; files: number }
+  other: number
+  bytes: number
+  clearable: number
+}
+
+interface CacheStatus {
+  root: string
+  total: number
+  limit: number | null
+  documents: CacheDoc[]
+  shared: { name: string; bytes: number }[]
+  disk: { free: number; size: number } | null
+}
+
+interface ClearResult {
+  dryRun: boolean
+  documents: number
+  files: number
+  bytes: number
+  skipped: number
+  refused: number
+  failed: number
+  firstError: string | null
+  summary: string
+}
+
+type ClearBody = { scope: 'thumbnails'; id?: string } | { scope: 'missing-documents' } | { scope: 'unused-days'; days: number } | { scope: 'history'; id: string }
+
+const DAY = 86_400_000
+const LIMITS = [null, 1e9, 2e9, 5e9, 10e9, 20e9]
+let unusedDays = Number(localStorage.getItem('easel:unused-days') ?? 30) || 30
+let showAllDocs = false
+/** What the last action did, shown where it was asked for until the panel is left. */
+const outcomes = new Map<string, ClearResult>()
+
+function bytes(v: number): string {
+  if (v < 1000) return `${v} B`
+  const units = ['KB', 'MB', 'GB', 'TB']
+  let x = v / 1000
+  let i = 0
+  while (x >= 1000 && i < units.length - 1) {
+    x /= 1000
+    i++
+  }
+  return `${x.toLocaleString(undefined, { maximumFractionDigits: x < 10 ? 2 : x < 100 ? 1 : 0 })} ${units[i]}`
+}
+
+const SHARED_NAMES: Record<string, string> = { fonts: 'Web fonts', sf: 'SF Symbols', bin: 'Helper app' }
+
+/** What each action would free now, by the same rules the server clears with. */
+function plans(s: CacheStatus) {
+  const closed = s.documents.filter((d) => !d.open)
+  const missing = closed.filter((d) => d.exists === false)
+  const unused = closed.filter((d) => (d.lastUsed ?? 0) <= Date.now() - unusedDays * DAY)
+  const unusedBytes = unused.reduce((a, d) => a + (d.exists === false ? d.bytes : d.clearable), 0)
+  return {
+    thumbnails: { docs: s.documents.filter((d) => d.clearable > 0).length, bytes: s.documents.reduce((a, d) => a + d.clearable, 0) },
+    missing: { docs: missing.length, bytes: missing.reduce((a, d) => a + d.bytes, 0) },
+    unused: { docs: unused.filter((d) => (d.exists === false ? d.bytes : d.clearable) > 0).length, bytes: unusedBytes }
+  }
+}
+
+function outcomeLine(key: string) {
+  const r = outcomes.get(key)
+  if (!r) return ''
+  const problem = r.failed || r.refused
+  return `<p class="storage-outcome${problem ? ' warn' : ''}">${escapeHtml(r.summary)}</p>`
+}
+
+function renderStorage(s: CacheStatus) {
+  const thumbs = s.documents.reduce((a, d) => a + d.thumbs.bytes + d.sizes + d.other, 0)
+  const history = s.documents.reduce((a, d) => a + d.history.bytes, 0)
+  const shared = s.shared.reduce((a, x) => a + x.bytes, 0)
+  const scale = Math.max(s.total, s.limit ?? 0, 1)
+  const headroom = s.limit && s.limit > s.total ? s.limit - s.total : 0
+  const seg = (v: number, cls: string, label: string) => (v > 0 ? `<i class="${cls}" style="flex-grow:${v / scale}" title="${escapeHtml(label)}: ${bytes(v)}"></i>` : '')
+  const p = plans(s)
+  const docs = showAllDocs ? s.documents : s.documents.slice(0, 25)
+  const largest = Math.max(1, ...s.documents.map((d) => d.bytes))
+  const missingCount = s.documents.filter((d) => d.exists === false).length
+
+  const action = (key: string, title: string, sub: string, plan: { docs: number; bytes: number }, button: string, extra = '') => `
+    <li class="storage-action">
+      <div class="storage-action-main">
+        <div class="storage-action-title">${title}${extra}</div>
+        <div class="storage-action-sub">${sub}</div>
+        ${outcomeLine(key)}
+      </div>
+      <span class="storage-frees${plan.bytes ? '' : ' none'}">${plan.bytes ? `Frees ${bytes(plan.bytes)}` : 'Nothing to free'}</span>
+      <button class="btn" data-clear="${key}" ${plan.bytes ? '' : 'disabled'}>${button}</button>
+    </li>`
+
+  body().innerHTML = `
+    <header class="settings-head">
+      <h1>Storage</h1>
+      <p class="lede">easel keeps thumbnails of your screens, their measured sizes and a local version history in <span class="mono">${escapeHtml(tilde(s.root))}</span>.</p>
+    </header>
+
+    <section class="stat-card storage-usage">
+      <div class="storage-usage-head">
+        <h3>Disk usage</h3>
+        <span class="muted">${bytes(s.total)} used${s.limit ? ` of a ${bytes(s.limit)} limit` : ''}${s.disk ? ` · ${bytes(s.disk.free)} free on disk` : ''}</span>
+      </div>
+      <div class="storage-bar" role="img" aria-label="${bytes(thumbs)} thumbnails, ${bytes(history)} version history, ${bytes(shared)} shared">
+        ${seg(thumbs, 'k-thumbs', 'Thumbnails')}${seg(history, 'k-history', 'Version history')}${seg(shared, 'k-shared', 'Fonts and icons')}${seg(headroom, 'k-free', 'Room under the limit')}
+      </div>
+      <ul class="storage-legend">
+        <li><i class="k-thumbs"></i>Thumbnails<b>${bytes(thumbs)}</b></li>
+        <li><i class="k-history"></i>Version history<b>${bytes(history)}</b></li>
+        <li><i class="k-shared"></i>Fonts and icons<b>${bytes(shared)}</b></li>
+        ${s.limit ? (s.total > s.limit ? `<li class="over"><i class="k-free"></i>Over the limit<b>${bytes(s.total - s.limit)}</b></li>` : `<li><i class="k-free"></i>Under the limit<b>${bytes(headroom)}</b></li>`) : ''}
+      </ul>
+      <p class="storage-note">Thumbnails are made again when a screen is shown. Version history is kept: undo and restore need it, so clearing the cache never removes it.</p>
+    </section>
+
+    <section class="stat-card">
+      <div class="stat-card-head"><h3>Free up space</h3></div>
+      <ul class="storage-actions">
+        ${action('all', 'Clear thumbnails', 'Every document’s thumbnails and measured sizes. What an open document shows stays.', p.thumbnails, 'Clear')}
+        ${action('missing', 'Remove cache for missing documents', `${missingCount ? `${missingCount} document${missingCount === 1 ? '' : 's'} no longer exist${missingCount === 1 ? 's' : ''}: their thumbnails and history go.` : 'Every document easel knows of still exists.'}`, p.missing, 'Remove')}
+        ${action(
+          'unused',
+          'Clear unused for',
+          `${p.unused.docs} document${p.unused.docs === 1 ? '' : 's'} not opened in ${unusedDays} days. Their history stays, unless the document is gone.`,
+          p.unused,
+          'Clear',
+          ` <select class="select storage-days" aria-label="Days unused">${[7, 14, 30, 60, 90, 180]
+            .map((d) => `<option value="${d}" ${d === unusedDays ? 'selected' : ''}>${d} days</option>`)
+            .join('')}</select>`
+        )}
+        <li class="storage-action">
+          <div class="storage-action-main">
+            <div class="storage-action-title">Size limit</div>
+            <div class="storage-action-sub">Above it, the least recently used thumbnails go first. Version history is never removed.</div>
+          </div>
+          <select class="select storage-limit" aria-label="Cache size limit">${LIMITS.map(
+            (v) => `<option value="${v ?? ''}" ${v === s.limit ? 'selected' : ''}>${v ? bytes(v) : 'No limit'}</option>`
+          ).join('')}</select>
+        </li>
+      </ul>
+    </section>
+
+    <section class="stat-card">
+      <div class="stat-card-head"><h3>Documents</h3><span class="muted">${s.documents.length} in the cache</span></div>
+      <ul class="storage-docs">
+        ${docs
+          .map((d) => {
+            const badges = [
+              d.open ? '<span class="chip chip-live">Open</span>' : '',
+              d.exists === false ? '<span class="chip chip-warn" title="Nothing is at this path any more">Missing</span>' : '',
+              d.exists === null ? `<span class="chip chip-off" title="${d.path ? 'Its disk is not connected' : 'easel has no record of where this document was'}">Unknown</span>` : ''
+            ].join('')
+            const meta = [
+              d.lastUsed ? `used ${ago(d.lastUsed)}` : 'never used',
+              `thumbnails ${bytes(d.thumbs.bytes + d.sizes)}`,
+              d.history.files ? `history ${bytes(d.history.bytes)} · ${n(d.history.files)} version${d.history.files === 1 ? '' : 's'}` : 'no history'
+            ].join(' · ')
+            return `<li class="storage-doc">
+              <div class="storage-doc-main">
+                <div class="storage-doc-name">${escapeHtml(d.name)}${badges}</div>
+                <div class="storage-doc-path mono" title="${escapeHtml(d.path ?? d.id)}">${escapeHtml(d.path ? tilde(d.path) : `cache folder ${d.id}`)}</div>
+                <div class="storage-doc-meta muted">${meta}</div>
+                ${outcomeLine(`doc:${d.id}`)}${outcomeLine(`history:${d.id}`)}
+              </div>
+              <div class="storage-doc-size">
+                <b>${bytes(d.bytes)}</b>
+                <div class="bar-track"><i style="width:${(d.bytes / largest) * 100}%"></i></div>
+              </div>
+              <div class="storage-doc-actions">
+                <button class="btn small" data-clear="doc:${d.id}" ${d.clearable ? '' : 'disabled'} title="${d.clearable ? `Frees ${bytes(d.clearable)}` : 'Nothing to clear'}">Clear thumbnails</button>
+                ${d.history.files ? `<button class="link danger-link" data-history="${d.id}">Delete version history…</button>` : ''}
+              </div>
+            </li>`
+          })
+          .join('')}
+      </ul>
+      ${!showAllDocs && s.documents.length > docs.length ? `<button class="btn small storage-more" data-act="all-docs">Show all ${s.documents.length}</button>` : ''}
+      ${s.shared.length ? `<p class="storage-note">Shared by every document: ${s.shared.map((x) => `${escapeHtml(SHARED_NAMES[x.name] ?? x.name)} ${bytes(x.bytes)}`).join(', ')}. Clearing leaves these alone.</p>` : ''}
+    </section>`
+
+  const run = async (key: string, req: ClearBody, button: HTMLButtonElement) => {
+    busy = true
+    const label = button.textContent
+    body().querySelectorAll<HTMLButtonElement>('button[data-clear], button[data-history]').forEach((b) => (b.disabled = true))
+    button.textContent = 'Clearing…'
+    try {
+      const result = await post<ClearResult>('/api/cache/clear', req)
+      outcomes.set(key, result)
+      toast(result.failed ? `${bytes(result.bytes)} freed; ${result.failed} file${result.failed === 1 ? '' : 's'} could not be removed` : `Freed ${bytes(result.bytes)}`)
+    } catch (error) {
+      toast(`Could not clear: ${(error as Error).message}`)
+      button.textContent = label
+    }
+    busy = false
+    if (root && section === 'storage') {
+      body().querySelectorAll<HTMLButtonElement>('button[data-clear]').forEach((b) => (b.textContent = b === button ? 'Measuring…' : b.textContent))
+      void refresh()
+    }
+  }
+
+  body().querySelectorAll<HTMLButtonElement>('button[data-clear]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const key = b.dataset.clear!
+      const req: ClearBody =
+        key === 'all'
+          ? { scope: 'thumbnails' }
+          : key === 'missing'
+            ? { scope: 'missing-documents' }
+            : key === 'unused'
+              ? { scope: 'unused-days', days: unusedDays }
+              : { scope: 'thumbnails', id: key.slice(4) }
+      void run(key, req, b)
+    })
+  )
+  body().querySelectorAll<HTMLButtonElement>('button[data-history]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const doc = s.documents.find((d) => d.id === b.dataset.history)!
+      confirmHistory(doc, () => void run(`history:${doc.id}`, { scope: 'history', id: doc.id }, b))
+    })
+  )
+  body()
+    .querySelector<HTMLSelectElement>('.storage-days')!
+    .addEventListener('change', (e) => {
+      unusedDays = Number((e.target as HTMLSelectElement).value)
+      localStorage.setItem('easel:unused-days', String(unusedDays))
+      renderStorage(s)
+    })
+  body()
+    .querySelector<HTMLSelectElement>('.storage-limit')!
+    .addEventListener('change', async (e) => {
+      const v = (e.target as HTMLSelectElement).value
+      const limit = v ? Number(v) : null
+      try {
+        await post('/api/cache/limit', { bytes: limit })
+        toast(limit ? `easel keeps its cache under ${bytes(limit)}` : 'No size limit: the cache grows until you clear it')
+        s.limit = limit
+        renderStorage(s)
+      } catch (error) {
+        toast(`Could not change it: ${(error as Error).message}`)
+      }
+    })
+  body()
+    .querySelector('[data-act="all-docs"]')
+    ?.addEventListener('click', () => {
+      showAllDocs = true
+      renderStorage(s)
+    })
+}
+
+/** Version history is user data: deleting it asks first and says what stops working. */
+function confirmHistory(doc: CacheDoc, go: () => void) {
+  const backdrop = document.createElement('div')
+  backdrop.className = 'settings-backdrop'
+  backdrop.innerHTML = `
+    <div class="ask" role="alertdialog" aria-modal="true" aria-labelledby="ask-title" aria-describedby="ask-body">
+      <h2 id="ask-title">Delete version history for ${escapeHtml(doc.name)}?</h2>
+      <p id="ask-body">The ${n(doc.history.files)} earlier version${doc.history.files === 1 ? '' : 's'} easel kept of its screens (${bytes(doc.history.bytes)}) are deleted. <b>Undo and restore stop working for this document</b>, and Changes can only compare with git.</p>
+      <p class="muted">This can’t be undone. Commits in git are not affected.</p>
+      <div class="ask-actions">
+        <button class="btn primary" data-act="cancel">Keep history</button>
+        <button class="btn danger" data-act="delete">Delete history</button>
+      </div>
+    </div>`
+  const close = () => {
+    backdrop.remove()
+    window.removeEventListener('keydown', onKey, true)
+  }
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      e.stopPropagation()
+      e.preventDefault()
+      close()
+    }
+  }
+  window.addEventListener('keydown', onKey, true)
+  document.body.append(backdrop)
+  backdrop.addEventListener('pointerdown', (e) => e.target === backdrop && close())
+  backdrop.querySelector<HTMLButtonElement>('[data-act="cancel"]')!.focus()
+  backdrop.querySelector('[data-act="cancel"]')!.addEventListener('click', close)
+  backdrop.querySelector('[data-act="delete"]')!.addEventListener('click', () => {
+    close()
+    go()
+  })
 }
 
 // ---------------------------------------------------------------------------

@@ -142,6 +142,16 @@ export function liveSessions(): LiveSession[] {
   }
 }
 
+/** When an agent last called a tool on each document, by its folder (for cache cleanup). */
+export function documentActivity(): Map<string, number> {
+  try {
+    const rows = open().query('SELECT project, MAX(at) AS at FROM calls WHERE project IS NOT NULL GROUP BY project').all() as { project: string; at: number }[]
+    return new Map(rows.map((r) => [r.project, r.at]))
+  } catch {
+    return new Map()
+  }
+}
+
 function projectName(dir: string | null): string {
   if (!dir) return '(no document)'
   try {

@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
+import { recordDocument } from './cache'
 import { EASEL_HOME, listScreens, parseScreen, screensDir, writeScreen, type Project, type Screen } from './project'
 
 export interface Version {
@@ -109,6 +110,7 @@ function historyDir(project: Project, file: string) {
 export function snapshot(project: Project, file: string, content: string, at = Date.now()) {
   const dir = historyDir(project, file)
   mkdirSync(dir, { recursive: true })
+  recordDocument(project)
   writeFileSync(join(dir, `${at}.html`), content)
   const all = readdirSync(dir).sort()
   for (const old of all.slice(0, Math.max(0, all.length - KEEP))) rmSync(join(dir, old), { force: true })

@@ -12,6 +12,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
 
 import { captureScreen, compareImages } from './browser'
+import { formatBytes } from './cache'
 import { ensureServer, serverJson, showInViewer } from './client'
 import { componentMarkup, listComponents } from './components'
 import { listChanges, restoreVersion } from './history'
@@ -972,6 +973,75 @@ server.registerTool(
     }
     const how = await showInViewer(project.id, file, { flow: flowName })
     return text(`${how === 'focused' ? 'Playing' : 'Opened'} ${flowName ? `flow "${flowName}"` : file} in the easel viewer. The user clicks through it; Esc leaves Play mode.`)
+  }
+)
+
+// ---------------------------------------------------------------------------
+// The cache: thumbnails and measured sizes the server keeps per document (version history lives
+// next to them and is never cleared here).
+
+interface CacheDoc {
+  id: string
+  name: string
+  path: string | null
+  exists: boolean | null
+  open: boolean
+  lastUsed: number | null
+  thumbs: { bytes: number; files: number }
+  sizes: number
+  history: { bytes: number; files: number }
+  bytes: number
+  clearable: number
+}
+
+const gb = (bytes: number) => formatBytes(bytes)
+
+server.registerTool(
+  'cache_status',
+  {
+    description:
+      "How much disk easel's cache uses (~/.easel/cache), per document: thumbnails and measured sizes (safe to clear, regenerated on demand) and version history (kept; restore_version needs it). Says which documents no longer exist.",
+    inputSchema: {}
+  },
+  async () => {
+    const status = await serverJson<{ total: number; limit: number | null; root: string; documents: CacheDoc[]; shared: { name: string; bytes: number }[] }>('/api/cache')
+    const day = 86_400_000
+    const lines = status.documents.map((d) => {
+      const state = d.open ? 'open' : d.exists === false ? 'MISSING' : d.exists === null ? 'unknown path' : 'exists'
+      const used = d.lastUsed ? `${Math.round((Date.now() - d.lastUsed) / day)} d ago` : 'never'
+      return `${d.id} | ${d.name} | ${d.path ?? '?'} | ${state} | used ${used} | total ${gb(d.bytes)} | thumbnails ${gb(d.thumbs.bytes + d.sizes)} (${d.thumbs.files} files) | history ${gb(d.history.bytes)}`
+    })
+    const missing = status.documents.filter((d) => d.exists === false)
+    const thumbs = status.documents.reduce((a, d) => a + d.clearable, 0)
+    return text(
+      `Cache ${status.root}: ${gb(status.total)}${status.limit ? ` (limit ${gb(status.limit)}; thumbnails are evicted least recently used first above it)` : ' (no size limit)'}.\n` +
+        `Clearable thumbnails: ${gb(thumbs)}. Documents that no longer exist: ${missing.length} (${gb(missing.reduce((a, d) => a + d.bytes, 0))}).\n` +
+        `Shared: ${status.shared.map((s) => `${s.name} ${gb(s.bytes)}`).join(', ') || 'none'}.\n\n` +
+        `id | name | path | state | last used | total | thumbnails | history\n${lines.join('\n')}`
+    )
+  }
+)
+
+server.registerTool(
+  'clear_cache',
+  {
+    description:
+      "Frees disk space in easel's cache. thumbnails: a document's thumbnails and measured sizes (or every document's), regenerated when next shown. missing-documents: the whole cache of documents that no longer exist. unused-days: documents not used for `days` (their thumbnails, or everything when the document is gone). Version history is never removed for documents that exist. Thumbnails an open viewer shows are kept. Use dry_run first to see what it frees.",
+    inputSchema: {
+      scope: z.enum(['thumbnails', 'missing-documents', 'unused-days']),
+      document: z.string().optional().describe('thumbnails only: a document (path, name, or cache id from cache_status); all documents when left out'),
+      days: z.number().int().min(0).optional().describe('unused-days only: how long unused (default 30)'),
+      dry_run: z.boolean().optional().describe('Say what would be freed without deleting')
+    }
+  },
+  async ({ scope, document: doc, days, dry_run }) => {
+    let id: string | undefined
+    if (scope === 'thumbnails' && doc) id = /^[0-9a-f]{10}$/.test(doc) ? doc : cwdProject(doc).id
+    const result = await serverJson<{ summary: string; failed: number }>('/api/cache/clear', {
+      method: 'POST',
+      body: JSON.stringify({ scope, id, days: days ?? 30, dryRun: dry_run === true })
+    })
+    return { ...text(result.summary), ...(result.failed ? { isError: true } : {}) }
   }
 )
 

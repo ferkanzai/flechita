@@ -114,6 +114,7 @@ devices and never on a public tunnel.
 | `open_viewer` | Show a document or screen in the viewer |
 | `list_flows`, `save_flow`, `delete_flow`, `play_flow` | Click-through prototypes: name where a flow starts (screens link on with `data-goto`), see what it reaches and any broken links, open it in Play mode |
 | `init_project`, `import_pen` | Start a document, or convert a pen.dev file |
+| `cache_status`, `clear_cache` | Disk used by easel's cache per document, and freeing it: thumbnails, documents that no longer exist, documents unused for N days (version history stays; Settings → Storage does the same) |
 
 ## The `.easel` document
 

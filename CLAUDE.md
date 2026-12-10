@@ -6,6 +6,7 @@ what agents are told about designing (served by the `guide` tool; keep it accura
 - `src/project.ts`: `.easel` documents (manifest.json, tokens.css, optional token sets in tokens/<name>.css that pages or screens opt into, screens/<page>/*.html with a JSON header line), recents in ~/.easel.
 - `src/pen/convert.ts`: pen.dev `.pen` → a `.easel` document. `.pen` layout is flexbox; instances are expanded with their overrides; big canvases split into pages.
 - `src/history.ts`: change history from git plus local snapshots the server keeps.
+- `src/cache.ts`: ~/.easel/cache per document (thumbs/, sizes.json, history/, document.json): sizes, safe clearing (stays inside the cache, never follows symlinks, skips what's in use, history only on its own request), the size limit. Settings → Storage, and the `cache_status` / `clear_cache` tools.
 - `src/worktrees.ts`: one document across git worktrees: copies are grouped on the home screen (the main checkout's stands for them) and what each worktree changed since it branched off is listed under Changes.
 - `src/render.ts`: a screen → full page (tokens, fonts, inlined Lucide icons plus the brand logos Lucide dropped, kept in `src/icons/`; Tailwind when classes are used).
 - `src/devices.ts`: phones a screen can be for (`device` in its header): size, safe areas, and the system chrome (status bar, Dynamic Island/camera, home indicator/gesture bar) render draws over it. Measured on the iOS simulator and the Pixel 9 emulator. The platform checks in the screenshot report are in `src/browser.ts`.

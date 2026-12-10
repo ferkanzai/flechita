@@ -3,7 +3,7 @@
  * background, live updates, change history, and the selection the MCP tools read.
  */
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, watch, writeFileSync, type FSWatcher } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, watch, writeFileSync, type FSWatcher } from 'node:fs'
 import { dirname, join, normalize, resolve } from 'node:path'
 
 import viewer from './viewer/index.html'
@@ -12,6 +12,22 @@ import { AGENTS, agentStatuses, genericConfig, mcpCommand, setAgent } from './ag
 import { backgroundState, exitWhenIdle, isServiceProcess, markBackgroundAsked, serviceInstalled, setBackground } from './service'
 import { agentActivity, liveSessions, USAGE_DB, usageReport } from './usage'
 import { captureScreen } from './browser'
+import {
+  CACHE_DIR,
+  cacheStatus,
+  clearCache,
+  describeResult,
+  enforceLimit,
+  pruneScreenThumbs,
+  recordDocument,
+  setCacheLimit,
+  shortStamp,
+  thumbPrefix,
+  thumbScreen,
+  touchThumb,
+  type CacheContext,
+  type ClearScope
+} from './cache'
 import { listChanges, readVersion, snapshot } from './history'
 import { convertPen, packageFor } from './pen/convert'
 import {
@@ -81,8 +97,9 @@ function defaultTheme(project: Project): string {
 }
 
 function cacheDir(project: Project) {
-  const dir = join(EASEL_HOME, 'cache', project.id)
+  const dir = join(CACHE_DIR, project.id)
   mkdirSync(join(dir, 'thumbs'), { recursive: true })
+  recordDocument(project)
   return dir
 }
 
@@ -155,6 +172,30 @@ interface ThumbTarget {
   url: string
   /** Called with the rendered size, to remember it. */
   measured?: (width: number, height: number) => void
+  /** The screen and what its current thumbnails start with: older ones go once a new one is written. */
+  screen?: { file: string; keep: string }
+}
+
+/** Thumbnails being written now: never deleted from under the job. */
+const writing = new Set<string>()
+
+function writeThumb(path: string, data: Uint8Array) {
+  writing.add(path)
+  try {
+    writeFileSync(path, data)
+  } finally {
+    writing.delete(path)
+  }
+}
+
+function pruneOlder(target: ThumbTarget) {
+  if (!target.screen) return
+  try {
+    // A job queued before the screen changed again finishes late: it must not remove newer ones.
+    const mtime = statSync(join(screensDir(target.project), target.screen.file)).mtimeMs
+    if (thumbPrefix(target.screen.file, mtime, shortStamp(tokensStamp(target.project))) !== target.screen.keep) return
+    pruneScreenThumbs(target.project, target.screen.file, target.screen.keep, inUse)
+  } catch {}
 }
 
 function thumbPath(project: Project, key: string, size: ThumbSize) {
@@ -180,14 +221,16 @@ function thumbnail(target: ThumbTarget, size: ThumbSize, signal: AbortSignal): P
         try {
           if (sharp) {
             const capture = await captureScreen(target.url, { widths: [THUMB_WIDTHS.x], maxSide: 8000, jpeg: 85 })
-            writeFileSync(path, capture.images![0]!)
+            writeThumb(path, capture.images![0]!)
+            pruneOlder(target)
             resolveDone()
             return
           }
           const capture = await captureScreen(target.url, { widths: [THUMB_WIDTHS.s, THUMB_WIDTHS.l], maxSide: 5000, jpeg: 82 })
-          writeFileSync(thumbPath(target.project, target.key, 's'), capture.images![0]!)
-          writeFileSync(thumbPath(target.project, target.key, 'l'), capture.images![1]!)
+          writeThumb(thumbPath(target.project, target.key, 's'), capture.images![0]!)
+          writeThumb(thumbPath(target.project, target.key, 'l'), capture.images![1]!)
           target.measured?.(capture.width, capture.height)
+          pruneOlder(target)
           resolveDone()
         } catch (error) {
           rejectDone(error)
@@ -231,10 +274,12 @@ function screenTarget(project: Project, file: string, origin: string, theme: str
   }
   const screen = findScreen(project, file)
   if (!screen) return null
-  const key = `${encodeURIComponent(screen.file)}.${Math.round(screen.mtime)}.${tokensStamp(project)}.${theme.replace(/[^a-z0-9]+/gi, '_')}`
+  const keep = thumbPrefix(screen.file, screen.mtime, shortStamp(tokensStamp(project)))
+  const key = `${keep}${theme.replace(/[^a-z0-9]+/gi, '_')}`
   return {
     project,
     key,
+    screen: { file: screen.file, keep },
     url: `${origin}/p/${project.id}/render?file=${encodeURIComponent(screen.file)}${themeQuery}`,
     measured: (w, h) => recordSize(project, screen.file, w, h, screen.mtime)
   }
@@ -248,6 +293,7 @@ function warm(project: Project, origin: string) {
   const stamp = `${tokensStamp(project)}:${listScreens(project).reduce((a, s) => Math.max(a, s.mtime), 0)}`
   if (warmed.get(project.id) === stamp) return
   warmed.set(project.id, stamp)
+  sweepStale(project)
   const theme = defaultTheme(project)
   for (const screen of listScreens(project)) {
     warmQueue.push(() => {
@@ -261,6 +307,118 @@ function warm(project: Project, origin: string) {
   }
   // A document whose screens are being written gets its thumbnails first.
   pumpThumbs()
+}
+
+/**
+ * Removes thumbnails of a document's screens that are no longer current (older edits, older
+ * tokens, screens that are gone), left by easel versions that kept every one. Versions' thumbnails
+ * stay: the size limit evicts those when they go unused.
+ */
+function sweepStale(project: Project) {
+  const dir = join(CACHE_DIR, project.id, 'thumbs')
+  let names: string[]
+  try {
+    names = readdirSync(dir)
+  } catch {
+    return
+  }
+  const stamp = shortStamp(tokensStamp(project))
+  const current = new Map(listScreens(project).map((s) => [encodeURIComponent(s.file), thumbPrefix(s.file, s.mtime, stamp)]))
+  let removed = 0
+  for (const name of names) {
+    const screen = thumbScreen(name)
+    if (!screen) continue
+    const keep = current.get(screen)
+    if (keep && name.startsWith(keep)) continue
+    const path = join(dir, name)
+    if (inUse(path)) continue
+    try {
+      unlinkSync(path)
+      removed++
+    } catch {}
+  }
+  if (removed) console.log(`easel: removed ${removed} old thumbnail${removed === 1 ? '' : 's'} of ${project.config.name}`)
+}
+
+// ---------------------------------------------------------------------------
+// The cache: what may not be deleted now, and keeping it under its size limit.
+
+/** Documents open in a viewer now. */
+function openDocuments(): Set<string> {
+  return new Set([...watched.entries()].filter(([, w]) => w.clients.size > 0).map(([id]) => id))
+}
+
+/**
+ * In use: a thumbnail being written, and the current thumbnails and measured sizes of the
+ * documents open in a viewer (what they show right now).
+ */
+function inUse(path: string): boolean {
+  if (writing.has(path)) return true
+  const folder = path.startsWith(CACHE_DIR + '/') ? path.slice(CACHE_DIR.length + 1).split('/') : []
+  const id = folder[0]
+  if (!id || !watched.get(id)?.clients.size) return false
+  if (folder[1] === 'sizes.json') return true
+  if (folder[1] !== 'thumbs' || !folder[2]) return false
+  return currentPrefixes(id).some((p) => folder[2]!.startsWith(p))
+}
+
+const prefixMemo = new Map<string, { at: number; prefixes: string[] }>()
+function currentPrefixes(id: string): string[] {
+  const memo = prefixMemo.get(id)
+  if (memo && Date.now() - memo.at < 2000) return memo.prefixes
+  const project = projectById(id)
+  const stamp = project ? shortStamp(tokensStamp(project)) : ''
+  const prefixes = project ? listScreens(project).map((s) => thumbPrefix(s.file, s.mtime, stamp)) : []
+  prefixMemo.set(id, { at: Date.now(), prefixes })
+  return prefixes
+}
+
+function cacheContext(): CacheContext {
+  return { open: openDocuments(), inUse }
+}
+
+/** After a clear: what was in memory for those documents is gone too, so it is made again when needed. */
+function forgetCached() {
+  const open = openDocuments()
+  for (const id of [...sizeCache.keys()]) if (!open.has(id)) sizeCache.delete(id)
+  for (const id of [...warmed.keys()]) if (!open.has(id)) warmed.delete(id)
+  prefixMemo.clear()
+}
+
+let limitRunning = false
+async function keepUnderLimit() {
+  if (limitRunning) return
+  limitRunning = true
+  try {
+    const result = await enforceLimit(cacheContext())
+    if (result && result.files) {
+      forgetCached()
+      console.log(`easel: cache over its limit: ${describeResult(result)}`)
+    }
+  } catch (error) {
+    console.error('easel: keeping the cache under its limit failed', error)
+  } finally {
+    limitRunning = false
+  }
+}
+
+function parseScope(body: Record<string, unknown>): ClearScope {
+  switch (body.scope) {
+    case 'thumbnails':
+      return { scope: 'thumbnails', id: typeof body.id === 'string' && body.id ? body.id : undefined }
+    case 'missing-documents':
+      return { scope: 'missing-documents' }
+    case 'unused-days': {
+      const days = Number(body.days ?? 30)
+      if (!Number.isFinite(days) || days < 0) throw new Error('days must be a number of days, 0 or more.')
+      return { scope: 'unused-days', days }
+    }
+    case 'history':
+      if (typeof body.id !== 'string' || !body.id) throw new Error('Deleting version history needs a document id.')
+      return { scope: 'history', id: body.id }
+    default:
+      throw new Error('scope must be thumbnails, missing-documents, unused-days or history.')
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -498,6 +656,37 @@ export function startServer(port = DEFAULT_PORT) {
         const days = new URL(req.url).searchParams.get('days')
         return json({ ...usageReport(days && days !== 'all' ? Number(days) : null), live: liveSessions() })
       },
+      // The cache (Settings → Storage, and the cache_status / clear_cache tools).
+      '/api/cache': async () => json(await cacheStatus(cacheContext())),
+      '/api/cache/clear': {
+        POST: async (req) => {
+          const body = ((await req.json().catch(() => ({}))) ?? {}) as Record<string, unknown>
+          let scope: ClearScope
+          try {
+            scope = parseScope(body)
+          } catch (error) {
+            return json({ error: (error as Error).message }, 400)
+          }
+          try {
+            const result = await clearCache(scope, cacheContext(), body.dryRun === true)
+            if (!result.dryRun) {
+              forgetCached()
+              console.log(`easel: cache ${scope.scope}${'id' in scope && scope.id ? ` ${scope.id}` : ''}: ${describeResult(result)}`)
+            }
+            return json({ ...result, summary: describeResult(result) })
+          } catch (error) {
+            return json({ error: (error as Error).message }, 400)
+          }
+        }
+      },
+      '/api/cache/limit': {
+        POST: async (req) => {
+          const { bytes } = (await req.json()) as { bytes: number | null }
+          setCacheLimit(bytes)
+          void keepUnderLimit()
+          return json({ limit: bytes && bytes > 0 ? bytes : null })
+        }
+      },
       '/api/about': () =>
         json({
           version: CODE_VERSION,
@@ -727,6 +916,7 @@ export function startServer(port = DEFAULT_PORT) {
         if (!target) return new Response('No such screen', { status: 404 })
         try {
           const path = await thumbnail(target, size, req.signal)
+          touchThumb(path)
           return new Response(Bun.file(path), {
             headers: { 'content-type': 'image/jpeg', 'cache-control': 'max-age=31536000, immutable', 'access-control-allow-origin': '*' }
           })
@@ -788,6 +978,9 @@ export function startServer(port = DEFAULT_PORT) {
   setTimeout(() => void watchRecents(), 50)
   // Documents agents create or touch join the recents; start watching them soon after.
   setInterval(() => void watchRecents(), 10_000)
+  // The cache's size limit: soon after starting, then now and then.
+  setTimeout(() => void keepUnderLimit(), 60_000).unref()
+  setInterval(() => void keepUnderLimit(), 15 * 60_000).unref()
   if (!isServiceProcess()) exitWhenIdle(() => viewers.size > 0 || server.pendingRequests > 0, () => lastRequest)
   return server
 }

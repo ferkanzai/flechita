@@ -2159,3 +2159,263 @@ dl.shortcuts dd {
 .flows .play-icon {
   color: var(--accent);
 }
+
+/* -- settings: storage */
+
+.storage-usage {
+  padding: 18px 20px;
+  border: 0;
+  border-radius: 14px;
+  background: #f5f5f5;
+}
+
+.storage-usage-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin-bottom: 14px;
+}
+
+.storage-usage-head h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.storage-usage-head .muted {
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.storage-bar {
+  display: flex;
+  gap: 2px;
+  height: 22px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #e4e4e4;
+}
+
+.storage-bar i {
+  flex-basis: 0;
+  min-width: 3px;
+}
+
+.k-thumbs {
+  background: #3b82f6;
+}
+
+.k-history {
+  background: #f4c39a;
+}
+
+.k-shared {
+  background: #b4b4b4;
+}
+
+.k-free {
+  background: #e4e4e4;
+}
+
+.storage-bar .k-free {
+  min-width: 0;
+}
+
+.storage-legend {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, max-content));
+  gap: 8px 48px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13.5px;
+}
+
+.storage-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.storage-legend li > i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.storage-legend li > .k-free {
+  background: #dcdcdc;
+}
+
+.storage-legend b {
+  margin-left: 4px;
+  color: var(--ink-3);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.storage-note {
+  margin: 16px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid #e2e2e2;
+  color: var(--ink-3);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.stat-card .storage-note {
+  border-top-color: var(--line);
+}
+
+.storage-actions,
+.storage-docs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.storage-action,
+.storage-doc {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+
+.storage-action:first-child,
+.storage-doc:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.storage-action-title {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 500;
+}
+
+.storage-action-title .select {
+  height: 24px;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.storage-action-sub,
+.storage-doc-meta {
+  margin-top: 2px;
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.storage-action > .select {
+  border-color: var(--line-2);
+  color: var(--ink);
+}
+
+.storage-frees {
+  color: var(--ink-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.storage-frees.none {
+  color: var(--ink-3);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.btn:disabled:hover {
+  background: var(--chrome);
+}
+
+.btn.danger {
+  border-color: #c2410c;
+  background: #c2410c;
+  color: #fff;
+}
+
+.btn.danger:hover {
+  background: #9a3412;
+}
+
+.storage-outcome {
+  margin: 6px 0 0;
+  color: #1f7a52;
+  font-size: 12px;
+}
+
+.storage-outcome.warn {
+  color: #a55a16;
+}
+
+.storage-doc-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+}
+
+.storage-doc-name .chip {
+  height: 18px;
+  padding: 0 7px;
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.storage-doc-path {
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.storage-doc-size {
+  width: 110px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.storage-doc-size b {
+  font-weight: 500;
+}
+
+.storage-doc-size .bar-track {
+  margin-top: 5px;
+}
+
+.storage-doc-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.danger-link {
+  background: none;
+  cursor: pointer;
+  color: #b4532a;
+}
+
+.danger-link:hover {
+  text-decoration: underline;
+}
+
+.storage-more {
+  margin-top: 10px;
+}
+
+.storage-legend li.over b {
+  color: #a55a16;
+}
