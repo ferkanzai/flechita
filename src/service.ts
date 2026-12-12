@@ -1,14 +1,13 @@
 /**
- * The server as a macOS login service (a launchd agent): it starts at login, restarts if it
- * stops, and is there for the app and for agents whether or not a window is open. Only when the
- * user says so (asked once in the viewer, a switch in Settings); otherwise the server runs while
- * the app or an agent uses it and stops when idle.
+ * Opt-in background server. On macOS launchd supervises it. On Windows a Startup shortcut
+ * starts it at sign-in and the idle check observes the shortcut being added or removed.
  */
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
+import { setWindowsStartup, startupLink, windowsApp } from './windows'
 import { CODE_VERSION, codeVersion, EASEL_HOME } from './project'
 
 export const SERVICE_LABEL = 'dev.easel.server'
@@ -16,10 +15,13 @@ const PLIST = join(homedir(), 'Library', 'LaunchAgents', `${SERVICE_LABEL}.plist
 const domain = () => `gui/${process.getuid?.() ?? 501}`
 
 export function serviceInstalled(): boolean {
+  if (process.platform === 'win32') return existsSync(startupLink)
   return process.platform === 'darwin' && existsSync(PLIST)
 }
 
 export function installService(): void {
+  if (process.platform === 'win32') return setWindowsStartup(true)
+  if (process.platform !== 'darwin') throw new Error('Login service requires macOS or Windows.')
   const cli = join(import.meta.dir, 'cli.ts')
   const log = join(EASEL_HOME, 'server.log')
   mkdirSync(EASEL_HOME, { recursive: true })
@@ -52,6 +54,7 @@ export function installService(): void {
 }
 
 export function uninstallService(): void {
+  if (process.platform === 'win32') return setWindowsStartup(false)
   // The file first: called from the service's own server, bootout ends this process.
   if (existsSync(PLIST)) unlinkSync(PLIST)
   spawnSync('launchctl', ['bootout', `${domain()}/${SERVICE_LABEL}`], { stdio: 'ignore' })
@@ -89,7 +92,7 @@ export function replaceWhenCodeChanges(stop: () => void, every = 3000) {
     console.log(`easel: code changed (${CODE_VERSION} → ${now}), restarting`)
     if (isServiceProcess() && kickService(true)) return
     stop()
-    spawn(process.execPath, process.argv.slice(1), { detached: true, stdio: 'inherit', env: childEnv() }).unref()
+    spawn(process.execPath, process.argv.slice(1), { detached: true, windowsHide: true, stdio: 'inherit', env: childEnv() }).unref()
     process.exit(0)
   }, every).unref()
 }
@@ -102,7 +105,7 @@ export function backgroundState(): { available: boolean; on: boolean; asked: boo
   try {
     asked = !!JSON.parse(readFileSync(BACKGROUND, 'utf8')).asked
   } catch {}
-  return { available: process.platform === 'darwin', on: serviceInstalled(), asked }
+  return { available: process.platform === 'darwin' || (process.platform === 'win32' && existsSync(windowsApp)), on: serviceInstalled(), asked }
 }
 
 /**
@@ -112,6 +115,7 @@ export function backgroundState(): { available: boolean; on: boolean; asked: boo
 export function setBackground(on: boolean) {
   mkdirSync(EASEL_HOME, { recursive: true })
   writeFileSync(BACKGROUND, JSON.stringify({ asked: true, on }))
+  if (process.platform === 'win32') return setWindowsStartup(on)
   const isService = isServiceProcess()
   if (on && !serviceInstalled()) {
     // The service starts a server of its own; this one makes way for it.
@@ -144,7 +148,7 @@ export function markBackgroundAsked() {
 export function exitWhenIdle(busy: () => boolean, lastRequest: () => number, idle = 60_000) {
   let lastBusy = Date.now()
   setInterval(() => {
-    if (busy()) lastBusy = Date.now()
+    if ((process.platform === 'win32' && serviceInstalled()) || busy()) lastBusy = Date.now()
     if (Date.now() - Math.max(lastBusy, lastRequest()) < idle) return
     console.log('easel: nothing uses the server, stopping (it runs in the background only when turned on in Settings)')
     process.exit(0)

@@ -14,6 +14,13 @@ const CONTENTS = join(APP, 'Contents')
 const install = !process.argv.includes('--no-install')
 const version = (await Bun.file(join(ROOT, 'package.json')).json()).version ?? '0.1.0'
 
+if (process.platform === 'win32') {
+  const { buildWindowsApp, installWindowsApp } = await import('../src/windows')
+  if (install) installWindowsApp({ launch: false, prebuilt: false })
+  else buildWindowsApp(join(BUILD, 'windows'))
+  process.exit(0)
+}
+
 rmSync(APP, { recursive: true, force: true })
 mkdirSync(join(CONTENTS, 'MacOS'), { recursive: true })
 mkdirSync(join(CONTENTS, 'Resources'), { recursive: true })

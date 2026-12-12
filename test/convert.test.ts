@@ -167,7 +167,7 @@ describe('findDocuments', () => {
     const { findDocuments, initProject } = await import('../src/project')
     const repo = mkdtempSync(join(tmpdir(), 'easel-repo-'))
     const doc = initProject(join(repo, 'design'), 'My App')
-    expect(doc.dir.endsWith('/design/my-app.easel')).toBe(true)
+    expect(doc.dir.endsWith(join('design', 'my-app.easel'))).toBe(true)
     writeFileSync(join(repo, 'README.md'), '')
     expect(findDocuments(repo)).toEqual([doc.dir])
     expect(findDocuments(join(doc.dir, 'screens'))).toEqual([doc.dir])

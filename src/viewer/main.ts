@@ -22,7 +22,7 @@ import * as canvas from './canvas'
 import * as changes from './changes'
 import { closePlay, openPlay, playing, updatePlay } from './play'
 import { askBackground, closeSettings, openSettings, settingsOpen } from './settings'
-import { essentials, keysHtml } from './shortcuts'
+import { essentials, keysHtml, modifier, windows } from './shortcuts'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 const homeEl = $<HTMLElement>('home')
@@ -46,6 +46,18 @@ if (matchMedia('(pointer: coarse) and (max-width: 700px)').matches) location.rep
 
 /** The native app passes Open/Import to its own dialogs. */
 const bridge = (window as any).webkit?.messageHandlers?.easel as { postMessage(m: unknown): void } | undefined
+
+const webview = (window as any).chrome?.webview as {
+  postMessage(action: string): void
+  addEventListener(type: 'message', listener: (event: MessageEvent<string>) => void): void
+} | undefined
+webview?.addEventListener('message', (event) => void openPath(event.data))
+
+if (windows) {
+  $('open-settings').title = 'Settings (Ctrl+,)'
+  document.querySelector('.search-alt')!.textContent = 'Ctrl+F'
+  document.querySelector<HTMLElement>('kbd[title]')!.title = 'Or Ctrl+F'
+}
 
 interface DocState {
   detail: DocDetail
@@ -120,6 +132,7 @@ function connectGlobal() {
   events.onmessage = (e) => {
     const msg = JSON.parse(e.data)
     if (msg.type === 'show') {
+      webview?.postMessage('focus')
       window.focus()
       void loadRecents()
         .then(() => openDoc(msg.id, msg.file ?? undefined))
@@ -268,7 +281,8 @@ homeEl.addEventListener('click', async (e) => {
   }
   const act = (target.closest('[data-act]') as HTMLElement | null)?.dataset.act
   if (act === 'open' || act === 'import') {
-    if (bridge) bridge.postMessage({ action: act })
+    if (webview) webview.postMessage(act)
+    else if (bridge) bridge.postMessage({ action: act })
     else {
       const box = $<HTMLDivElement>('open-path')
       box.hidden = false
@@ -832,7 +846,7 @@ function renderPanel() {
       <p class="title">${escapeHtml(screen.name)}</p>
       <p class="mono muted">screens/${escapeHtml(screen.file)}</p>
       <dl class="props" style="margin-top:12px">
-        <dt>ID</dt><dd><button class="screen-id" data-act="copy-id" title="Copy id (⌘C), to point an agent at this screen">${escapeHtml(screen.id)}</button></dd>
+        <dt>ID</dt><dd><button class="screen-id" data-act="copy-id" title="Copy id (${modifier}C), to point an agent at this screen">${escapeHtml(screen.id)}</button></dd>
         ${state.detail.pages.length > 1 ? `<dt>Page</dt><dd>${escapeHtml(page?.name ?? screen.page)}</dd>` : ''}
         <dt>Size</dt><dd>${screen.width ?? 'fits'} × ${screen.height ?? 'fits'}</dd>
         ${(() => {
@@ -1372,9 +1386,20 @@ search.addEventListener('blur', () => setTimeout(() => (results.hidden = true), 
 // ---------------------------------------------------------------------------
 // Keys and chrome
 
+const windowsActions: Record<string, string> = { o: 'open', i: 'import', r: 'reload', w: 'close' }
+
 window.addEventListener('keydown', (e) => {
   const typing = (e.target as HTMLElement).matches('input, select, textarea')
   const mod = e.metaKey || e.ctrlKey
+  if (webview && !e.altKey) {
+    const key = e.key.toLowerCase()
+    const action = key === 'f11' ? 'fullscreen' : e.ctrlKey ? windowsActions[key] : undefined
+    if (action) {
+      e.preventDefault()
+      if (action !== 'close' || e.shiftKey || !(window as any).easelClose()) webview.postMessage(action)
+      return
+    }
+  }
   if (mod && e.key === ',') {
     e.preventDefault()
     openSettings()
@@ -1500,7 +1525,7 @@ window.addEventListener('hashchange', () => {
   if (id && (id !== active || (file && file !== current()?.selected?.file))) void openDoc(id, file)
 })
 
-void start().catch((error) => {
+void start().then(() => webview?.postMessage('ready')).catch((error) => {
   homeEl.hidden = false
   homeEl.innerHTML = `<div class="home-inner"><h1>Could not load</h1><p class="mono">${escapeHtml(String(error))}</p></div>`
 })

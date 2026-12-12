@@ -3,9 +3,10 @@
  * the .easel package, so the copies are grouped as one document, and what each worktree changed
  * since it branched off is listed with the document's own changes.
  */
+import { gitRelative } from './git-path'
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, statSync } from 'node:fs'
-import { basename, dirname, join, relative, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 
 import { canonical, discoverProject, isDocument, parseScreen, type Project } from './project'
 
@@ -31,7 +32,7 @@ function repo(dir: string): Repo | null {
     if (!out || out.length < 2) repos.set(dir, null)
     else {
       const root = canonical(out[0]!)
-      repos.set(dir, { root, common: canonical(resolve(dir, out[1]!)), rel: relative(root, dir) })
+      repos.set(dir, { root, common: canonical(resolve(dir, out[1]!)), rel: gitRelative(root, dir) })
     }
   }
   return repos.get(dir)!
@@ -112,7 +113,7 @@ export function worktreeChanges(copy: Worktree, mainHead: string): WorktreeChang
   const base = git(copy.root, ['merge-base', 'HEAD', mainHead])?.trim() || null
   const result: WorktreeChanges = { ...copy, base, changes: [], other: [] }
   if (!base) return result
-  const rel = relative(copy.root, copy.dir)
+  const rel = gitRelative(copy.root, copy.dir)
   const prefix = `${rel}/screens/`
   const entries: [string, string][] = []
   const diff = git(copy.root, ['diff', '--name-status', '--no-renames', '-z', base, '--', rel])?.split('\0') ?? []

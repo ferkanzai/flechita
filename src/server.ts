@@ -4,7 +4,7 @@
  */
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, watch, writeFileSync, type FSWatcher } from 'node:fs'
-import { dirname, join, normalize, resolve } from 'node:path'
+import { basename, dirname, join, normalize, resolve, sep } from 'node:path'
 
 import viewer from './viewer/index.html'
 import phone from './viewer/phone.html'
@@ -354,7 +354,7 @@ function openDocuments(): Set<string> {
  */
 function inUse(path: string): boolean {
   if (writing.has(path)) return true
-  const folder = path.startsWith(CACHE_DIR + '/') ? path.slice(CACHE_DIR.length + 1).split('/') : []
+  const folder = path.startsWith(CACHE_DIR + sep) ? path.slice(CACHE_DIR.length + 1).split(sep) : []
   const id = folder[0]
   if (!id || !watched.get(id)?.clients.size) return false
   if (folder[1] === 'sizes.json') return true
@@ -479,7 +479,7 @@ function watchProject(project: Project): Watched {
   let timer: Timer | undefined
   const watcher = watch(project.dir, { recursive: true }, (_event, name) => {
     if (!name || name.includes('.DS_Store')) return
-    pending.add(name.toString())
+    pending.add(name.toString().split(sep).join('/'))
     clearTimeout(timer)
     timer = setTimeout(() => {
       const files = [...pending]
@@ -648,7 +648,14 @@ export function startServer(port = DEFAULT_PORT) {
           const { on } = (await req.json()) as { on: boolean | null }
           // null: keep things as they are, just don't ask again.
           if (on === null) markBackgroundAsked()
-          else setTimeout(() => setBackground(on), 100)
+          else if (!backgroundState().available) return json({ error: 'Login service unavailable.' }, 400)
+          else if (process.platform === 'win32') {
+            try {
+              setBackground(on)
+            } catch (error) {
+              return json({ error: String(error) }, 500)
+            }
+          } else setTimeout(() => setBackground(on), 100)
           return json({ ...backgroundState(), asked: true, on: on ?? serviceInstalled() })
         }
       },
@@ -733,7 +740,7 @@ export function startServer(port = DEFAULT_PORT) {
           if (!path || !existsSync(path)) return json({ error: 'Nothing exists at that path.' }, 400)
           const target = canonical(resolve(path))
           if (target.endsWith('.pen')) return json({ error: 'That is a pen.dev file: import it instead.', pens: [target] }, 400)
-          const docs = isDocument(target) ? [target] : findDocuments(target).filter((d) => d.startsWith(target + '/'))
+          const docs = isDocument(target) ? [target] : findDocuments(target).filter((d) => d.startsWith(target + sep))
           if (docs.length === 1) {
             const p = registerProject(docs[0]!)
             watchProject(p)
@@ -743,7 +750,7 @@ export function startServer(port = DEFAULT_PORT) {
           if (docs.length > 1) return json({ error: 'That folder has several documents.', choices: docs }, 409)
           if (init) {
             const parent = existsSync(join(target, 'design')) ? join(target, 'design') : target
-            const p = initProject(parent, name ?? target.split('/').pop() ?? 'design')
+            const p = initProject(parent, name ?? basename(target))
             watchProject(p)
             return json(summary(p))
           }
@@ -965,7 +972,7 @@ export function startServer(port = DEFAULT_PORT) {
         // images); nothing outside it is served.
         const allowed = dirname(project.dir)
         const path = resolve(allowed, normalize(decodeURIComponent(files[2]!)))
-        if (!path.startsWith(allowed + '/') || !existsSync(path) || statSync(path).isDirectory()) {
+        if (!path.startsWith(allowed + sep) || !existsSync(path) || statSync(path).isDirectory()) {
           return new Response('Not found', { status: 404 })
         }
         return new Response(Bun.file(path), { headers: { 'cache-control': 'no-cache' } })

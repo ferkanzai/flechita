@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, openSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { codeVersion, DEFAULT_PORT, EASEL_HOME } from './project'
+import { windowsApp } from './windows'
 import { kickService, serviceInstalled } from './service'
 
 export const ORIGIN = `http://127.0.0.1:${DEFAULT_PORT}`
@@ -34,6 +35,7 @@ async function stopServer(pid: number) {
  * pid of its process, so it can be replaced. Never another program that happens to use the port.
  */
 function unresponsiveServer(): number | undefined {
+  if (process.platform === 'win32') return undefined
   const lsof = spawnSync('lsof', ['-nP', '-t', `-iTCP:${DEFAULT_PORT}`, '-sTCP:LISTEN'], { encoding: 'utf8' })
   for (const pid of (lsof.stdout ?? '').split('\n').map(Number).filter(Boolean)) {
     const command = spawnSync('ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8' }).stdout ?? ''
@@ -77,7 +79,7 @@ async function startServerIfNeeded(): Promise<string> {
   if (running?.app === 'easel' && running.version === version) return ORIGIN
   // A server that holds the port without answering would keep the new one from listening.
   if (!running && (await killUnresponsiveServer())) console.error(`easel: the server on port ${DEFAULT_PORT} did not answer; replacing it`)
-  if (serviceInstalled()) {
+  if (process.platform === 'darwin' && serviceInstalled()) {
     // The login service runs the server. A stale server holding the port (the service's own or one
     // started by hand) goes first, or the new one could not listen and launchd would keep retrying.
     if (running?.app === 'easel' && running.pid) await stopServer(running.pid)
@@ -98,6 +100,7 @@ async function startServerIfNeeded(): Promise<string> {
   mkdirSync(EASEL_HOME, { recursive: true })
   const log = openSync(join(EASEL_HOME, 'server.log'), 'a')
   const child = spawn(process.execPath, [join(import.meta.dir, 'cli.ts'), 'serve'], {
+    windowsHide: true,
     detached: true,
     stdio: ['ignore', log, log],
     env: process.env
@@ -127,8 +130,9 @@ export async function showInViewer(projectId: string, file?: string, play?: { fl
   const origin = await ensureServer()
   const show = () => serverJson<{ viewers: number }>('/api/show', { method: 'POST', body: JSON.stringify({ id: projectId, file, play }) })
   if ((await show()).viewers > 0) return 'focused'
-  if (process.platform === 'darwin' && existsSync(APP)) {
-    spawn('open', [APP], { detached: true, stdio: 'ignore' }).unref()
+  const windows = process.platform === 'win32' && existsSync(windowsApp)
+  if (windows || (process.platform === 'darwin' && existsSync(APP))) {
+    spawn(windows ? windowsApp : 'open', windows ? [] : [APP], { detached: true, stdio: 'ignore' }).unref()
     for (let i = 0; i < 40; i++) {
       await Bun.sleep(250)
       if ((await show()).viewers > 0) return 'opened'

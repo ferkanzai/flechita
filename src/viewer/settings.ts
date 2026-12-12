@@ -1,7 +1,7 @@
 // Settings (⌘,): which agents have easel as an MCP server and which are connected now, usage stats
 // from the tool calls agents make, the cache on disk (Storage), and about this easel.
 import { ago, api, escapeHtml, post, toast } from './api'
-import { keysHtml, SHORTCUTS } from './shortcuts'
+import { keysHtml, modifier, SHORTCUTS } from './shortcuts'
 
 type Section = 'agents' | 'usage' | 'storage' | 'shortcuts' | 'about'
 
@@ -127,7 +127,7 @@ export function openSettings(to?: Section) {
           ${(['agents', 'usage', 'storage', 'shortcuts', 'about'] as Section[])
             .map((s) => `<button class="settings-tab" data-section="${s}">${icon(ICONS[s])}<span>${s[0]!.toUpperCase()}${s.slice(1)}</span></button>`)
             .join('')}
-          <p class="settings-foot">Everything here stays on this Mac.</p>
+          <p class="settings-foot">Everything here stays on this computer.</p>
         </nav>
         <div class="settings-body" tabindex="-1"></div>
         <button class="icon-button settings-close" aria-label="Close settings" title="Close (Esc)">×</button>
@@ -762,7 +762,7 @@ function renderShortcuts() {
   body().innerHTML = `
     <header class="settings-head">
       <h1>Shortcuts</h1>
-      <p class="lede">Keys and gestures in the viewer. Press <kbd>?</kbd> or <kbd>⌘</kbd><kbd>/</kbd> anywhere to come back here.</p>
+      <p class="lede">Keys and gestures in the viewer. Press <kbd>?</kbd> or <kbd>${modifier}</kbd><kbd>/</kbd> anywhere to come back here.</p>
     </header>
     <div class="shortcut-groups">
       ${SHORTCUTS.map(
@@ -783,7 +783,7 @@ function renderAbout(a: About) {
   body().innerHTML = `
     <header class="settings-head">
       <h1>About</h1>
-      <p class="lede">easel runs on this Mac: a local server for the viewer, and an MCP server each agent session starts.</p>
+      <p class="lede">easel runs on this computer: a local server for the viewer, and an MCP server each agent session starts.</p>
     </header>
     <dl class="about">
       <dt>Version</dt><dd class="mono">${escapeHtml(a.version)}</dd>
@@ -828,7 +828,7 @@ async function setBackground(on: boolean) {
   // The server hands over to one that runs the new way; the viewer reconnects to it.
 }
 
-/** Asks once whether easel may keep running in the background (on a Mac, where it can). */
+/** Asks once whether easel may keep running in the background. */
 export async function askBackground() {
   const state = await api<Background>('/api/background').catch(() => null)
   if (!state?.available || state.asked || document.querySelector('.ask')) return
@@ -837,7 +837,7 @@ export async function askBackground() {
   backdrop.innerHTML = `
     <div class="ask" role="dialog" aria-modal="true" aria-labelledby="ask-title">
       <h2 id="ask-title">Keep easel running in the background?</h2>
-      <p>Then your agents can make and screenshot designs while the app is closed: easel starts when you log in and keeps a local server running on this Mac (127.0.0.1). Nothing leaves it.</p>
+      <p>Then your agents can make and screenshot designs while the app is closed: easel starts when you log in and keeps a local server running on this computer (127.0.0.1). Nothing leaves it.</p>
       <p class="muted">Otherwise easel runs only while the app is open or an agent uses it, and stops a minute after.${state.on ? ' It runs in the background now.' : ''} You can change this in Settings → About.</p>
       <div class="ask-actions">
         <button class="btn" data-on="1">Keep running</button>

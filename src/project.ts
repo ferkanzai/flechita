@@ -368,7 +368,7 @@ function humanize(dir: string): string {
 /** A screen by path, file name, id or (case-insensitive) name, optionally within a page. */
 export function findScreen(project: Project, ref: string, page?: string): Screen | undefined {
   const screens = listScreens(project, page)
-  ref = ref.trim().replace(/^#/, '')
+  ref = ref.trim().replace(/^#/, '').replaceAll('\\', '/')
   const lower = ref.toLowerCase().replace(/\.html$/, '')
   return (
     screens.find((s) => s.file === ref || s.file === `${ref}.html` || s.id === ref) ??

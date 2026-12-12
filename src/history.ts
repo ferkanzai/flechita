@@ -3,9 +3,10 @@
  * server keeps of every screen it sees change, so an agent's edits can be compared before anything
  * is committed.
  */
+import { gitRelative } from './git-path'
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { join } from 'node:path'
 
 import { recordDocument } from './cache'
 import { EASEL_HOME, listScreens, parseScreen, screensDir, writeScreen, type Project, type Screen } from './project'
@@ -55,7 +56,7 @@ function gitStatus(project: Project, root: string): Map<string, 'new' | 'modifie
   const out = git(root, ['status', '--porcelain=v1', '-z', '--untracked-files=all', '--', screensDir(project)])
   const status = new Map<string, 'new' | 'modified'>()
   if (!out) return status
-  const prefix = relative(root, screensDir(project)) + '/'
+  const prefix = gitRelative(root, screensDir(project)) + '/'
   for (const entry of out.split('\0')) {
     if (entry.length < 4) continue
     const code = entry.slice(0, 2)
@@ -79,7 +80,7 @@ interface Commit {
 function gitLog(project: Project, root: string, count = 40): Commit[] {
   const out = git(root, ['log', `-n${count}`, '--format=%x00%H%x09%ct%x09%s', '--name-status', '--no-renames', '--', screensDir(project)])
   if (!out) return []
-  const prefix = relative(root, screensDir(project)) + '/'
+  const prefix = gitRelative(root, screensDir(project)) + '/'
   return out
     .split('\0')
     .filter((chunk) => chunk.trim())
@@ -171,10 +172,10 @@ export function readVersion(project: Project, file: string, id: string): { body:
     if (!root) return null
     const rev = id.slice(4)
     if (!/^[\w^~.-]+$/.test(rev)) return null
-    const path = relative(root, join(screensDir(project), file))
+    const path = gitRelative(root, join(screensDir(project), file))
     const source = git(root, ['show', `${rev}:${path}`])
     if (source === null) return null
-    const tokensCss = git(root, ['show', `${rev}:${relative(root, join(project.dir, 'tokens.css'))}`]) ?? undefined
+    const tokensCss = git(root, ['show', `${rev}:${gitRelative(root, join(project.dir, 'tokens.css'))}`]) ?? undefined
     return { ...parseScreen(source), tokensCss }
   }
   return null

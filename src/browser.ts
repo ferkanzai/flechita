@@ -2,9 +2,14 @@
  * Headless Chromium for screenshots, thumbnails and layout checks. One browser per process,
  * started on first use.
  */
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { chromium, type Browser, type Page } from 'playwright-core'
 
 import { brandIcons } from './render'
+
+const bundled = join(import.meta.dir, '..', 'chrome-headless-shell-win64', 'chrome-headless-shell.exe')
+const executablePath = process.platform === 'win32' && existsSync(bundled) ? bundled : undefined
 
 let browser: Promise<Browser> | undefined
 let idleTimer: Timer | undefined
@@ -20,8 +25,9 @@ function scheduleIdleClose() {
 function launch(): Promise<Browser> {
   clearTimeout(idleTimer)
   // Default GPU settings: software rendering (swiftshader) is twice as slow, and WebGL works anyway.
-  browser ??= chromium.launch({ headless: true }).catch((error) => {
+  browser ??= chromium.launch({ headless: true, executablePath }).catch((error) => {
     browser = undefined
+    if (executablePath) throw new Error(`Could not start the bundled Chromium: ${error.message}`)
     throw new Error(
       `Could not start Chromium (${error.message}). Run: bunx playwright-core install chromium-headless-shell`
     )

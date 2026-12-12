@@ -236,7 +236,7 @@ three things:
   Find names with `search_icons({ query, set: "sf" })`; `.fill` names are filled (tab bars use
   filled for the selected tab). Match the weight to the text beside the symbol (`regular` in
   body text, `semibold` in navigation bars). They are read from this Mac's own SF Symbols, so
-  only macOS renders them.
+  only macOS renders them. On Windows use Lucide equivalents such as `lucide:chevron-left`.
 - Android: Material Symbols, `<i data-icon="material:arrow_back" class="size-6">`, Outlined (the
   default); `material:home-fill` is filled (the selected navigation item);
   `material-rounded:` and `material-sharp:` are the other styles, one style per app. Find names

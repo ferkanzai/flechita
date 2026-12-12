@@ -8,7 +8,7 @@
  * their overrides applied, and keep `data-component` naming the component they came from.
  */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { basename, dirname, join, relative, resolve } from 'node:path'
+import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 
 import { EXTENSION, MANIFEST, registerProject, slugify, serializeScreen, type ProjectConfig } from '../project'
 
@@ -791,7 +791,7 @@ export function convertPen(penPath: string, outDir: string, options: { name?: st
 function rebaseImages(node: PenNode, prefix: string) {
   const rebase = (fill: any) =>
     fill && typeof fill === 'object' && (fill.type === 'image' || fill.type === 'shader') && typeof fill.url === 'string' && !/^[a-z]+:/i.test(fill.url)
-      ? { ...fill, url: join(prefix, fill.url) }
+      ? { ...fill, url: join(prefix, fill.url).split(sep).join('/') }
       : fill
   if (node.fill !== undefined) node.fill = Array.isArray(node.fill) ? node.fill.map(rebase) : rebase(node.fill)
   node.children?.forEach((c) => rebaseImages(c, prefix))

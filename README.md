@@ -23,9 +23,34 @@ reviewed in easel.
 
 ## Install
 
-Requirements: [Bun](https://bun.sh) 1.4 or newer. The desktop app needs macOS 13 or newer and the
-Xcode Command Line Tools (`xcode-select --install`) to build; elsewhere the viewer runs in any
-browser.
+### Windows
+
+**[Download Easel.exe for Windows x64](https://github.com/ferkanzai/easel/releases/download/windows-preview-1/Easel.exe)**
+and double-click it. If you cloned the repo with Git LFS, open `windows\Easel.exe` directly.
+If the file in your checkout is only a few bytes, use the download link above.
+
+The single executable includes Bun, the server, .NET and headless Chrome for screenshots.
+It uses Windows 11's WebView2 runtime. On first launch it unpacks its files under
+`%LOCALAPPDATA%\Easel\runtime`. Keep the executable in a stable location if you enable
+launch at sign-in or point an agent to it. This preview is unsigned.
+
+**Ctrl+O** picks a `.easel` folder or a repository containing one. **Ctrl+I** imports a `.pen`
+file. Use Ctrl in place of ⌘ for the viewer shortcuts, and F11 for full screen. SF Symbols
+require macOS. Lucide and Material Symbols work on both platforms.
+
+**From another computer** run the agent and its Easel MCP server on the Windows machine, in
+the Windows checkout. In T3 Code, use the Windows environment and configure the MCP command
+as the full path to `Easel.exe` with `mcp` as its only argument. To review from your Mac,
+enable **Settings → About → In the background** on Windows. This adds a per-user Startup shortcut.
+It starts the server at sign-in and keeps it running after the window closes. It does not run
+before sign-in or restart after a crash. Opening Easel or using an agent starts it again.
+Use the [Tailscale instructions](#on-your-phone) on Windows and open the same URL on your Mac
+for the desktop canvas. Paths in the browser refer to files on Windows.
+
+### From source
+
+Install [Bun](https://bun.sh) 1.4 or newer. Building the desktop app requires the .NET 10 SDK
+on Windows or Xcode Command Line Tools (`xcode-select --install`) on macOS 13 or later.
 
 ```sh
 git clone https://github.com/ferkanzai/easel.git
@@ -33,7 +58,7 @@ cd easel
 bun install        # also downloads headless Chromium, used for screenshots and thumbnails
 bun link           # puts `easel` on your PATH
 easel setup        # registers the MCP server with Claude Code for all your projects
-easel app          # macOS: installs Easel.app
+easel app          # installs and opens the desktop app
 ```
 
 Without the app, run `easel serve` (or let the MCP server start it) and open
@@ -191,7 +216,7 @@ modes and partial ellipses.
 - `easel serve` is a small local server (Bun) at 127.0.0.1:4777. It serves the viewer, renders each
   screen as a page (tokens, fonts, inlined icons, Tailwind), and watches recent documents. It runs
   while the app is open or an agent uses it (the MCP server starts it) and stops a minute after
-  nothing does. On macOS it can run in the background instead, from login, so agents can work
+  nothing does. On macOS and Windows it can run in the background instead, from login, so agents can work
   while the app is closed: the app asks once, and Settings → About switches it.
 - When easel's code changes (an update, a pull), the server replaces itself and open viewers
   reload.
@@ -215,8 +240,8 @@ easel import <file.pen>       Convert a pen.dev file into <name>.easel next to i
 easel init                    Create design/<name>.easel here
 easel list                    Pages and screens of this repository's document
 easel screenshot <screen>     Save a PNG (-o file, --theme mode:dark, --scale 2, --element <data-id>)
-easel app                     macOS: install Easel.app
-easel service install|uninstall   run in the background, from login (macOS)
+easel app                     install the desktop app (macOS or Windows)
+easel service install|uninstall   run in the background, from login (macOS or Windows)
 easel serve | stop | mcp | setup
 ```
 
@@ -230,11 +255,15 @@ the rendered page's URL for measuring in a browser.
 
 ## Development
 
+To rebuild the standalone Windows x64 executable, run `python3 scripts/windows-release.py`
+with Bun and the .NET 10 SDK on PATH. The script downloads pinned Windows runtimes, checks
+their hashes and publishes `windows/Easel.exe`. Use Git LFS when committing a new binary.
+
 ```sh
 bun test                  # converter and document tests
 bun run typecheck
 bun run dev               # server with the viewer rebuilt on every request
-bun scripts/build-app.ts  # build and install Easel.app
+bun scripts/build-app.ts  # build and install the desktop app
 bun scripts/mcp-test.ts <repo> '[["list_screens",{}]]'   # call MCP tools like an agent
 ```
 

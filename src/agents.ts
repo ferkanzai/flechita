@@ -5,7 +5,7 @@
 import { spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { delimiter, dirname, isAbsolute, join } from 'node:path'
 
 const HOME = homedir()
 const CLI = join(import.meta.dir, 'cli.ts')
@@ -24,7 +24,8 @@ interface AgentDef {
   bin?: string
 }
 
-const lib = (...p: string[]) => join(HOME, 'Library', 'Application Support', ...p)
+const support = process.platform === 'win32' ? process.env.APPDATA || join(HOME, 'AppData', 'Roaming') : join(HOME, 'Library', 'Application Support')
+const lib = (...p: string[]) => join(support, ...p)
 
 export const AGENTS: AgentDef[] = [
   { id: 'claude-code', name: 'Claude Code', kind: 'CLI', config: join(HOME, '.claude.json'), format: 'claude-code', detect: [join(HOME, '.claude')], bin: 'claude' },
@@ -46,7 +47,7 @@ export function mcpCommand(agent?: string): { command: string; args: string[] } 
 
 // The login service starts with a bare PATH, so look where package managers put commands too.
 const SEARCH_PATH = [
-  ...(process.env.PATH ?? '').split(':'),
+  ...(process.env.PATH ?? '').split(delimiter),
   '/opt/homebrew/bin',
   '/usr/local/bin',
   join(HOME, '.bun', 'bin'),
@@ -58,11 +59,12 @@ const SEARCH_PATH = [
 ].filter((d, i, all) => d && all.indexOf(d) === i)
 
 function which(bin: string): string {
+  if (process.platform === 'win32') return Bun.which(bin, { PATH: SEARCH_PATH.join(delimiter) }) ?? ''
   for (const dir of SEARCH_PATH) if (existsSync(join(dir, bin))) return join(dir, bin)
   return ''
 }
 
-const childEnv = () => ({ ...process.env, PATH: SEARCH_PATH.join(':') })
+const childEnv = () => ({ ...process.env, PATH: SEARCH_PATH.join(delimiter) })
 
 export interface AgentStatus {
   id: string
@@ -103,7 +105,7 @@ function readEntry(def: AgentDef): { entry: Entry; ok: boolean } {
   const path = configPath(def)
   if (def.format === 'codex') {
     if (!existsSync(path)) return { entry: undefined, ok: true }
-    const lines = readFileSync(path, 'utf8').split('\n')
+    const lines = readFileSync(path, 'utf8').split(/\r?\n/)
     const start = lines.findIndex((l) => /^\[mcp_servers\.(?:easel|"easel")\]\s*$/.test(l))
     if (start < 0) return { entry: undefined, ok: true }
     const entry: { command?: string; args?: string[] } = {}
@@ -139,7 +141,7 @@ export function agentStatuses(): AgentStatus[] {
       kind: def.kind,
       installed,
       configured: !!entry,
-      broken: !!command && command.startsWith('/') && !existsSync(command),
+      broken: !!command && isAbsolute(command) && !existsSync(command),
       editable,
       config: configPath(def),
       problem: ok ? undefined : `${configPath(def)} isn't plain JSON (comments?), so easel won't rewrite it. Add easel by hand.`
@@ -177,7 +179,7 @@ export function setAgent(id: string, enabled: boolean): void {
   }
 
   if (def.format === 'codex') {
-    const lines = existsSync(path) ? readFileSync(path, 'utf8').split('\n') : []
+    const lines = existsSync(path) ? readFileSync(path, 'utf8').split(/\r?\n/) : []
     const kept: string[] = []
     let skipping = false
     for (const line of lines) {

@@ -1,0 +1,61 @@
+name: Windows
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  standalone:
+    runs-on: windows-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - name: Run the standalone file outside the checkout
+        shell: pwsh
+        run: |
+          $dir = New-Item -ItemType Directory -Path "$env:RUNNER_TEMP\Easel portable"
+          Copy-Item windows\Easel.exe $dir
+          $exe = Join-Path $dir 'Easel.exe'
+          $process = Start-Process $exe -WorkingDirectory $dir -ArgumentList '--smoke' -PassThru
+          if (!$process.WaitForExit(150000)) { throw 'Standalone viewer timed out' }
+          if ($process.ExitCode -ne 0) { throw 'Standalone viewer failed' }
+          $health = Invoke-RestMethod http://127.0.0.1:4777/api/health
+          if ($health.app -ne 'easel') { throw 'Server unavailable' }
+          $runtime = (Get-ChildItem "$env:LOCALAPPDATA\Easel\runtime" -Directory | Select-Object -First 1).FullName
+          & "$runtime\bun.exe" "$runtime\src\cli.ts" screenshot web1440 -d examples/sample.easel -o "$dir\sample.png"
+          if (!(Test-Path "$dir\sample.png")) { throw 'Bundled Chromium failed' }
+          & "$runtime\bun.exe" "$runtime\src\cli.ts" stop
+      - name: Report startup errors
+        if: failure()
+        run: Get-Content "$HOME\.easel\server.log" -ErrorAction SilentlyContinue
+  desktop:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun test
+      - run: bun src/cli.ts app --no-launch
+      - name: Launch WebView2 and wait for the viewer to initialize
+        timeout-minutes: 2
+        shell: pwsh
+        run: |
+          $exe = Join-Path $env:LOCALAPPDATA 'Programs\Easel\Easel.exe'
+          $programs = [Environment]::GetFolderPath('Programs')
+          if (!(Test-Path "$programs\Easel.lnk")) { throw 'Missing Start menu shortcut' }
+          $process = Start-Process $exe -ArgumentList '--smoke' -PassThru
+          if (!$process.WaitForExit(60000)) { throw 'Viewer startup timed out' }
+          if ($process.ExitCode -ne 0) { throw 'Viewer failed to initialize' }
+          $health = Invoke-RestMethod http://127.0.0.1:4777/api/health
+          if ($health.app -ne 'easel') { throw 'Server did not survive the window closing' }
+          bun src/cli.ts service install
+          $link = Join-Path ([Environment]::GetFolderPath('Startup')) 'Easel Server.lnk'
+          if (!(Test-Path $link)) { throw 'Missing login shortcut' }
+          bun src/cli.ts service uninstall
+          if (Test-Path $link) { throw 'Login shortcut still present' }
+          bun src/cli.ts stop

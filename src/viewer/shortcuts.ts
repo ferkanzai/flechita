@@ -2,6 +2,9 @@
 // inspector's short list are drawn from it. Keep it in step with the handlers in main.ts.
 import { escapeHtml } from './api'
 
+export const windows = navigator.platform.startsWith('Win')
+export const modifier = windows ? 'Ctrl' : '⌘'
+
 export interface Shortcut {
   /** Alternatives, each a combination of keys, e.g. [['/'], ['⌘', 'K']]. */
   keys: string[][]
@@ -76,12 +79,12 @@ export const SHORTCUTS: { group: string; note?: string; items: Shortcut[] }[] = 
   },
   {
     group: 'Easel app',
-    note: 'In the macOS app only',
+    note: windows ? 'In the Windows app only' : 'In the macOS app only',
     items: [
       { keys: [['⌘', 'O']], label: 'Open a document' },
       { keys: [['⌘', 'I']], label: 'Import a .pen file' },
       { keys: [['⌘', 'R']], label: 'Reload' },
-      { keys: [['⌃', '⌘', 'F']], label: 'Full screen' },
+      { keys: windows ? [['F11']] : [['⌃', '⌘', 'F']], label: 'Full screen' },
       { keys: [['⌘', 'W']], label: 'Close the open document (on Recent, the window)' },
       { keys: [['⇧', '⌘', 'W']], label: 'Close the window' }
     ]
@@ -89,7 +92,7 @@ export const SHORTCUTS: { group: string; note?: string; items: Shortcut[] }[] = 
 ]
 
 export function keysHtml(s: Shortcut): string {
-  return s.keys.map((combo) => combo.map((k) => `<kbd>${escapeHtml(k)}</kbd>`).join('')).join('<span class="key-or">or</span>')
+  return s.keys.map((combo) => combo.map((k) => `<kbd>${escapeHtml(k === '⌘' ? modifier : windows && k === '⇧' ? 'Shift' : k)}</kbd>`).join('')).join('<span class="key-or">or</span>')
 }
 
 export const essentials = () => SHORTCUTS.flatMap((g) => g.items.filter((s) => s.essential))

@@ -18,8 +18,8 @@ Usage:
                                 or --selector <css> captures one element of the screen
 
   open, list and screenshot use the document in this repository; -d <path to .easel> names another.
-  easel app                     Install Easel.app (macOS); it asks whether easel may run in the background
-  easel service install|uninstall  Run the server in the background, from login (macOS)
+  easel app                     Install the desktop app (macOS or Windows)
+  easel service install|uninstall  Run the server in the background, from login (macOS or Windows)
   easel serve                   Run the server in this terminal
   easel stop                    Stop the server
   easel mcp                     Run the MCP server on stdio (for agents)
@@ -190,9 +190,19 @@ switch (command) {
     await closeBrowser()
     process.exit(0)
   }
+  case 'start-server': {
+    const { ensureServer } = await import('./client')
+    console.log(await ensureServer())
+    break
+  }
   case 'app': {
+    if (process.platform === 'win32') {
+      const { installWindowsApp } = await import('./windows')
+      installWindowsApp({ launch: !rest.includes('--no-launch'), prebuilt: rest.includes('--prebuilt') })
+      break
+    }
     if (process.platform !== 'darwin') {
-      console.error('Easel.app is for macOS. Elsewhere, run `easel service`-less: `easel open`.')
+      console.error('The desktop app requires macOS or Windows. Use `easel open` in a browser.')
       process.exit(1)
     }
     const build = spawnSync(process.execPath, [join(import.meta.dir, '..', 'scripts', 'build-app.ts')], { stdio: 'inherit' })
@@ -205,7 +215,8 @@ switch (command) {
     if (rest[0] === 'install') {
       installService()
       markBackgroundAsked()
-      console.log('Installed: the easel server now starts at login and restarts if it stops.')
+      if (process.platform === 'win32') await (await import('./client')).ensureServer()
+      console.log('The easel server now starts at login.')
     } else if (rest[0] === 'uninstall') {
       uninstallService()
       markBackgroundAsked()
@@ -217,7 +228,7 @@ switch (command) {
   }
   case 'stop': {
     const { serviceInstalled } = await import('./service')
-    if (serviceInstalled()) {
+    if (process.platform === 'darwin' && serviceInstalled()) {
       console.log('The server runs as a login service and would come straight back. Use `easel service uninstall` to stop it for good.')
       break
     }

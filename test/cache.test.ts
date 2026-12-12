@@ -125,7 +125,7 @@ test('a symlink in the cache that points out of it is not followed', async () =>
   const thumbs = join(CACHE_DIR, project.id, 'thumbs')
   put(join(thumbs, 'a.html.1.a..s.jpg'))
   symlinkSync(join(outside, 'precious.txt'), join(thumbs, 'b.html.1.a..s.jpg'))
-  symlinkSync(join(outside, 'dir'), join(thumbs, 'linked-dir'))
+  symlinkSync(join(outside, 'dir'), join(thumbs, 'linked-dir'), 'dir')
 
   const result = await clearCache({ scope: 'thumbnails', id: project.id })
   expect(result.refused).toBe(2)
@@ -139,7 +139,7 @@ test('a symlink in the cache that points out of it is not followed', async () =>
   const target = mkdtempSync(join(tmpdir(), 'easel-outside-'))
   put(join(target, 'thumbs', 'keep.jpg'))
   rmSync(join(CACHE_DIR, gone.id), { recursive: true })
-  symlinkSync(target, join(CACHE_DIR, gone.id))
+  symlinkSync(target, join(CACHE_DIR, gone.id), 'dir')
   rmSync(gone.dir, { recursive: true })
   const missing = await clearCache({ scope: 'missing-documents' })
   expect(missing.refused).toBe(1)
