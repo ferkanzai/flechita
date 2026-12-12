@@ -3,7 +3,7 @@
  * server keeps of every screen it sees change, so an agent's edits can be compared before anything
  * is committed.
  */
-import { gitRelative } from './git-path'
+import { gitRepo } from './worktrees'
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -39,24 +39,22 @@ const KEEP = 30
 // ---------------------------------------------------------------------------
 // git
 
-const roots = new Map<string, string | null>()
-
 function git(cwd: string, args: string[]): string | null {
   const result = spawnSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
   return result.status === 0 ? result.stdout : null
 }
 
-export function gitRoot(project: Project): string | null {
-  if (!roots.has(project.dir)) roots.set(project.dir, git(project.dir, ['rev-parse', '--show-toplevel'])?.trim() || null)
-  return roots.get(project.dir)!
+function documentPrefix(project: Project): string {
+  const rel = gitRepo(project.dir)?.rel
+  return rel ? `${rel}/` : ''
 }
 
 /** Screens with uncommitted changes, by path under screens/. */
 function gitStatus(project: Project, root: string): Map<string, 'new' | 'modified'> {
-  const out = git(root, ['status', '--porcelain=v1', '-z', '--untracked-files=all', '--', screensDir(project)])
+  const prefix = documentPrefix(project) + 'screens/'
+  const out = git(root, ['status', '--porcelain=v1', '-z', '--untracked-files=all', '--', prefix])
   const status = new Map<string, 'new' | 'modified'>()
   if (!out) return status
-  const prefix = gitRelative(root, screensDir(project)) + '/'
   for (const entry of out.split('\0')) {
     if (entry.length < 4) continue
     const code = entry.slice(0, 2)
@@ -78,9 +76,9 @@ interface Commit {
 
 /** Recent commits that touched the document's screens. */
 function gitLog(project: Project, root: string, count = 40): Commit[] {
-  const out = git(root, ['log', `-n${count}`, '--format=%x00%H%x09%ct%x09%s', '--name-status', '--no-renames', '--', screensDir(project)])
+  const prefix = documentPrefix(project) + 'screens/'
+  const out = git(root, ['log', `-n${count}`, '--format=%x00%H%x09%ct%x09%s', '--name-status', '--no-renames', '--', prefix])
   if (!out) return []
-  const prefix = gitRelative(root, screensDir(project)) + '/'
   return out
     .split('\0')
     .filter((chunk) => chunk.trim())
@@ -140,7 +138,7 @@ function ago(ms: number): string {
 /** Screens by most recent change, with the versions each can be compared with. */
 export function listChanges(project: Project, limit = 150): Change[] {
   const screens = listScreens(project).sort((a, b) => b.mtime - a.mtime).slice(0, limit)
-  const root = gitRoot(project)
+  const root = gitRepo(project.dir)?.root
   const status = root ? gitStatus(project, root) : new Map()
   const commits = root ? gitLog(project, root) : []
   return screens.map((s) => change(project, s, status.get(s.file) ?? null, commits))
@@ -168,14 +166,14 @@ export function readVersion(project: Project, file: string, id: string): { body:
     return parseScreen(readFileSync(path, 'utf8'))
   }
   if (id.startsWith('git:')) {
-    const root = gitRoot(project)
+    const root = gitRepo(project.dir)?.root
     if (!root) return null
     const rev = id.slice(4)
     if (!/^[\w^~.-]+$/.test(rev)) return null
-    const path = gitRelative(root, join(screensDir(project), file))
+    const path = documentPrefix(project) + 'screens/' + file
     const source = git(root, ['show', `${rev}:${path}`])
     if (source === null) return null
-    const tokensCss = git(root, ['show', `${rev}:${gitRelative(root, join(project.dir, 'tokens.css'))}`]) ?? undefined
+    const tokensCss = git(root, ['show', `${rev}:${documentPrefix(project)}tokens.css`]) ?? undefined
     return { ...parseScreen(source), tokensCss }
   }
   return null

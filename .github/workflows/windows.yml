@@ -25,6 +25,17 @@ jobs:
           & "$runtime\bun.exe" "$runtime\src\cli.ts" screenshot web1440 -d examples/sample.easel -o "$dir\sample.png"
           if (!(Test-Path "$dir\sample.png")) { throw 'Bundled Chromium failed' }
           & "$runtime\bun.exe" "$runtime\src\cli.ts" stop
+      - name: Connect an agent over standard input and output
+        shell: python
+        run: |
+          import json, os, pathlib, subprocess
+          exe = pathlib.Path(os.environ['RUNNER_TEMP']) / 'Easel portable' / 'Easel.exe'
+          request = dict(jsonrpc='2.0', id=1, method='initialize', params={
+              'protocolVersion': '2025-03-26', 'capabilities': {}, 'clientInfo': {'name':'test', 'version':'1'}
+          })
+          result = subprocess.run([exe, 'mcp'], input=json.dumps(request)+'\n', text=True,
+                                  stdout=subprocess.PIPE, timeout=30, check=True)
+          assert json.loads(result.stdout)['result']['serverInfo']['name'] == 'easel'
       - name: Report startup errors
         if: failure()
         run: Get-Content "$HOME\.easel\server.log" -ErrorAction SilentlyContinue

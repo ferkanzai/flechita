@@ -3,7 +3,6 @@
  * the .easel package, so the copies are grouped as one document, and what each worktree changed
  * since it branched off is listed with the document's own changes.
  */
-import { gitRelative } from './git-path'
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
@@ -26,13 +25,15 @@ interface Repo {
 
 const repos = new Map<string, Repo | null>()
 
-function repo(dir: string): Repo | null {
+export function gitRepo(dir: string): Repo | null {
   if (!repos.has(dir)) {
-    const out = git(dir, ['rev-parse', '--show-toplevel', '--git-common-dir'])?.trim().split('\n')
+    const out = git(dir, ['rev-parse', '--show-toplevel', '--git-common-dir', '--show-prefix'])?.trimEnd().split(/\r?\n/)
     if (!out || out.length < 2) repos.set(dir, null)
     else {
+      // Git's prefix already has the casing and separators of paths in the index.
+      // Windows can spell the same root with a drive letter, an alias or a long path.
       const root = canonical(out[0]!)
-      repos.set(dir, { root, common: canonical(resolve(dir, out[1]!)), rel: gitRelative(root, dir) })
+      repos.set(dir, { root, common: canonical(resolve(dir, out[1]!)), rel: (out[2] ?? '').replace(/\/$/, '') })
     }
   }
   return repos.get(dir)!
@@ -40,13 +41,13 @@ function repo(dir: string): Repo | null {
 
 /** The same for every worktree's copy of a document. */
 export function familyKey(project: Project): string {
-  const r = repo(project.dir)
+  const r = gitRepo(project.dir)
   return r ? `${r.common}|${r.rel}` : project.dir
 }
 
 /** The main checkout's copy of a document, when it is in a worktree of a repository that has one. */
 export function mainCopy(project: Project): Project | null {
-  const r = repo(project.dir)
+  const r = gitRepo(project.dir)
   if (!r || basename(r.common) !== '.git') return null
   const dir = join(dirname(r.common), r.rel)
   return isDocument(dir) ? discoverProject(dir) : null
@@ -66,7 +67,7 @@ export interface Worktree {
 
 /** Every worktree's copy of the document, the main checkout first. */
 export function worktreeCopies(project: Project): Worktree[] {
-  const r = repo(project.dir)
+  const r = gitRepo(project.dir)
   if (!r) return []
   const out = git(project.dir, ['worktree', 'list', '--porcelain'])
   if (!out) return []
@@ -86,7 +87,7 @@ export function worktreeCopies(project: Project): Worktree[] {
 
 /** How a copy is told apart in the viewer: its branch, unless it is the main checkout's. */
 export function worktreeLabel(project: Project): string | null {
-  const r = repo(project.dir)
+  const r = gitRepo(project.dir)
   if (!r || (basename(r.common) === '.git' && dirname(r.common) === r.root)) return null
   const branch = git(r.root, ['rev-parse', '--abbrev-ref', 'HEAD'])?.trim()
   return branch && branch !== 'HEAD' ? branch : basename(r.root)
@@ -113,7 +114,8 @@ export function worktreeChanges(copy: Worktree, mainHead: string): WorktreeChang
   const base = git(copy.root, ['merge-base', 'HEAD', mainHead])?.trim() || null
   const result: WorktreeChanges = { ...copy, base, changes: [], other: [] }
   if (!base) return result
-  const rel = gitRelative(copy.root, copy.dir)
+  const rel = gitRepo(copy.dir)?.rel
+  if (!rel) return result
   const prefix = `${rel}/screens/`
   const entries: [string, string][] = []
   const diff = git(copy.root, ['diff', '--name-status', '--no-renames', '-z', base, '--', rel])?.split('\0') ?? []

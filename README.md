@@ -25,7 +25,7 @@ reviewed in easel.
 
 ### Windows
 
-**[Download Easel.exe for Windows x64](https://github.com/ferkanzai/easel/releases/download/windows-preview-1/Easel.exe)**
+**[Download Easel.exe for Windows x64](https://github.com/ferkanzai/easel/releases/download/windows-preview-2/Easel.exe)**
 and double-click it. If you cloned the repo with Git LFS, open `windows\Easel.exe` directly.
 If the file in your checkout is only a few bytes, use the download link above.
 
