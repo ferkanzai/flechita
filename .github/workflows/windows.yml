@@ -26,6 +26,7 @@ jobs:
           if (!(Test-Path "$dir\sample.png")) { throw 'Bundled Chromium failed' }
           & "$runtime\bun.exe" "$runtime\src\cli.ts" stop
       - name: Connect an agent over standard input and output
+        timeout-minutes: 1
         shell: python
         run: |
           import json, os, pathlib, subprocess
@@ -33,9 +34,12 @@ jobs:
           request = dict(jsonrpc='2.0', id=1, method='initialize', params={
               'protocolVersion': '2025-03-26', 'capabilities': {}, 'clientInfo': {'name':'test', 'version':'1'}
           })
-          result = subprocess.run([exe, 'mcp'], input=json.dumps(request)+'\n', text=True,
-                                  stdout=subprocess.PIPE, timeout=30, check=True)
-          assert json.loads(result.stdout)['result']['serverInfo']['name'] == 'easel'
+          with subprocess.Popen([exe, 'mcp'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, encoding='utf-8') as agent:
+              agent.stdin.write(json.dumps(request) + '\n')
+              agent.stdin.flush()
+              assert json.loads(agent.stdout.readline())['result']['serverInfo']['name'] == 'easel'
+              agent.stdin.close()
+              agent.wait(timeout=15)
       - name: Report startup errors
         if: failure()
         run: Get-Content "$HOME\.easel\server.log" -ErrorAction SilentlyContinue

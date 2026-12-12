@@ -166,6 +166,32 @@ class Viewer : Form
 
 static class Program
 {
+    // A windowed process launching a console child without a console must connect
+    // the agent's pipes explicitly. Relay bytes so JSON lines keep their UTF-8 encoding.
+    static async Task<int> RunMcp(Installation installation, string[] args)
+    {
+        var info = new ProcessStartInfo(installation.Bun)
+        {
+            UseShellExecute = false, CreateNoWindow = true,
+            RedirectStandardInput = true, RedirectStandardOutput = true
+        };
+        info.ArgumentList.Add(installation.Cli);
+        foreach (var arg in args) info.ArgumentList.Add(arg);
+        using var child = Process.Start(info)!;
+        var output = child.StandardOutput.BaseStream.CopyToAsync(Console.OpenStandardOutput());
+        var input = Task.Run(async () =>
+        {
+            using var pipe = child.StandardInput.BaseStream;
+            await Console.OpenStandardInput().CopyToAsync(pipe);
+        });
+        var exit = child.WaitForExitAsync();
+        if (await Task.WhenAny(input, exit) == input && !child.WaitForExit(5000))
+            child.Kill();
+        await exit;
+        await output;
+        return child.ExitCode;
+    }
+
     [STAThread]
     static void Main(string[] args)
     {
@@ -177,12 +203,7 @@ static class Program
             var installation = Installation.Load();
             if (args.FirstOrDefault() == "mcp")
             {
-                var info = new ProcessStartInfo(installation.Bun) { UseShellExecute = false, CreateNoWindow = true };
-                info.ArgumentList.Add(installation.Cli);
-                foreach (var arg in args) info.ArgumentList.Add(arg);
-                using var child = Process.Start(info)!;
-                child.WaitForExit();
-                Environment.ExitCode = child.ExitCode;
+                Environment.ExitCode = RunMcp(installation, args).GetAwaiter().GetResult();
                 return;
             }
             if (args.Contains("--background")) installation.StartServer().GetAwaiter().GetResult();
