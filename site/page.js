@@ -168,11 +168,71 @@ const short = {
   label: intro.dataset.mobileLabel, seconds: Number(intro.dataset.mobileSeconds)
 }
 
+// Safari disables its controls after a rejected range probe. A plain GET lets
+// the same player seek locally, even when partial responses are unavailable.
+const help = $('.playback-help')
+const retry = $('.playback-help button')
+const direct = $('.playback-help a')
+let source = video.getAttribute('src')
+let download
+let localVideo
+function playbackStatus(message, failed = false) {
+  help.hidden = !message
+  video.inert = !!message
+  retry.hidden = !failed
+  help.querySelector('p').textContent = message
+  direct.setAttribute('href', source)
+}
+function playVideo() {
+  const requested = video.src
+  video.play().catch(error => {
+    // Pausing, changing films and a browser requiring a direct tap aren't network errors.
+    if (video.src !== requested || error.name === 'AbortError' || error.name === 'NotAllowedError') return
+    recoverVideo()
+  })
+}
+async function recoverVideo() {
+  if (download || !help.hidden) return
+  const fail = () => playbackStatus('Couldn’t load the video.', true)
+  if (localVideo || location.protocol === 'file:') return fail()
+  const request = new AbortController()
+  download = request
+  const timeout = setTimeout(() => request.abort(), 20000)
+  const position = video.currentTime
+  playbackStatus('Loading video…')
+  try {
+    const response = await fetch(source, { mode: 'same-origin', cache: 'reload', signal: request.signal })
+    if (download !== request) return
+    if (response.status !== 200 || !response.headers.get('content-type')?.startsWith('video/')) return fail()
+    const file = await response.blob()
+    if (download !== request) return
+    localVideo = URL.createObjectURL(file)
+    video.src = localVideo
+    if (position > 0) video.currentTime = position
+    playbackStatus('')
+    playVideo()
+  } catch {
+    if (download === request) fail()
+  } finally {
+    clearTimeout(timeout)
+    if (download === request) download = null
+  }
+}
+video.addEventListener('error', () => {
+  if (video.error && video.error.code !== MediaError.MEDIA_ERR_ABORTED) recoverVideo()
+})
+retry.addEventListener('click', () => watch($('[data-film][aria-current]')))
+
 function selectFilm(link) {
-  if (video.src === link.href) return
+  if (source === link.getAttribute('href') && !video.error && help.hidden) return
+  download?.abort()
+  download = null
+  if (localVideo) URL.revokeObjectURL(localVideo)
+  localVideo = null
   for (const film of films) film.removeAttribute('aria-current')
   link.setAttribute('aria-current', 'true')
-  const source = link.getAttribute('href')
+  source = link.getAttribute('href')
+  playbackStatus('')
   $('.cinema').classList.toggle('portrait', source === short.href)
   if (link === intro) video.poster = source === short.href ? short.poster : full.poster
   else video.removeAttribute('poster')
@@ -184,7 +244,7 @@ function selectFilm(link) {
 function adaptIntro() {
   const current = intro.hasAttribute('aria-current')
   // Rotating a phone or entering full screen must not restart a film, even when paused.
-  if (current && !video.ended && (!video.paused || video.currentTime > 0)) return
+  if (current && (download || (!video.ended && (!video.paused || video.currentTime > 0)))) return
   const cut = phone.matches ? short : full
   intro.setAttribute('href', cut.href)
   intro.querySelector('span').textContent = cut.label
@@ -199,12 +259,13 @@ phone.addEventListener('change', adaptIntro)
 video.addEventListener('ended', adaptIntro)
 
 function watch(link) {
+  if (download && link.hasAttribute('aria-current')) return
   selectFilm(link)
   if (link !== intro) adaptIntro()
-  // The native controls remain available if a browser requires a second tap.
-  video.play().catch(() => {})
+  playVideo()
   video.focus({ preventScroll: true })
-  video.scrollIntoView({ block: 'center' })
+  const target = phone.matches ? $('#films') : video
+  target.scrollIntoView({ block: 'center' })
 }
 for (const link of document.querySelectorAll('[data-watch], [data-film]')) {
   link.addEventListener('click', event => {

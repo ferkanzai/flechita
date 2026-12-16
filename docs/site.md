@@ -49,7 +49,8 @@ copies only the files listed in [build-site.ts](../scripts/build-site.ts). The
 loopback port, blocks external requests and removes the copy when it finishes.
 It covers six widths, both outcomes, keyboard controls, all three comparison views,
 the pronunciation, inline videos, repository links and the path from an MCP response
-to the corresponding edit in the demo.
+to the corresponding edit in the demo. It also blocks the video stream to check
+automatic recovery, then blocks the whole file to test the retry controls.
 
 ## Change the page
 
@@ -77,6 +78,12 @@ The player offers two choices. The first is a 64-second walkthrough on desktop
 or a 27-second overview on portrait screens up to 560 CSS pixels wide. Both
 use `site-film-walkthrough`. The second is the same 32-second worktree review
 on every device. Rotating a phone during playback keeps the current video and position.
+
+The player requests video only after a tap or click. Some networks reject the
+browser’s first request for a few bytes of the file. If playback fails, the
+player fetches the selected MP4 once from the same origin and plays it from
+memory. If that fails too, **Try again** starts a fresh request and **Open
+video** opens the MP4 directly.
 
 To override both repository buttons and add a repository link in the demo, set
 `FLECHITA_PUBLIC_REPO` to the public `https://github.com/owner/repository` URL

@@ -181,8 +181,44 @@ try {
   await phone.getByRole('heading', { name: 'Location included' }).waitFor()
   await page.getByRole('button', { name: 'Done' }).click()
   assert(await page.locator('#copy-element').isVisible())
+  // A rejected range probe leaves Safari's native Play button disabled. Exercise
+  // the actual media element, including a second film and a failed full download.
+  const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' })
+  mobile.setDefaultTimeout(7500)
+  mobile.on('pageerror', e => errors.push(e.message))
+  const downloads: string[] = []
+  let unavailable = false
+  await mobile.route('**/*', route => {
+    const request = route.request()
+    if (!request.url().startsWith(base)) return route.abort()
+    const path = new URL(request.url()).pathname
+    if (!path.endsWith('.mp4')) return route.continue()
+    if (request.resourceType() === 'media' || unavailable) return route.fulfill({ status: 503 })
+    assert(!request.headers().range)
+    downloads.push(path)
+    return route.continue()
+  })
+  await mobile.goto(base)
+  const playing = () => mobile.waitForFunction(() => {
+    const el = document.querySelector('video')!
+    return el.currentTime > 0 && !el.paused && el.videoWidth > 0
+  })
+  await mobile.locator('[data-id="site-tour"]').click()
+  await playing()
+  assert.deepEqual(downloads, ['/films/Flechita-portrait.mp4'])
+  unavailable = true
+  await mobile.locator('[data-film="worktrees"]').click()
+  const retry = mobile.getByRole('button', { name: 'Try again' })
+  await retry.waitFor()
+  assert.equal(await mobile.getByRole('link', { name: 'Open video' }).getAttribute('href'), 'films/Flechita-worktrees.mp4')
+  unavailable = false
+  await retry.click()
+  await playing()
+  assert(await retry.isHidden())
+  assert.deepEqual(downloads, ['/films/Flechita-portrait.mp4', '/films/Flechita-worktrees.mp4'])
+  await mobile.close()
   assert.deepEqual(errors, [])
-  console.log(`Checked ${files.length} site files, 6 widths, the pronunciation, both choices, MCP responses, three comparison modes, inline films, GitHub links and full-window Play.`)
+  console.log(`Checked ${files.length} site files, 6 widths, the pronunciation, both choices, MCP responses, three comparison modes, inline films, playback recovery, GitHub links and full-window Play.`)
 } finally {
   await browser.close()
   server.stop(true)
