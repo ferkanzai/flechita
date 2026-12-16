@@ -181,14 +181,54 @@ try {
   await phone.getByRole('heading', { name: 'Location included' }).waitFor()
   await page.getByRole('button', { name: 'Done' }).click()
   assert(await page.locator('#copy-element').isVisible())
-  // A rejected range probe leaves Safari's native Play button disabled. Exercise
-  // the actual media element, including a second film and a failed full download.
-  const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' })
-  mobile.setDefaultTimeout(7500)
-  mobile.on('pageerror', e => errors.push(e.message))
+  // A phone tap should navigate directly to an MP4. Stand in for the OS
+  // player with a text response so Back can be tested without a media codec.
+  const phonePage = await browser.newPage({
+    viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block'
+  })
+  phonePage.setDefaultTimeout(5000)
+  phonePage.on('pageerror', e => errors.push(e.message))
+  const requests: string[] = []
+  await phonePage.route('**/*', route => {
+    const request = route.request()
+    if (!request.url().startsWith(base)) return route.abort()
+    if (!request.url().endsWith('.mp4')) return route.continue()
+    requests.push(request.resourceType())
+    return route.fulfill({ status: 200, contentType: 'text/plain', body: 'Phone player' })
+  })
+  await phonePage.goto(base + '#films')
+  const poster = phonePage.locator('[data-id="site-player-native"]')
+  const links = ['site-tour', 'site-player-native', 'site-film-walkthrough', 'site-review-film', 'site-film-worktrees']
+  for (const [width, height, introName] of [[390, 844, 'portrait'], [844, 390, 'walkthrough']] as const) {
+    await phonePage.setViewportSize({ width, height })
+    await poster.waitFor()
+    await phonePage.locator('[data-film="walkthrough"][href$="-' + introName + '.mp4"]').waitFor()
+    assert(await phonePage.locator('#films video').isHidden())
+    assert(await phonePage.locator('.playback-help').isHidden())
+    assert.equal(await poster.locator('img').getAttribute('src'), width === 390 ? 'films/portrait.webp' : 'films/cover.webp')
+    for (const id of links) {
+      const link = phonePage.locator('[data-id="' + id + '"]')
+      const file = 'films/Flechita-' + (id.includes('review') || id.includes('worktrees') ? 'worktrees' : introName) + '.mp4'
+      assert.equal(await link.getAttribute('href'), file)
+      const nav = phonePage.waitForRequest(base + file)
+      await link.tap()
+      assert((await nav).isNavigationRequest())
+      await phonePage.waitForURL(base + file)
+      await phonePage.goBack()
+      assert.equal(phonePage.url(), base + '#films')
+    }
+  }
+  assert.deepEqual(requests, Array(links.length * 2).fill('document'))
+  await phonePage.close()
+
+  // On a narrow mouse-controlled desktop the player stays inline. Exercise a
+  // rejected range probe, a second film, and a failed full download.
+  const inline = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' })
+  inline.setDefaultTimeout(7500)
+  inline.on('pageerror', e => errors.push(e.message))
   const downloads: string[] = []
   let unavailable = false
-  await mobile.route('**/*', route => {
+  await inline.route('**/*', route => {
     const request = route.request()
     if (!request.url().startsWith(base)) return route.abort()
     const path = new URL(request.url()).pathname
@@ -198,27 +238,27 @@ try {
     downloads.push(path)
     return route.continue()
   })
-  await mobile.goto(base)
-  const playing = () => mobile.waitForFunction(() => {
+  await inline.goto(base)
+  const playing = () => inline.waitForFunction(() => {
     const el = document.querySelector('video')!
     return el.currentTime > 0 && !el.paused && el.videoWidth > 0
   })
-  await mobile.locator('[data-id="site-tour"]').click()
+  await inline.locator('[data-id="site-tour"]').click()
   await playing()
   assert.deepEqual(downloads, ['/films/Flechita-portrait.mp4'])
   unavailable = true
-  await mobile.locator('[data-film="worktrees"]').click()
-  const retry = mobile.getByRole('button', { name: 'Try again' })
+  await inline.locator('[data-film="worktrees"]').click()
+  const retry = inline.getByRole('button', { name: 'Try again' })
   await retry.waitFor()
-  assert.equal(await mobile.getByRole('link', { name: 'Open video' }).getAttribute('href'), 'films/Flechita-worktrees.mp4')
+  assert.equal(await inline.getByRole('link', { name: 'Open video' }).getAttribute('href'), 'films/Flechita-worktrees.mp4')
   unavailable = false
   await retry.click()
   await playing()
   assert(await retry.isHidden())
   assert.deepEqual(downloads, ['/films/Flechita-portrait.mp4', '/films/Flechita-worktrees.mp4'])
-  await mobile.close()
+  await inline.close()
   assert.deepEqual(errors, [])
-  console.log(`Checked ${files.length} site files, 6 widths, the pronunciation, both choices, MCP responses, three comparison modes, inline films, playback recovery, GitHub links and full-window Play.`)
+  console.log(`Checked ${files.length} site files, 6 widths, the pronunciation, both choices, MCP responses, three comparison modes, native phone links, inline films, playback recovery, GitHub links and full-window Play.`)
 } finally {
   await browser.close()
   server.stop(true)

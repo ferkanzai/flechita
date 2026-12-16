@@ -88,11 +88,11 @@ test('the landing page points at the sample’s real controls and destinations',
 test('two playlist entries share three captioned films across desktop and phone', () => {
   const home = source('website.flechita/screens/site/website-home-1440.html')
   expect(home.match(/data-film="[^"]+"/g)).toEqual(['data-film="walkthrough"', 'data-film="worktrees"'])
-  expect(home).toContain('data-mobile-poster="../docs/tour/portrait.webp"')
+  expect(home).toContain('data-id="site-player-native" href="../docs/tour/Flechita-portrait.mp4"')
+  expect(home).toContain('src="../docs/tour/portrait.webp"')
   for (const [cut, duration] of [['walkthrough', 64], ['portrait', 27], ['worktrees', 32]] as const) {
     const captions = source('docs/tour/Flechita-' + cut + '.vtt').trim().split(/\r?\n\r?\n/).slice(1)
-    const attr = cut === 'portrait' ? 'data-mobile-href' : 'href'
-    expect(home).toContain(' ' + attr + '="../docs/tour/Flechita-' + cut + '.mp4"')
+    expect(home).toContain(' href="../docs/tour/Flechita-' + cut + '.mp4"')
     let end = 0
     for (const caption of captions) {
       const [range, ...lines] = caption.split(/\r?\n/)

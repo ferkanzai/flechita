@@ -150,7 +150,9 @@ files, high-resolution masters, audio stems and draft launch notes outside Git.
 1. Run `bun run build:site` and open `build/site/index.html`. Check **Watch Flechita**,
    **Watch the review**, playback with sound off and **Try Flechita**. Confirm that the
    27-second overview replaces the 64-second walkthrough on a phone in portrait.
-   Check the poster, captions and duration, then rotate during playback.
+   Check the poster, captions and duration. On a phone, open each MP4 from the
+   poster or links, then return to the page. Rotate and check the links again.
+   On desktop, confirm both films play in the page.
 2. Select the button in the live app. Compare the output of `get_selection` with the
    response under **What MCP returns**. Omit local paths and timestamps from new recordings.
 3. If the example, tool list or device frame changes, check the instructions, captions

@@ -153,18 +153,22 @@ copy.addEventListener('click', async () => {
 $('.dismiss').addEventListener('click', () => sheet.close())
 sheet.addEventListener('click', event => { if (event.target === sheet) sheet.close() })
 
-// Keep the videos on the homepage. No video bytes are requested until Play.
+// Phones open each MP4 directly. Desktop playback stays on the homepage.
 const video = $('.cinema video')
 const films = [...document.querySelectorAll('[data-film]')]
 const intro = $('[data-film="walkthrough"]')
 const introDuration = $('[data-watch="walkthrough"] span')
-const phone = matchMedia('(max-width: 560px) and (orientation: portrait)')
+const portrait = matchMedia('(max-width: 560px) and (orientation: portrait)')
+const phone = matchMedia('(any-pointer: coarse) and (max-width: 560px), (any-pointer: coarse) and (max-height: 560px) and (max-width: 1024px)')
+const poster = $('.phone-film')
+const posterImage = poster.querySelector('img')
+const watchLinks = [...document.querySelectorAll('[data-watch]')]
 const full = {
   href: intro.getAttribute('href'), poster: video.getAttribute('poster'),
   label: intro.querySelector('span').textContent, seconds: parseInt(introDuration.textContent, 10)
 }
 const short = {
-  href: intro.dataset.mobileHref, poster: video.dataset.mobilePoster,
+  href: poster.getAttribute('href'), poster: posterImage.getAttribute('src'),
   label: intro.dataset.mobileLabel, seconds: Number(intro.dataset.mobileSeconds)
 }
 
@@ -192,7 +196,7 @@ function playVideo() {
   })
 }
 async function recoverVideo() {
-  if (download || !help.hidden) return
+  if (video.hidden || download || !help.hidden) return
   const fail = () => playbackStatus('Couldn’t load the video.', true)
   if (localVideo || location.protocol === 'file:') return fail()
   const request = new AbortController()
@@ -223,16 +227,19 @@ video.addEventListener('error', () => {
 })
 retry.addEventListener('click', () => watch($('[data-film][aria-current]')))
 
-function selectFilm(link) {
-  if (source === link.getAttribute('href') && !video.error && help.hidden) return
+function resetPlayer() {
   download?.abort()
   download = null
   if (localVideo) URL.revokeObjectURL(localVideo)
   localVideo = null
   for (const film of films) film.removeAttribute('aria-current')
+  playbackStatus('')
+}
+function selectFilm(link) {
+  if (source === link.getAttribute('href') && !video.error && help.hidden) return
+  resetPlayer()
   link.setAttribute('aria-current', 'true')
   source = link.getAttribute('href')
-  playbackStatus('')
   $('.cinema').classList.toggle('portrait', source === short.href)
   if (link === intro) video.poster = source === short.href ? short.poster : full.poster
   else video.removeAttribute('poster')
@@ -241,20 +248,45 @@ function selectFilm(link) {
   video.src = source
 }
 
+function filmFor(link) {
+  return link.dataset.film ? link : films.find(item => item.dataset.film === link.dataset.watch)
+}
 function adaptIntro() {
   const current = intro.hasAttribute('aria-current')
-  // Rotating a phone or entering full screen must not restart a film, even when paused.
-  if (current && (download || (!video.ended && (!video.paused || video.currentTime > 0)))) return
-  const cut = phone.matches ? short : full
+  // Keep the position of an inline video on resize, even when paused.
+  if (!phone.matches && current && (download || (!video.ended && (!video.paused || video.currentTime > 0)))) return
+  const cut = portrait.matches ? short : full
   intro.setAttribute('href', cut.href)
   intro.querySelector('span').textContent = cut.label
   const time = intro.querySelector('time')
   time.dateTime = 'PT' + cut.seconds + 'S'
   time.textContent = Math.floor(cut.seconds / 60) + ':' + String(cut.seconds % 60).padStart(2, '0')
   introDuration.textContent = cut.seconds + 's'
-  if (current) selectFilm(intro)
+  // Use real MP4 links for every phone entry point. Back returns to the
+  // original page and the embedded player never tries to load the movie.
+  for (const link of watchLinks) {
+    link.setAttribute('href', phone.matches ? filmFor(link).getAttribute('href') : '#films')
+  }
+  poster.hidden = !phone.matches
+  if (phone.matches) {
+    if (!video.hidden) {
+      resetPlayer()
+      video.hidden = true
+      source = ''
+      video.removeAttribute('src')
+      video.load()
+    }
+    $('.cinema').classList.toggle('portrait', cut === short)
+    poster.setAttribute('href', cut.href)
+    poster.setAttribute('aria-label', 'Play ' + cut.label + ', ' + cut.seconds + ' seconds')
+    posterImage.setAttribute('src', cut.poster)
+  } else if (video.hidden || current) {
+    video.hidden = false
+    selectFilm(intro)
+  }
 }
 adaptIntro()
+portrait.addEventListener('change', adaptIntro)
 phone.addEventListener('change', adaptIntro)
 video.addEventListener('ended', adaptIntro)
 
@@ -264,14 +296,14 @@ function watch(link) {
   if (link !== intro) adaptIntro()
   playVideo()
   video.focus({ preventScroll: true })
-  const target = phone.matches ? $('#films') : video
+  const target = portrait.matches ? $('#films') : video
   target.scrollIntoView({ block: 'center' })
 }
-for (const link of document.querySelectorAll('[data-watch], [data-film]')) {
+for (const link of [...watchLinks, ...films]) {
   link.addEventListener('click', event => {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    if (phone.matches || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     event.preventDefault()
-    watch(link.dataset.film ? link : films.find(item => item.dataset.film === link.dataset.watch))
+    watch(filmFor(link))
   })
 }
 

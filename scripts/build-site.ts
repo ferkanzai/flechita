@@ -33,7 +33,7 @@ function landing(repo: string) {
   const body = screen('2vv62w') +
     '<dialog class="response-dialog" aria-labelledby="response-title">' + screen('xmb1th') + '</dialog>'
   const page = new HTMLRewriter()
-  for (const attr of ['src', 'href', 'poster', 'data-mobile-href', 'data-mobile-poster']) {
+  for (const attr of ['src', 'href', 'poster']) {
     page.on(`[${attr}]`, {
       element(el) {
         const path = el.getAttribute(attr)!
@@ -44,6 +44,13 @@ function landing(repo: string) {
       }
     })
   }
+  // Flechita checks every image on the canvas. Only the published page can
+  // defer the phone poster while the desktop player is visible.
+  page.on('[data-id="site-player-native"] img', {
+    element(el) {
+      el.setAttribute('loading', 'lazy')
+    }
+  })
   if (repo) {
     page.on('[data-id="site-github"], [data-id="site-download"]', {
       element(el) {

@@ -48,9 +48,10 @@ copies only the files listed in [build-site.ts](../scripts/build-site.ts). The
 [interactive check](../scripts/check-site.ts) serves a separate copy on a temporary
 loopback port, blocks external requests and removes the copy when it finishes.
 It covers six widths, both outcomes, keyboard controls, all three comparison views,
-the pronunciation, inline videos, repository links and the path from an MCP response
-to the corresponding edit in the demo. It also blocks the video stream to check
-automatic recovery, then blocks the whole file to test the retry controls.
+the pronunciation, repository links and the path from an MCP response to the
+corresponding edit in the demo. It follows all five phone video links in both
+orientations and checks Back. For the desktop player it blocks the video stream
+to check automatic recovery, then blocks the whole file to test the retry controls.
 
 ## Change the page
 
@@ -71,15 +72,21 @@ automatic recovery, then blocks the whole file to test the retry controls.
 ## Choose the links
 
 The header (`site-github`) and **Get Flechita** (`site-download`) both link directly
-to the repository. **Try Flechita** opens the canvas. **Watch Flechita** and
-**Watch the review** play videos on the homepage. The demo and films work without a GitHub account.
+to the repository. **Try Flechita** opens the canvas. The demo and films work
+without a GitHub account.
 
 The player offers two choices. The first is a 64-second walkthrough on desktop
 or a 27-second overview on portrait screens up to 560 CSS pixels wide. Both
 use `site-film-walkthrough`. The second is the same 32-second worktree review
-on every device. Rotating a phone during playback keeps the current video and position.
+on every device.
 
-The player requests video only after a tap or click. Some networks reject the
+On touch phones, **Watch Flechita**, **Watch the review**, the poster
+(`site-player-native`) and both video titles link straight to their MP4s.
+The phone opens its own player. Close it or use Back to return to the page.
+The controls stay direct links in landscape. The videos have captions in the
+picture so they remain readable without sound.
+
+On desktop, videos play inline after a click. Some networks reject the
 browser’s first request for a few bytes of the file. If playback fails, the
 player fetches the selected MP4 once from the same origin and plays it from
 memory. If that fails too, **Try again** starts a fresh request and **Open

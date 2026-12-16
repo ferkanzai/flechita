@@ -97,7 +97,11 @@
 
     <section id="films" data-name="Films" data-id="site-films" class="films wrap" aria-labelledby="films-title">
       <div class="cinema" data-name="Video player" data-id="site-player">
-        <video playsinline controls preload="none" width="1440" height="810" poster="../docs/tour/cover.webp" data-mobile-poster="../docs/tour/portrait.webp"
+        <a class="phone-film" data-id="site-player-native" href="../docs/tour/Flechita-portrait.mp4" aria-label="Play quick overview" hidden>
+          <img src="../docs/tour/portrait.webp" alt="" width="720" height="1280">
+          <svg aria-hidden="true"><use href="#play"/></svg>
+        </a>
+        <video playsinline controls preload="none" width="1440" height="810" poster="../docs/tour/cover.webp"
           src="../docs/tour/Flechita-walkthrough.mp4" aria-label="Flechita walkthrough">
           <track kind="captions" label="English" srclang="en" src="../docs/tour/Flechita-walkthrough.vtt">
         </video>
@@ -110,7 +114,7 @@
       <div class="playlist" data-id="site-playlist" data-name="Choose a film">
         <h2 id="films-title">Watch <em>Flechita.</em></h2>
         <a data-film="walkthrough" data-id="site-film-walkthrough" href="../docs/tour/Flechita-walkthrough.mp4" aria-current="true"
-          data-mobile-href="../docs/tour/Flechita-portrait.mp4" data-mobile-label="Quick overview" data-mobile-seconds="27"><svg aria-hidden="true"><use href="#play"/></svg><span>Full walkthrough</span> <time datetime="PT64S">1:04</time></a>
+          data-mobile-label="Quick overview" data-mobile-seconds="27"><svg aria-hidden="true"><use href="#play"/></svg><span>Full walkthrough</span> <time datetime="PT64S">1:04</time></a>
         <a data-film="worktrees" data-id="site-film-worktrees" href="../docs/tour/Flechita-worktrees.mp4"><svg aria-hidden="true"><use href="#play"/></svg>Worktrees and Changes <time datetime="PT32S">0:32</time></a>
       </div>
     </section>

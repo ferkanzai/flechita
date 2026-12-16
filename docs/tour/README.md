@@ -5,8 +5,9 @@
 [![The Flechita canvas with three screens and the prompt “Change this button.” Which one?](cover.webp)](Flechita-walkthrough.mp4?raw=true)
 
 [Watch on flechita.dev](https://flechita.dev/#films) or download a video above.
-On phones in portrait, the [27-second overview](Flechita-portrait.mp4?raw=true) uses
-larger text and close-ups of the selection. The worktree review is available on every screen.
+On a phone, tap the video to open the phone’s player. In portrait, the
+[27-second overview](Flechita-portrait.mp4?raw=true) uses larger text and close-ups
+of the selection. On desktop, both films play on the homepage.
 On the homepage, open **What MCP returns** next to the phone to inspect the selected
 button. **Compare the edit** takes you to the [worktree comparison](https://flechita.dev/demo/#changes).
 You can also [download the offline canvas](../index.html?raw=true).
