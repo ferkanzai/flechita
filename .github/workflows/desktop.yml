@@ -45,6 +45,11 @@ jobs:
       - run: bun test
       - name: Play both flows, make an MCP edit and compare Git worktrees
         run: bun run check:demo
+      - name: Check the website on loopback
+        if: matrix.platform == 'macos' && matrix.arch == 'arm64'
+        run: |
+          bun run build:site
+          bun run check:site
       - name: Build the desktop app without installing
         run: bun scripts/build-app.ts --no-install
       - name: Launch WebView2 before and after installing the Windows app

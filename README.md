@@ -1,14 +1,16 @@
 # Flechita
 
+*fleh-CHEE-tah* · Spanish for “little arrow” · [Hear it](https://flechita.dev/flechita.mp3)
+
 **Point at a button. Your agent knows which one.**
 
-Flechita is a live canvas for HTML prototypes you keep in Git. Select a button and Claude Code,
+[Flechita](https://flechita.dev/) is a live canvas for HTML prototypes you keep in Git. Select a button and Claude Code,
 Codex or Cursor can read its screen ID, element ID and HTML through the Model Context
 Protocol (MCP). Try the edit in an iPhone frame. If several agents are working in
 [Git worktrees](#review-designs-across-git-worktrees), compare their screens without
 switching branches or stashing your work.
 
-[Watch the 64-second tour (MP4)](docs/tour/Flechita-walkthrough.mp4?raw=true) · [Try the offline demo](docs/index.html?raw=true) · [Get Flechita](#get-flechita) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md)
+[Try the live demo](https://flechita.dev/demo/) · [Watch the 64-second tour](https://flechita.dev/tour/) · [Get Flechita](#get-flechita) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md)
 
 [![Flechita connects the Share sighting button to its ID, share-note, on screen ntd402. It opens shr402.](docs/tour/button.webp)](docs/tour/Flechita-walkthrough.mp4?raw=true)
 
@@ -30,7 +32,7 @@ Already have a `.pen` file? [Import it](docs/reference.md#import-from-pendev) an
 In **Field notes**, you’ve spotted a kingfisher. Does **Share sighting** immediately tell
 people where it nests? The next screen lets you choose.
 
-1. [Download the demo](docs/index.html?raw=true) and open the HTML file in a browser. If GitHub shows the source, choose **Download raw file**. It works offline without an account or agent.
+1. [Open Field notes](https://flechita.dev/demo/) in a browser or [download the HTML](docs/index.html?raw=true) to run it offline. No account or agent required.
 2. Open **Common kingfisher → Share sighting**. Choose **Hide location**, then **Change choice → Include location**. Only the second preview shows North Pond.
 3. Choose **Done** and **Try the new label**. Does **Preview sharing options** make the next step clearer? Both choices still work.
 
@@ -108,13 +110,13 @@ to see your own edits beside the agent’s. **Open** gives that branch its own t
 
 ## Get Flechita
 
-The desktop clients are in preview. Check [Releases](https://github.com/ferkanzai/easel/releases)
+The desktop clients are in preview. Check [Releases](https://github.com/ferkanzai/flechita/releases)
 for available downloads. To try the latest code before a package is published, [run from source](#run-from-source).
 
 | Platform | How to start |
 | --- | --- |
 | macOS 13+ | Choose `Flechita-macos-arm64.zip` for Apple silicon or `Flechita-macos-x64.zip` for Intel. Unzip and move **Flechita.app** to Applications. Source builds require Xcode Command Line Tools. |
-| Windows 11, x64 | Open `Flechita-windows-x64.exe` from a stable folder. Requires WebView2. The [earlier Windows preview](https://github.com/ferkanzai/easel/releases/tag/windows-preview-2) predates **Play sample**. |
+| Windows 11, x64 | Open `Flechita-windows-x64.exe` from a stable folder. Requires WebView2. The [earlier Windows preview](https://github.com/ferkanzai/flechita/releases/tag/windows-preview-2) predates **Play sample**. |
 | Browser | Run the source steps below. Linux desktop packages and native mobile apps are [on the roadmap](ROADMAP.md). A [phone web viewer](docs/reference.md#review-on-a-phone) is available today. |
 
 Preview builds use an ad hoc signature on macOS and are unsigned on Windows. The Mac builds
@@ -127,7 +129,7 @@ Prefer to hand this to a coding agent? [Copy the build prompt](docs/build.md#ask
 Install [Bun](https://bun.sh) 1.4 or newer. The install downloads Chromium for screenshots.
 
 ```sh
-git clone https://github.com/ferkanzai/easel.git flechita
+git clone https://github.com/ferkanzai/flechita.git flechita
 cd flechita
 bun install --frozen-lockfile
 bun run demo
@@ -147,7 +149,7 @@ login. [Security and privacy](SECURITY.md)
 
 ## Get involved
 
-[Report a bug or propose a change](https://github.com/ferkanzai/easel/issues/new/choose).
+[Report a bug or propose a change](https://github.com/ferkanzai/flechita/issues/new/choose).
 A short sequence of clicks and what you expected to see is particularly useful.
 See the [contributing guide](CONTRIBUTING.md) and [open roadmap](ROADMAP.md) for ways to help.
 

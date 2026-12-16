@@ -1,0 +1,21 @@
+{
+  "name": "flechita",
+  "main": "media.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "flechita.dev", "custom_domain": true }
+  ],
+  "assets": {
+    "directory": "../build/site",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/flechita.mp3",
+      "/tour/Flechita-walkthrough.mp4",
+      "/tour/Flechita-worktrees.mp4",
+      "/tour/Flechita-portrait.mp4"
+    ],
+    "not_found_handling": "404-page"
+  }
+}

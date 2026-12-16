@@ -6,7 +6,7 @@ source or preview when reporting a problem. There are no maintained long-term re
 ## Report a problem
 
 Use **Security → Report a vulnerability** on
-[the repository](https://github.com/ferkanzai/easel/security) when available.
+[the repository](https://github.com/ferkanzai/flechita/security) when available.
 [GitHub explains the private reporting process](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/report-privately).
 If that option is missing, open an issue titled **Private security contact requested** and
 mention [@ferkanzai](https://github.com/ferkanzai). Leave all technical details out of

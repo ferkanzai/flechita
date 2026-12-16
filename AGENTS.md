@@ -13,10 +13,13 @@ bun install --frozen-lockfile
 bun run typecheck
 bun test
 bun run check:demo
+bun run check:site
 ```
 
 - The demo check tests an MCP edit and two linked Git worktrees in a disposable viewer. It writes
   `build/release/Flechita-demo.html`. Use `bun run build:demo` for the HTML alone.
+- The [site check](docs/site.md) uses a temporary loopback server. Use `bun run build:site`
+  for `build/site/`. Builds and tests never deploy.
 - For a local Mac or Windows build, run `bun scripts/build-app.ts --no-install`.
   Run the [packaging checks](docs/releasing.md) for a standalone client.
 - For manual testing, use [an isolated home and port](CONTRIBUTING.md#get-running).

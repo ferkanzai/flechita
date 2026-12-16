@@ -26,7 +26,7 @@ under `%LOCALAPPDATA%\Flechita\runtime` on first launch. Keep the executable in 
 preview is unsigned. Verify its checksum when provided or build from source.
 
 **Ctrl+O** opens a document or repository folder. **Ctrl+I** imports a `.pen` file.
-**F11** toggles full screen. In the older [Windows preview](https://github.com/ferkanzai/easel/releases/tag/windows-preview-2),
+**F11** toggles full screen. In the older [Windows preview](https://github.com/ferkanzai/flechita/releases/tag/windows-preview-2),
 open [the sample folder](../examples/sample.flechita) from a checkout manually.
 
 ### From a checkout

@@ -14,16 +14,16 @@ The order below is a proposal. Dates depend on testing and contributor interest.
 - [x] Render web, iPhone and Pixel designs with shared tokens, themes and icons. [Check safe areas and tap targets](docs/reference.md#check-a-phone-layout).
 - [x] Import a Pen.dev design and keep the original file.
 - [x] Build standalone macOS and Windows previews. Review from a phone using the [web viewer](docs/reference.md#review-on-a-phone).
-- [x] Try both sharing paths and a revised button label in [one offline HTML file](docs/index.html?raw=true) without an agent.
+- [x] Try both sharing paths and a revised button label [online](https://flechita.dev/demo/) or in [one offline HTML file](docs/index.html?raw=true) without an agent.
 
-The [release list](https://github.com/ferkanzai/easel/releases) shows which builds are already packaged for download.
+The [release list](https://github.com/ferkanzai/flechita/releases) shows which builds are already packaged for download.
 
 ## Next
 
 | Priority | What done looks like | How to help |
 | --- | --- | --- |
 | [Project-local npm package](#project-local-npm-package) | Add Flechita to an existing app as a dev dependency. Everyone uses the same CLI and MCP server from the project's lockfile. | Share how your team starts design tools in a single app or a monorepo. |
-| Trusted desktop downloads | Notarized Apple silicon and Intel apps plus a signed x64 Windows build, each with a checksum and a tested upgrade path. | Report clean-install experiences, especially after moving or replacing the app. |
+| [Trusted desktop downloads](docs/signing.md) | Notarized Apple silicon and Intel apps plus a signed x64 Windows build, each with a checksum and a tested upgrade path. | Report clean-install experiences, especially after moving or replacing the app. |
 | Easier flow review | The canvas shows where each option leads, flags a missing destination and lets a reviewer jump there. | Share a small example where a branch or dead end was hard to follow. |
 | Review on small screens | Keyboard, touch and screen-reader users can find the next action, go back and compare an edit without losing their place. | Try the same sample on a phone and laptop. Report the first difference that gets in the way. |
 
@@ -67,8 +67,8 @@ or a separate checkout of Flechita.
 
 ## Help choose the order
 
-[Search open issues](https://github.com/ferkanzai/easel/issues) and react to the ones that
-would unblock you. If yours is missing, [propose it](https://github.com/ferkanzai/easel/issues/new/choose)
+[Search open issues](https://github.com/ferkanzai/flechita/issues) and react to the ones that
+would unblock you. If yours is missing, [propose it](https://github.com/ferkanzai/flechita/issues/new/choose)
 with the steps you take today and the result you need. A small public sample helps more
 than an entire private project. To take on an item, comment on its issue and start with
 the [contributing guide](CONTRIBUTING.md). Roadmap changes are welcome as pull requests.

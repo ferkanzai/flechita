@@ -6,7 +6,8 @@ const root = resolve(import.meta.dir, '..')
 const documents = [
   'README.md', 'CONTRIBUTING.md', 'ROADMAP.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md',
   'AGENTS.md', 'CLAUDE.md', 'GUIDE.md', 'docs/build.md', 'docs/prompts.md',
-  'docs/reference.md', 'docs/releasing.md', 'docs/tour/README.md', 'examples/sample.flechita/README.md'
+  'docs/reference.md', 'docs/releasing.md', 'docs/site.md', 'docs/signing.md',
+  'docs/tour/README.md', 'examples/sample.flechita/README.md'
 ]
 const source = (file: string) => readFileSync(resolve(root, file), 'utf8')
 
@@ -34,7 +35,7 @@ test('reader links resolve to files and headings in this checkout', () => {
 
 test('build instructions point to scripts that ship with this checkout', () => {
   const { scripts } = JSON.parse(source('package.json'))
-  for (const file of ['README.md', 'AGENTS.md', 'CONTRIBUTING.md', 'docs/build.md', 'docs/prompts.md']) {
+  for (const file of ['README.md', 'AGENTS.md', 'CONTRIBUTING.md', 'docs/build.md', 'docs/site.md', 'docs/prompts.md']) {
     const markdown = source(file)
     for (const [, name] of markdown.matchAll(/\bbun run ([\w:-]+)/g)) {
       expect(scripts, `${file} references bun run ${name}`).toHaveProperty(name!)

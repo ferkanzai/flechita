@@ -38,7 +38,7 @@ a directory where you keep projects. If you already have this checkout, skip the
 first two commands and run the install from its root.
 
 ```sh
-git clone https://github.com/ferkanzai/easel.git flechita
+git clone https://github.com/ferkanzai/flechita.git flechita
 cd flechita
 bun install --frozen-lockfile
 ```

@@ -14,6 +14,9 @@ package tested on a different OS before merging, include `[preview windows]` or
 will be available for one day. Pull request jobs skip uploads. The workflow has
 read-only repository permissions and never publishes a release.
 
+These are development previews. See [the signing plan](signing.md) for what separates
+them from trusted installers, and [the site guide](site.md) for the public demo.
+
 ## Build from a clean checkout
 
 Use Bun 1.4.4, Python 3.10 or newer and Git. Run these commands at the repository root.
@@ -168,7 +171,6 @@ files, high-resolution masters, audio stems and draft launch notes outside Git.
 - [ ] Update the [README](../README.md) with the actual release links. Remove stale
   preview notes once a newer package exists.
 - [ ] Confirm the issue forms and private security channel work for outside contributors.
-  If a hosted demo is wanted, [configure GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
-  to serve the `docs` folder from the default branch. The root opens the interactive
-  demo and `tour/` opens the narrated chapter player. Check both from a signed-out
-  browser before adding live links to the README.
+- [ ] Verify [flechita.dev](https://flechita.dev/), the [demo](https://flechita.dev/demo/)
+  and the [tour](https://flechita.dev/tour/) without an account. Follow the
+  [site guide](site.md) to enable source links when the repository is public.

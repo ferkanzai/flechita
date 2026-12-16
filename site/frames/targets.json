@@ -1,0 +1,99 @@
+{
+  "ntd402": {
+    "name": "Journal — Kingfisher",
+    "targets": [
+      {
+        "label": "Field notes",
+        "id": null,
+        "to": "back",
+        "x": 24,
+        "y": 62,
+        "width": 104.421875,
+        "height": 44
+      },
+      {
+        "label": "Share sighting",
+        "id": "share-note",
+        "to": "shr402",
+        "x": 24,
+        "y": 768,
+        "width": 354,
+        "height": 56
+      }
+    ]
+  },
+  "shr402": {
+    "name": "Journal — Location",
+    "targets": [
+      {
+        "label": "Cancel",
+        "id": null,
+        "to": "back",
+        "x": 24,
+        "y": 62,
+        "width": 53.578125,
+        "height": 44
+      },
+      {
+        "label": "Hide location",
+        "id": "hide-location",
+        "to": "hid402",
+        "x": 24,
+        "y": 700,
+        "width": 354,
+        "height": 56
+      },
+      {
+        "label": "Include location",
+        "id": "show-location",
+        "to": "loc402",
+        "x": 24,
+        "y": 768,
+        "width": 354,
+        "height": 56
+      }
+    ]
+  },
+  "hid402": {
+    "name": "Link — Location hidden",
+    "targets": [
+      {
+        "label": "Change choice",
+        "id": null,
+        "to": "back",
+        "x": 24,
+        "y": 768,
+        "width": 354,
+        "height": 56
+      }
+    ]
+  },
+  "loc402": {
+    "name": "Link — Location included",
+    "targets": [
+      {
+        "label": "Change choice",
+        "id": null,
+        "to": "back",
+        "x": 24,
+        "y": 768,
+        "width": 354,
+        "height": 56
+      }
+    ]
+  },
+  "nts402": {
+    "name": "Journal — Field notes",
+    "targets": [
+      {
+        "label": "Kingfisher entry",
+        "id": "open-bird",
+        "to": "ntd402",
+        "x": 24,
+        "y": 245,
+        "width": 354,
+        "height": 342.625
+      }
+    ]
+  }
+}

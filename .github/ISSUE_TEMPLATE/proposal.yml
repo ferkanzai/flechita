@@ -3,7 +3,7 @@ description: Describe a design or review task Flechita could make easier.
 body:
   - type: markdown
     attributes:
-      value: Check the [roadmap](https://github.com/ferkanzai/easel/blob/main/ROADMAP.md) and search existing issues first.
+      value: Check the [roadmap](https://github.com/ferkanzai/flechita/blob/main/ROADMAP.md) and search existing issues first.
   - type: textarea
     id: problem
     attributes:

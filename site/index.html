@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Flechita · Point at a button. Your agent knows which one.</title>
+  <meta name="description" content="Try an HTML prototype, give your coding agent the exact button ID and markup over MCP, and compare the results across Git worktrees.">
+  <meta name="theme-color" content="#faf9f5">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Flechita · Point at a button. Your agent knows which one.">
+  <meta property="og:description" content="Clickable HTML prototypes for coding agents. Pick an element, follow its link and compare edits across Git worktrees.">
+  <meta property="og:image:alt" content="Flechita identifies the Share sighting button on a kingfisher journal entry.">
+  <meta name="twitter:card" content="summary_large_image">
+  {{share}}
+  <link rel="icon" href="flechita.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="page.js"></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17M13 5l7 7-7 7"/></symbol>
+    <symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/></symbol>
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="M7.5 4.7 19 12 7.5 19.3Z" fill="currentColor"/></symbol>
+    <symbol id="pointer" viewBox="0 0 24 24"><path d="m3.3 3.3 6.5 17 2.4-7.9 8.1-2.6zM13 13l7.2 7.3"/></symbol>
+    <symbol id="branch" viewBox="0 0 24 24"><path d="M6 3v13m12-8c0 5-3 9-9 10"/><circle cx="18" cy="5" r="3"/><circle cx="6" cy="19" r="3"/></symbol>
+    <symbol id="restart" viewBox="0 0 24 24"><path d="M4 5v6h6M4.6 10A8 8 0 1 1 6 18"/></symbol>
+  </svg>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="mast wrap">
+    <div class="brand">
+      <a class="wordmark" href="./index.html" aria-label="Flechita home"><img src="flechita.svg" width="38" height="38" alt="">Flechita</a>
+      <a class="pronounce" href="flechita.mp3" aria-label="Hear how to pronounce Flechita" title="Listen in Spanish">
+        <span>fleh-CHEE-tah</span><svg aria-hidden="true"><use href="#speaker"/></svg>
+      </a>
+      <audio id="audio" preload="none" src="flechita.mp3" lang="es"></audio>
+    </div>
+    <nav aria-label="Main">
+      <a href="#worktrees">Worktrees</a>
+      <a href="#about">About</a>
+      {{source}}
+    </nav>
+  </header>
+  <main id="main">
+    <section class="intro wrap" aria-labelledby="headline">
+      <div class="lead">
+        <h1 id="headline">Point at a button.<br>Your agent knows<br><em>which one.<svg viewBox="0 0 358 24" preserveAspectRatio="none" aria-hidden="true"><path d="M4 18C87 1 253 -1 352 12C267 8 176 8 113 17"/></svg></em></h1>
+        <p>Flechita keeps clickable HTML prototypes in Git. Select a button and your coding agent can read its ID, link and exact markup.</p>
+        <div class="actions">
+          <a class="primary" href="demo/index.html">Try the demo <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+          <a class="watch" href="tour/index.html"><svg aria-hidden="true"><use href="#play"/></svg> Watch the tour <span>64s</span></a>
+        </div>
+        <p class="works">Connect Claude Code, Codex or Cursor over MCP.</p>
+      </div>
+      <div class="stage" role="group" aria-label="Interactive example. Select a button in Field notes to follow its link.">
+        <div class="phone">
+          <div class="screen" id="screen">
+            <img id="frame" src="frames/ntd402.webp" alt="Common kingfisher in Field notes. A journal entry from North Pond." width="804" height="1748" fetchpriority="high">
+            <div id="targets"></div>
+            <svg id="cursor" viewBox="0 0 36 42" aria-hidden="true"><path d="M3 3 32 22 20 24 27 36 20 39 13 27 5 35Z"/></svg>
+          </div>
+        </div>
+        <svg id="wire" aria-hidden="true"><path/><circle r="4"/></svg>
+        <div class="inspector">
+          <div class="inspector-title"><svg aria-hidden="true"><use href="#pointer"/></svg><code>get_selection()</code></div>
+          <dl aria-live="polite" aria-atomic="true">
+            <div><dt>Screen ID</dt><dd id="screen-id">ntd402</dd></div>
+            <div><dt id="element-label">Button ID</dt><dd id="element-id">share-note</dd></div>
+            <div><dt>Opens</dt><dd id="target-id">shr402</dd></div>
+          </dl>
+        </div>
+        <button type="button" class="hint" id="hint" aria-label="Try the Share sighting button">
+          <span>Try it here</span>
+          <svg viewBox="0 0 76 41" aria-hidden="true"><path d="M71 5C59 25 31 39 6 24M22 20 5 24l10 13"/></svg>
+        </button>
+        <button id="restart-demo" hidden><svg aria-hidden="true"><use href="#restart"/></svg>Restart</button>
+        <noscript><a class="fallback" href="demo/index.html">Open the prototype</a></noscript>
+      </div>
+    </section>
+
+    <section class="reviews" id="worktrees" aria-labelledby="review-title">
+      <div class="wrap review-layout">
+        <div class="review-copy">
+          <p class="eyebrow"><svg aria-hidden="true"><use href="#branch"/></svg> Git worktrees</p>
+          <h2 id="review-title">See the change.<br><em>Stay on your branch.</em></h2>
+          <p>One agent edits a button. Another rewrites the next screen. Open <strong>Changes</strong> to review both worktrees alongside your own uncommitted edits.</p>
+          <p>Pick a screen to compare it with the common ancestor or <strong>This copy now</strong>. Open either branch in its own tab.</p>
+          <a class="watch" href="tour/Flechita-worktrees.mp4"><svg aria-hidden="true"><use href="#play"/></svg>Watch the review <span>32s</span></a>
+        </div>
+        <div class="viewer">
+          <div class="switch" role="group" aria-label="Review mode">
+            <button type="button" aria-pressed="true" data-view="changes">Changes</button>
+            <button type="button" aria-pressed="false" data-view="side">Side by side</button>
+            <button type="button" aria-pressed="false" data-view="swipe">Swipe</button>
+            <button type="button" aria-pressed="false" data-view="highlight">Highlight</button>
+          </div>
+          <div class="comparison" data-view="changes">
+            <img class="canvas" src="worktrees.webp" width="1950" height="1200" loading="lazy"
+              alt="Changes lists two branches under Other worktrees and the open checkout under Changed here.">
+            <div class="diff">
+              <div class="panel before"><span>Before</span><div class="crop"><img src="frames/ntd402.webp" alt="The original button reads Share sighting." loading="lazy"></div></div>
+              <div class="panel after"><span>share-copy</span><div class="crop"><img src="frames/revised.webp" alt="The new label reads Preview sharing options." loading="lazy"></div></div>
+              <div class="slider">
+                <input type="range" min="0" max="100" value="50" aria-label="Reveal original label" aria-describedby="difference">
+                <span aria-hidden="true">↔</span>
+              </div>
+            </div>
+          </div>
+          <p id="difference" aria-live="polite">Two linked worktrees and one local edit. Try the three comparison views.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="about" class="outro wrap" aria-labelledby="about-title">
+      <div>
+        <h2 id="about-title">Why <em>Flechita?</em></h2>
+        <p>I wanted something easier than Pen.dev for working with a coding agent. I wanted to press the button, try both paths and point at the part I’d change.</p>
+        <p><span lang="es">Flechita</span> means “little arrow” in Spanish. It’s a nod to my roots and the way I like to explain a design.</p>
+        <a class="signature" href="https://github.com/ferkanzai">Fernando Carmona <svg aria-hidden="true"><use href="#external"/></svg></a>
+      </div>
+      <div class="takeaway">
+        <h2>{{get-title}}</h2>
+        {{get}}
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <a class="wordmark" href="#main"><img src="flechita.svg" width="29" height="29" alt="">Flechita</a>
+    <a href="tour/index.html">Tour &amp; transcript</a>
+    <a href="tour/Flechita-portrait.mp4">Vertical film</a>
+    <a href="LICENSE.txt">MIT license</a>
+  </footer>
+  <script type="application/json" id="example">{{targets}}</script>
+</body>
+</html>

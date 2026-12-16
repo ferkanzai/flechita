@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "description": "Point at a button. Your agent knows which one. Review HTML prototypes, try clickable flows and compare designs across Git worktrees with Flechita and MCP.",
   "author": "Fernando Carmona (https://github.com/ferkanzai)",
-  "repository": "github:ferkanzai/easel",
-  "homepage": "https://github.com/ferkanzai/easel#readme",
-  "bugs": "https://github.com/ferkanzai/easel/issues",
+  "repository": "github:ferkanzai/flechita",
+  "homepage": "https://flechita.dev/",
+  "bugs": "https://github.com/ferkanzai/flechita/issues",
   "license": "MIT",
   "type": "module",
   "bin": {
@@ -28,6 +28,8 @@
   "scripts": {
     "demo": "bun src/cli.ts demo",
     "build:demo": "bun scripts/build-demo.ts",
+    "build:site": "bun scripts/build-site.ts",
+    "check:site": "bun scripts/check-site.ts",
     "check:demo": "bun scripts/check-demo.ts",
     "serve": "bun src/cli.ts serve",
     "dev": "FLECHITA_DEV=1 bun src/cli.ts serve",
