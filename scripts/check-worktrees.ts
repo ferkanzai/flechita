@@ -2,7 +2,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { devNull } from 'node:os'
 import { join } from 'node:path'
 import type { Page } from 'playwright-core'
 
@@ -13,8 +12,11 @@ export async function checkWorktrees(page: Page, origin: string, home: string, p
   const doc = join('design', 'field-notes.flechita')
   const file = 'app/note-detail-402.html'
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')))
+  // Git for Windows rejects Node's null device path as a config file.
+  const config = join(home, 'empty.gitconfig')
+  writeFileSync(config, '')
   const git = (cwd: string, ...args: string[]) => execFileSync('git', args, {
-    cwd, encoding: 'utf8', env: { ...env, GIT_CONFIG_GLOBAL: devNull, GIT_CONFIG_SYSTEM: devNull }
+    cwd, encoding: 'utf8', env: { ...env, GIT_CONFIG_GLOBAL: config, GIT_CONFIG_NOSYSTEM: '1' }
   }).trim()
   const commit = (cwd: string, message: string) =>
     git(cwd, '-c', 'user.name=Demo', '-c', 'user.email=demo@example.com', '-c', 'commit.gpgsign=false', 'commit', '-qm', message)
