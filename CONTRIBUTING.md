@@ -20,6 +20,10 @@ and agent configuration out of screenshots and logs.
 
 ## Get running
 
+The [build guide](docs/build.md) includes a [prompt for a coding agent](docs/build.md#ask-a-coding-agent-to-build-it),
+manual commands and the output path for each build. [AGENTS.md](AGENTS.md) is the
+starting point for agents working on this repository.
+
 Fork the repo, clone your fork and create a topic branch. Install [Bun](https://bun.sh)
 1.4 or newer. CI uses Bun 1.4.4. The install step downloads the headless Chromium shell.
 
@@ -99,8 +103,8 @@ bun src/cli.ts screenshot ntd402 -d examples/sample.easel -o build/kingfisher.pn
 bun scripts/mcp-test.ts examples/sample.easel '[["list_flows",{}]]'
 ```
 
-For a native change, `bun scripts/build-app.ts --no-install` builds locally without
-replacing the installed client. See [desktop testing](docs/releasing.md) for prerequisites.
+For a native change, [build a local desktop app](docs/build.md#build-a-local-desktop-app)
+without replacing the installed client. See [desktop testing](docs/releasing.md) for standalone packages.
 Run the checks relevant to your platform and say what you couldn't test. For a docs-only
 change, check the instructions and links you edited.
 

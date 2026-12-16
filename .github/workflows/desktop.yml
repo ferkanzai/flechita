@@ -45,23 +45,27 @@ jobs:
       - run: bun test
       - name: Play both flows, make an MCP edit and compare versions
         run: bun run check:demo
-      - name: Build the checkout-backed Mac app without installing
-        if: runner.os == 'macOS'
+      - name: Build the desktop app without installing
         run: bun scripts/build-app.ts --no-install
-      - name: Install the checkout-backed Windows app
+      - name: Launch WebView2 before and after installing the Windows app
         if: runner.os == 'Windows'
-        run: bun src/cli.ts app --no-launch
-      - name: Launch WebView2 and wait for the viewer to initialize
-        if: runner.os == 'Windows'
-        timeout-minutes: 2
+        timeout-minutes: 3
         shell: pwsh
         run: |
+          function Test-EaselViewer([string]$Path) {
+            $process = Start-Process -FilePath $Path -ArgumentList '--smoke' -PassThru
+            if (!$process.WaitForExit(60000)) { throw "Viewer startup timed out for $Path" }
+            if ($process.ExitCode -ne 0) { throw "Viewer failed to initialize from $Path" }
+          }
+          Test-EaselViewer (Join-Path $PWD 'build\windows\Easel.exe')
+          bun src/cli.ts stop
+          if ($LASTEXITCODE -ne 0) { throw 'Could not stop the development server' }
+          bun src/cli.ts app --prebuilt --no-launch
+          if ($LASTEXITCODE -ne 0) { throw 'Windows installation failed' }
           $exe = Join-Path $env:LOCALAPPDATA 'Programs\Easel\Easel.exe'
           $programs = [Environment]::GetFolderPath('Programs')
           if (!(Test-Path "$programs\Easel.lnk")) { throw 'Missing Start menu shortcut' }
-          $process = Start-Process $exe -ArgumentList '--smoke' -PassThru
-          if (!$process.WaitForExit(60000)) { throw 'Viewer startup timed out' }
-          if ($process.ExitCode -ne 0) { throw 'Viewer failed to initialize' }
+          Test-EaselViewer $exe
           $health = Invoke-RestMethod http://127.0.0.1:4777/api/health
           if ($health.app -ne 'easel') { throw 'Server did not survive the window closing' }
           bun src/cli.ts service install

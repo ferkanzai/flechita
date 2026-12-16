@@ -64,6 +64,17 @@ before the edit.
 Open **Changes** to [compare both versions](docs/compare.png). Check that only the label
 changed. Close the comparison and press **P** on the selected screen to test the link again.
 
+### Start a prototype in your own repo
+
+Open your app repository in a connected coding agent and try this prompt.
+
+> Use Easel to prototype inviting a teammate. Reuse this repo’s design if it has one.
+> Make the success and expired-link paths clickable. Check each screen in an iPhone
+> frame and play the flow for me. Wait for my review before changing the app code.
+
+[Copy the full prompts](docs/prompts.md) to create a design, edit a selection or turn
+an approved flow into app code. You can also [start from the terminal](docs/prompts.md#create-the-folder-yourself).
+
 ## What else can you check?
 
 - **Phone layouts.** The [iPhone 17 example](docs/reference.md#check-a-phone-layout) places its navigation bar below the Dynamic Island. Easel checks safe areas, text clipping and tap targets. Pixel 9 frames are available too.
@@ -86,6 +97,8 @@ aren’t notarized. [Build and verification notes](docs/releasing.md) cover requ
 
 ### Run from source
 
+Prefer to hand this to a coding agent? [Copy the build prompt](docs/build.md#ask-a-coding-agent-to-build-it).
+
 Install [Bun](https://bun.sh) 1.4 or newer. The install downloads Chromium for screenshots.
 
 ```sh
@@ -96,9 +109,12 @@ bun run demo
 ```
 
 This plays a writable copy at `~/.easel/examples/field-notes.easel`. Changes survive reopening.
-Choose **Done** to explore the canvas. For the desktop window, run `bun src/cli.ts app` from
-the checkout. It installs or replaces the local app and uses this checkout. Windows builds
-need the .NET 10 SDK. [More install options and CLI commands](docs/reference.md)
+Choose **Done** to explore the canvas. The [build guide](docs/build.md) covers the offline
+HTML file, a local desktop build without installation and standalone Mac and Windows clients.
+
+**Using npm?** [Project-local installation is planned](ROADMAP.md#project-local-npm-package).
+The [`easel` package on npm](https://registry.npmjs.org/easel) belongs to a different project.
+For now, use a desktop preview or a Bun checkout.
 
 Read the [file format](docs/reference.md#document-format) or the [guide agents receive](GUIDE.md).
 Only open designs you trust. Screens can load external assets, and the local server has no

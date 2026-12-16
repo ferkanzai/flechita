@@ -21,9 +21,31 @@ The [release list](https://github.com/ferkanzai/easel/releases) shows which buil
 
 | Priority | What done looks like | How to help |
 | --- | --- | --- |
+| [Project-local npm package](#project-local-npm-package) | Add Easel to an existing app as a dev dependency. Everyone uses the same CLI and MCP server from the project's lockfile. | Share how your team starts design tools in a single app or a monorepo. |
 | Trusted desktop downloads | Notarized Apple silicon and Intel apps plus a signed x64 Windows build, each with a checksum and a tested upgrade path. | Report clean-install experiences, especially after moving or replacing the app. |
 | Easier flow review | The canvas shows where each option leads, flags a missing destination and lets a reviewer jump there. | Share a small example where a branch or dead end was hard to follow. |
 | Review on small screens | Keyboard, touch and screen-reader users can find the next action, go back and compare an edit without losing their place. | Try the same sample on a phone and laptop. Report the first difference that gets in the way. |
+
+### Project-local npm package
+
+**Planned.** The [`easel` name on npm](https://registry.npmjs.org/easel) belongs to a
+different project. Until we publish a package, [use a neighboring checkout](docs/prompts.md#create-the-folder-yourself)
+or [connect a desktop client](docs/reference.md#connect-an-agent).
+
+The goal is to clone an app, install its dependencies and open its designs with the
+same version the rest of the team uses. A new teammate shouldn't need a global CLI
+or a separate checkout of Easel.
+
+- [ ] Choose a distinct package name. Support [`npm install --save-dev`](https://docs.npmjs.com/cli/v11/commands/npm-install/)
+  and commit the dependency and lockfile alongside the app.
+- [ ] Expose the local CLI through an [npm script](https://docs.npmjs.com/cli/v11/commands/npm-run/).
+  A script called `design` should let a teammate run `npm run design -- init` once,
+  then `npm run design -- open` from the app directory. Keep `design/*.easel` in Git.
+- [ ] Let an agent launch that same local version over MCP from the project root.
+  Keep setup opt-in and leave user-wide client settings untouched.
+- [ ] Document runtime and browser requirements. Test a clean `npm ci` in a sample
+  app and a workspace on macOS and Windows. Open a design, render a screenshot and
+  read a selection through MCP. Uninstalling the package must preserve the design files.
 
 ## After that
 

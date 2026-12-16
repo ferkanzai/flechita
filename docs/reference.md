@@ -31,6 +31,9 @@ open [the sample folder](../examples/sample.easel) from a checkout manually.
 
 ### From a checkout
 
+Follow [Build Easel from source](build.md) for step-by-step commands or
+[give the build to a coding agent](build.md#ask-a-coding-agent-to-build-it).
+
 Install [Bun](https://bun.sh) 1.4 or newer and run `bun install --frozen-lockfile` at the
 root. This downloads the Chromium headless shell. If installation scripts were disabled,
 run `bunx playwright-core install chromium-headless-shell` after installing dependencies.
@@ -91,11 +94,9 @@ checkout. All paths refer to that computer.
 Field notes.” After playing the sample, it should find **Share a sighting** and **From the website**.
 **Settings → Usage** shows recent sessions, tool calls, errors and timings.
 
-For a new project, try this request.
-
-> Ask me how inviting a teammate should work. Use my design tokens to prototype the invite
-> flow in Easel. Make the success and expired-link paths clickable. Check each screen for
-> layout issues and play the flow for me. Wait for my review before implementing it.
+For a new project, [try the invite flow prompts](prompts.md). They cover choosing a
+document, prototyping both paths, changing a selected element and implementing the
+approved screens in your app.
 
 ## Review a design
 

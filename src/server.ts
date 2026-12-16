@@ -83,6 +83,14 @@ function withProject(pid: string): Project | Response {
   return projectById(pid) ?? json({ error: `Unknown document ${pid}` }, 404)
 }
 
+/** MCP writes in a separate process. A render can arrive before the watcher's debounced refresh. */
+function findRenderScreen(project: Project, file: string) {
+  const screen = findScreen(project, file)
+  if (screen || !file.endsWith('.html')) return screen
+  invalidateScreens(project)
+  return findScreen(project, file)
+}
+
 function parseTheme(value: string | null): Record<string, string> {
   const theme: Record<string, string> = {}
   for (const part of (value ?? '').split(',')) {
@@ -274,7 +282,7 @@ function screenTarget(project: Project, file: string, origin: string, theme: str
       url: `${origin}/p/${project.id}/render?file=${encodeURIComponent(file)}&version=${encodeURIComponent(version)}${themeQuery}`
     }
   }
-  const screen = findScreen(project, file)
+  const screen = findRenderScreen(project, file)
   if (!screen) return null
   const keep = thumbPrefix(screen.file, screen.mtime, shortStamp(tokensStamp(project)))
   const key = `${keep}${theme.replace(/[^a-z0-9]+/gi, '_')}`
@@ -926,7 +934,7 @@ export function startServer(port = DEFAULT_PORT) {
           const meta = { ...old.meta, name: old.meta.name ?? file, width: old.meta.width ?? null, height: old.meta.height ?? null, page }
           html = renderHtml(project, meta, old.body, { theme, scriptNonce, tokensCss: old.tokensCss })
         } else {
-          const screen = findScreen(project, file)
+          const screen = findRenderScreen(project, file)
           if (!screen) return new Response('No such screen', { status: 404 })
           html = renderScreenHtml(project, screen, { theme, scriptNonce })
         }

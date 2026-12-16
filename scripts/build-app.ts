@@ -1,5 +1,5 @@
 /**
- * Builds Easel.app (macos/Easel.swift + an icon + Info.plist) and installs it in /Applications.
+ * Builds a desktop client that uses this checkout. By default it also installs the app.
  * Usage: bun scripts/build-app.ts [--no-install]
  * scripts/desktop-release.py uses --portable to supply the runtime before signing.
  */

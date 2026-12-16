@@ -1,5 +1,8 @@
 # Building and checking previews
 
+For a first build, see [the build guide](build.md). It includes a [copyable agent prompt](build.md#ask-a-coding-agent-to-build-it)
+and a [local desktop build](build.md#build-a-local-desktop-app) that leaves installed apps alone.
+
 A standalone build contains the viewer, MCP server, Bun, production dependencies, headless
 Chrome for rendering and a writable-on-first-use sample. The Mac app uses the system WebKit.
 The Windows executable includes .NET and uses the installed WebView2 Runtime.

@@ -1,4 +1,10 @@
-# easel
+# Easel
+
+Start with [AGENTS.md](AGENTS.md) for the commands to build and check this checkout.
+[Build Easel from source](docs/build.md) lists prerequisites, native outputs and
+the difference between building, installing and packaging the app.
+
+## Code map
 
 Designs as HTML files on a live canvas, made by agents over MCP. See README.md for use, GUIDE.md for
 what agents are told about designing (served by the `guide` tool; keep it accurate when tools change).
@@ -20,13 +26,15 @@ what agents are told about designing (served by the `guide` tool; keep it accura
 - The viewer focuses on review. Agents make designs through MCP.
 - Verify rendering changes by screenshotting real screens (`easel screenshot`), and agent-facing changes with `bun scripts/mcp-test.ts`.
 
-Default to using Bun instead of Node.js.
+## Bun conventions
+
+Use Bun for this project.
 
 - Use `bun <file>` instead of `node <file>` or `ts-node <file>`
 - Use `bun test` instead of `jest` or `vitest`
 - Use `bun run typecheck` for the project type check
 - Use `bun build <file.html|file.ts|file.css>` instead of `webpack` or `esbuild`
-- Use `bun install` instead of `npm install` or `yarn install` or `pnpm install`
+- Use `bun install --frozen-lockfile` for setup instead of `npm install` or `yarn install` or `pnpm install`
 - Use `bun run <script>` instead of `npm run <script>` or `yarn run <script>` or `pnpm run <script>`
 - Use `bunx <package> <command>` instead of `npx <package> <command>`
 - Bun automatically loads .env, so don't use dotenv.
@@ -41,92 +49,11 @@ Default to using Bun instead of Node.js.
 - Prefer `Bun.file` over `node:fs`'s readFile/writeFile
 - Bun.$`ls` instead of execa.
 
-## Testing
+## Viewer development
 
-Use `bun test` to run tests.
-
-```ts#index.test.ts
-import { test, expect } from "bun:test";
-
-test("hello world", () => {
-  expect(1).toBe(1);
-});
-```
-
-## Type checking
-
-Run `bun run typecheck` to check the project against `tsconfig.json`.
-
-## Frontend
-
-Use HTML imports with `Bun.serve()`. Don't use `vite`. HTML imports fully support React, CSS, Tailwind.
-
-Server:
-
-```ts#index.ts
-import index from "./index.html"
-
-Bun.serve({
-  routes: {
-    "/": index,
-    "/api/users/:id": {
-      GET: (req) => {
-        return new Response(JSON.stringify({ id: req.params.id }));
-      },
-    },
-  },
-  // optional websocket support
-  websocket: {
-    open: (ws) => {
-      ws.send("Hello, world!");
-    },
-    message: (ws, message) => {
-      ws.send(message);
-    },
-    close: (ws) => {
-      // handle close
-    }
-  },
-  development: {
-    hmr: true,
-    console: true,
-  }
-})
-```
-
-HTML files can import .tsx, .jsx or .js files directly and Bun's bundler will transpile & bundle automatically. `<link>` tags can point to stylesheets and Bun's CSS bundler will bundle.
-
-```html#index.html
-<html>
-  <body>
-    <h1>Hello, world!</h1>
-    <script type="module" src="./frontend.tsx"></script>
-  </body>
-</html>
-```
-
-With the following `frontend.tsx`:
-
-```tsx#frontend.tsx
-import React from "react";
-import { createRoot } from "react-dom/client";
-
-// import .css files directly and it works
-import './index.css';
-
-const root = createRoot(document.body);
-
-export default function Frontend() {
-  return <h1>Hello, world!</h1>;
-}
-
-root.render(<Frontend />);
-```
-
-Then, run index.ts
-
-```sh
-bun --hot ./index.ts
-```
+Use the existing TypeScript viewer and Bun server. For frontend work follow the
+[isolated development steps](CONTRIBUTING.md#get-running) and run `bun run dev`.
+Use Bun's built-in bundler and HTML imports where appropriate. Keep the existing
+Bun test runner, TypeScript checks and viewer structure.
 
 For more information, read the Bun API docs in `node_modules/bun-types/docs/**.mdx`.

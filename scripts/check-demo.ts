@@ -173,6 +173,13 @@ try {
   await page.goto(origin + '/m?play=From%20the%20website#' + id)
   await current.getByRole('button', { name: 'Read the journal' }).waitFor()
   await page.close()
+
+  // An agent can request a screenshot before the viewer's file watcher sees a new screen.
+  await call('create_screen', { name: 'Invite', near: 'ntd402', device: 'iphone-17', html: '<main>Join the team</main>' })
+  const render = await fetch(`${origin}/p/${id}/render?file=app/invite.html`)
+  assert.equal(render.status, 200, 'A newly created screen must render immediately')
+  assert.match(await render.text(), /Join the team/)
+
   const offline = await browser.newPage({ viewport: { width: 1280, height: 900 } })
   offline.setDefaultTimeout(7500)
   offline.on('pageerror', (error) => { errors.push(error.message); console.error(error.message.slice(0, 300)) })

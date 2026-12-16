@@ -5,7 +5,8 @@ import { dirname, resolve } from 'node:path'
 const root = resolve(import.meta.dir, '..')
 const documents = [
   'README.md', 'CONTRIBUTING.md', 'ROADMAP.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md',
-  'docs/reference.md', 'docs/releasing.md', 'docs/tour/README.md', 'GUIDE.md', 'examples/sample.easel/README.md'
+  'AGENTS.md', 'CLAUDE.md', 'GUIDE.md', 'docs/build.md', 'docs/prompts.md',
+  'docs/reference.md', 'docs/releasing.md', 'docs/tour/README.md', 'examples/sample.easel/README.md'
 ]
 const source = (file: string) => readFileSync(resolve(root, file), 'utf8')
 
@@ -27,6 +28,19 @@ test('reader links resolve to files and headings in this checkout', () => {
       const headings = [...source(target).matchAll(/^#+ (.*)$/gm)]
         .map(([, heading]) => heading!.toLowerCase().replace(/[^a-z0-9 -]/g, '').replaceAll(' ', '-'))
       expect(headings, `${file} links to ${link}`).toContain(anchor)
+    }
+  }
+})
+
+test('build instructions point to scripts that ship with this checkout', () => {
+  const { scripts } = JSON.parse(source('package.json'))
+  for (const file of ['README.md', 'AGENTS.md', 'CONTRIBUTING.md', 'docs/build.md', 'docs/prompts.md']) {
+    const markdown = source(file)
+    for (const [, name] of markdown.matchAll(/\bbun run ([\w:-]+)/g)) {
+      expect(scripts, `${file} references bun run ${name}`).toHaveProperty(name!)
+    }
+    for (const [, path] of markdown.matchAll(/\b(?:bun|python3?) (?:\.\.\/easel\/)?((?:src|scripts)\/[\w./-]+\.(?:ts|py))\b/g)) {
+      expect(existsSync(resolve(root, path!)), `${file} references ${path}`).toBe(true)
     }
   }
 })
