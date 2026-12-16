@@ -49,7 +49,17 @@ export async function checkWorktrees(page: Page, origin: string, home: string, p
   const other = await open(copy)
   const second = await open(privacy)
   const projects = await (await fetch(origin + '/api/projects')).json() as { id: string; copies: string[] }[]
-  assert.deepEqual(projects.find((p) => p.id === id)?.copies.sort(), [other, second].sort())
+  const copies = projects.find((p) => p.id === id)?.copies
+  if (copies?.length !== 2) {
+    // Keep diagnostics scoped to the disposable fixture, including path aliases on Windows.
+    const { loadProject } = await import('../src/project')
+    const { familyKey, gitRepo } = await import('../src/worktrees')
+    for (const root of [main, copy, privacy]) {
+      const project = loadProject(join(root, doc))
+      console.error('Worktree grouping', project.id, familyKey(project), gitRepo(project.dir))
+    }
+  }
+  assert.deepEqual(copies?.sort(), [other, second].sort())
   assert(!projects.some((p) => p.id === other || p.id === second))
 
   // The prompt is marked as seen only in this test's temporary Flechita home.

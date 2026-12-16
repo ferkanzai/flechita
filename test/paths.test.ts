@@ -6,9 +6,9 @@ import { join } from 'node:path'
 
 process.env.FLECHITA_HOME = mkdtempSync(join(tmpdir(), 'flechita-home-'))
 process.env.FLECHITA_WARM = '0'
-const { findScreen, initProject, writeScreen } = await import('../src/project')
+const { findScreen, initProject, loadProject, writeScreen } = await import('../src/project')
 const { listChanges, readVersion } = await import('../src/history')
-const { worktreeChanges, worktreeCopies } = await import('../src/worktrees')
+const { familyKey, gitRepo, mainCopy, worktreeChanges, worktreeCopies, worktreeLabel } = await import('../src/worktrees')
 
 const meta = { id: 'bbb222', name: 'Home', x: 0, y: 0, width: 320, height: 200 }
 const file = 'start/home.html'
@@ -31,7 +31,7 @@ test('screen references and Git comparisons use the same file across path conven
 
 test('parallel worktree reviews keep new, deleted and shared files with their own branch', async () => {
   const root = mkdtempSync(join(tmpdir(), 'flechita reviews-'))
-  const cwd = join(root, 'main')
+  const cwd = join(root, 'main checkout')
   const git = (...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
   try {
     const project = initProject(join(cwd, 'design'), 'Test')
@@ -40,13 +40,21 @@ test('parallel worktree reviews keep new, deleted and shared files with their ow
     git('add', 'design')
     git('-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', 'commit', '-qm', 'Initial')
     const head = git('rev-parse', 'HEAD')
-    const other = join(root, 'edited')
+    const other = join(root, 'edited copy')
     git('worktree', 'add', '-q', '-b', 'edited', other)
     const dir = join(other, 'design', 'test.flechita')
+    const branch = loadProject(dir)
+    expect(gitRepo(branch.dir)?.common).toBe(gitRepo(project.dir)?.common)
+    expect(familyKey(branch)).toBe(familyKey(project))
+    expect(mainCopy(branch)?.id).toBe(project.id)
+    expect(worktreeLabel(project)).toBeNull()
+    expect(worktreeLabel(branch)).toBe('edited')
     rmSync(join(dir, 'screens', file))
     writeFileSync(join(dir, 'screens', 'new.html'), '<div>New</div>')
     writeFileSync(join(dir, 'tokens.css'), ':root{--accent:red}')
     const [main, linked] = worktreeCopies(project)
+    expect(main?.id).toBe(project.id)
+    expect(linked?.id).toBe(branch.id)
     const copies = [main!, linked!, main!, linked!, main!, linked!]
     const results = await Promise.all(copies.map((copy) => worktreeChanges(copy, head)))
     for (const [i, result] of results.entries()) {

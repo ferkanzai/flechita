@@ -46,7 +46,11 @@ const repos = new Map<string, Repo | null>()
 
 export function gitRepo(dir: string): Repo | null {
   if (!repos.has(dir)) {
-    const out = git(dir, ['rev-parse', '--show-toplevel', '--git-common-dir', '--show-prefix'])?.trimEnd().split(/\r?\n/)
+    // The main checkout normally reports a relative .git path, linked copies an
+    // absolute one. Let Git spell both, including Windows short directory names.
+    const format = '--path-format=absolute'
+    const out = git(dir, ['rev-parse', format, '--show-toplevel', '--git-common-dir', '--show-prefix'])?.trimEnd().split(/\r?\n/)
+    if (out?.[0] === format) out.shift() // Older Git echoes unknown rev-parse options.
     if (!out || out.length < 2) repos.set(dir, null)
     else {
       // Git's prefix already has the casing and separators of paths in the index.
@@ -61,7 +65,9 @@ export function gitRepo(dir: string): Repo | null {
 /** The same for every worktree's copy of a document. */
 export function familyKey(project: Project): string {
   const r = gitRepo(project.dir)
-  return r ? `${r.common}|${r.rel}` : project.dir
+  if (!r) return project.dir
+  const common = process.platform === 'win32' ? r.common.toLowerCase() : r.common
+  return `${common}|${r.rel}`
 }
 
 /** The main checkout's copy of a document, when it is in a worktree of a repository that has one. */
