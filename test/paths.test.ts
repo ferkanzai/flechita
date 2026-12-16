@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -46,7 +46,12 @@ test('parallel worktree reviews keep new, deleted and shared files with their ow
     const branch = loadProject(dir)
     expect(gitRepo(branch.dir)?.common).toBe(gitRepo(project.dir)?.common)
     expect(familyKey(branch)).toBe(familyKey(project))
-    expect(mainCopy(branch)?.id).toBe(project.id)
+    const primary = mainCopy(branch)
+    expect(primary?.dir).toBe(project.dir)
+    expect(primary?.id).toBe(project.id)
+    const alias = join(root, 'same checkout')
+    symlinkSync(cwd, alias, process.platform === 'win32' ? 'junction' : 'dir')
+    expect(loadProject(join(alias, 'design', 'test.flechita')).id).toBe(project.id)
     expect(worktreeLabel(project)).toBeNull()
     expect(worktreeLabel(branch)).toBe('edited')
     rmSync(join(dir, 'screens', file))

@@ -118,10 +118,13 @@ export function documentPath(parent: string, slug: string): string {
 
 /** An absolute path with symlinks resolved, so one directory always has one id. */
 export function canonical(path: string): string {
+  const absolute = resolve(path)
   try {
-    return realpathSync(resolve(path))
+    // On Windows a caller can use an 8.3 alias while Git returns the long
+    // directory name. Resolve through the OS before deriving a document ID.
+    return process.platform === 'win32' ? realpathSync.native(absolute) : realpathSync(absolute)
   } catch {
-    return resolve(path)
+    return absolute
   }
 }
 
