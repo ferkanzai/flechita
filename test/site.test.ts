@@ -58,6 +58,7 @@ test('the public upload contains the demo and films without requiring repository
       expect(read(file)).toContain('href="' + repository + '"')
     }
     expect(read('index.html').split('href="' + repository + '"')).toHaveLength(3)
+    expect(read('index.html')).toContain('data-id="site-author" href="https://fercarmona.dev/"')
     expect(read('index.html')).not.toContain('rel="canonical"')
     for (const bad of ['http://example.org', 'https://name@example.org', origin + '/other', origin + '?x=y']) {
       expect(() => buildSite(dir, { origin: bad })).toThrow()
