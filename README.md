@@ -9,11 +9,11 @@ that supports the Model Context Protocol (MCP) can read its screen ID, element I
 [Git worktrees](#review-designs-across-git-worktrees), compare their screens without
 switching branches or stashing your work.
 
-[Try the demo](https://flechita.dev/demo/) · [Watch Flechita in 64 seconds](https://flechita.dev/#films) · [Get Flechita](#get-flechita) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md)
+[Try the demo](https://flechita.dev/demo/) · [Watch Flechita](https://flechita.dev/#films) · [Get Flechita](#get-flechita) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md)
 
 [![Flechita connects the Share sighting button to its ID, share-note, on screen ntd402. It opens shr402.](docs/tour/button.webp)](https://flechita.dev/demo/)
 
-[Full video · MP4](docs/tour/Flechita-walkthrough.mp4?raw=true) · [Worktrees and Changes · 32s](docs/tour/Flechita-worktrees.mp4?raw=true) · [Vertical cut · 27s](docs/tour/Flechita-portrait.mp4?raw=true) · [Video notes and captions](docs/tour/)
+[Full walkthrough · 64s](docs/tour/Flechita-walkthrough.mp4?raw=true) · [Worktrees and Changes · 32s](docs/tour/Flechita-worktrees.mp4?raw=true) · [Video notes and captions](docs/tour/)
 
 ## Why I built it
 

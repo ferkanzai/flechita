@@ -33,7 +33,7 @@ function landing(repo: string) {
   const body = screen('2vv62w') +
     '<dialog class="response-dialog" aria-labelledby="response-title">' + screen('xmb1th') + '</dialog>'
   const page = new HTMLRewriter()
-  for (const attr of ['src', 'href', 'poster']) {
+  for (const attr of ['src', 'href', 'poster', 'data-mobile-href', 'data-mobile-poster']) {
     page.on(`[${attr}]`, {
       element(el) {
         const path = el.getAttribute(attr)!
@@ -101,6 +101,7 @@ export function buildSite(out: string, options: { repository?: string; origin?: 
     .replace('View on GitHub ↗', repo ? 'View on GitHub ↗' : origin ? 'Watch the videos ↗' : 'More by Fernando ↗')
   emit('demo/index.html', demo)
   copy('docs/tour/cover.webp', 'films/cover.webp')
+  copy('docs/tour/portrait.webp', 'films/portrait.webp')
   for (const film of ['walkthrough', 'worktrees', 'portrait']) {
     for (const ext of ['mp4', 'vtt']) {
       const file = 'Flechita-' + film + '.' + ext

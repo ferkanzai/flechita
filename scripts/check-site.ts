@@ -11,7 +11,7 @@ const temp = mkdtempSync(join(tmpdir(), 'flechita-site-'))
 const browser = await chromium.launch()
 const files = buildSite(temp, { origin: 'https://flechita.dev' })
 const csp = (await Bun.file(join(temp, '_headers')).text()).match(/Content-Security-Policy: (.+)/)![1]!
-// Downloads need a same-origin HTTP response. Serve only this test's files on loopback.
+// Serve only this test's files on loopback.
 const server = Bun.serve({
   hostname: '127.0.0.1', port: 0,
   fetch(req) {
@@ -33,8 +33,10 @@ try {
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
   page.setDefaultTimeout(10000)
   const base = `http://127.0.0.1:${server.port}/`
+  const media: string[] = []
   await page.route('**/*', route => {
     const url = route.request().url()
+    if (url.endsWith('.mp4') || url.endsWith('/portrait.webp')) media.push(url)
     if (url.startsWith(base)) return route.continue()
     errors.push('Unexpected request to ' + new URL(url).origin)
     return route.abort()
@@ -54,8 +56,25 @@ try {
   })
   await button('Copy element ID share-note').click()
   assert.equal(await page.locator('body').getAttribute('data-copied'), 'share-note')
+  const video = page.locator('#films video')
+  const intro = page.locator('[data-id="site-film-walkthrough"]')
+  assert.equal(await page.locator('.playlist a').count(), 2)
+  assert.equal(await page.locator('[data-id="site-film-portrait"]').count(), 0)
+  assert.equal(await video.getAttribute('preload'), 'none')
   for (const width of [1440, 1024, 851, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 900 })
+    const phone = width <= 560
+    const cut = phone ? 'portrait' : 'walkthrough'
+    await intro.filter({ hasText: phone ? 'Quick overview' : 'Full walkthrough' }).waitFor()
+    assert.equal(await intro.getAttribute('href'), 'films/Flechita-' + cut + '.mp4')
+    assert.equal(await video.getAttribute('src'), await intro.getAttribute('href'))
+    assert.equal(await video.locator('track').getAttribute('src'), 'films/Flechita-' + cut + '.vtt')
+    assert.equal(await video.getAttribute('poster'), phone ? 'films/portrait.webp' : 'films/cover.webp')
+    assert.equal(await intro.locator('time').textContent(), phone ? '0:27' : '1:04')
+    assert.equal(await page.locator('[data-id="site-tour"] span').textContent(), phone ? '27s' : '64s')
+    const player = await video.boundingBox()
+    assert(player && Math.abs(player.width / player.height - (phone ? 9 / 16 : 16 / 9)) < 0.01)
+    if (!phone) assert.deepEqual(media, [], 'Desktop loaded mobile artwork or video before Play')
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
     // An empty inline block rests on the text baseline. Bounding-box centers
     // can coincide even when the small pronunciation sits several pixels high.
@@ -125,17 +144,22 @@ try {
   assert.equal(await github.getAttribute('href'), await source.getAttribute('href'))
   assert.equal((await github.innerText()).trim(), 'View on GitHub')
   assert.equal(await page.locator('[download]').count(), 0)
-  const video = page.locator('#films video')
-  assert.equal(await video.getAttribute('preload'), 'none')
-  for (const [selector, name] of [
-    ['[data-id="site-tour"]', 'walkthrough'], ['[data-id="site-review-film"]', 'worktrees'],
-    ['[data-film="portrait"]', 'portrait'], ['[data-film="walkthrough"]', 'walkthrough']
+  assert(!media.some(url => url.endsWith('.mp4')), 'A film loaded before Play')
+  for (const [selector, name, active] of [
+    ['site-tour', 'portrait', 'walkthrough'], ['site-review-film', 'worktrees', 'worktrees'],
+    ['site-film-walkthrough', 'portrait', 'walkthrough'], ['site-film-worktrees', 'worktrees', 'worktrees'],
+    ['site-tour', 'walkthrough', 'walkthrough']
   ] as const) {
-    await page.locator(selector).click()
+    if (name === 'walkthrough') {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await intro.filter({ hasText: 'Full walkthrough' }).waitFor()
+      assert.equal(await video.getAttribute('src'), 'films/Flechita-worktrees.mp4')
+    }
+    await page.locator('[data-id="' + selector + '"]').click()
     assert.equal(page.url(), base)
     assert.equal(await video.getAttribute('src'), 'films/Flechita-' + name + '.mp4')
     assert.equal(await video.locator('track').getAttribute('src'), 'films/Flechita-' + name + '.vtt')
-    assert.equal(await page.locator('[data-film][aria-current]').getAttribute('data-film'), name)
+    assert.equal(await page.locator('[data-film][aria-current]').getAttribute('data-film'), active)
     await video.evaluate(el => (el as HTMLVideoElement).pause())
   }
   await page.mouse.move(1, 1)

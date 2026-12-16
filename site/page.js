@@ -156,17 +156,51 @@ sheet.addEventListener('click', event => { if (event.target === sheet) sheet.clo
 // Keep the videos on the homepage. No video bytes are requested until Play.
 const video = $('.cinema video')
 const films = [...document.querySelectorAll('[data-film]')]
+const intro = $('[data-film="walkthrough"]')
+const introDuration = $('[data-watch="walkthrough"] span')
+const phone = matchMedia('(max-width: 560px) and (orientation: portrait)')
+const full = {
+  href: intro.getAttribute('href'), poster: video.getAttribute('poster'),
+  label: intro.querySelector('span').textContent, seconds: parseInt(introDuration.textContent, 10)
+}
+const short = {
+  href: intro.dataset.mobileHref, poster: video.dataset.mobilePoster,
+  label: intro.dataset.mobileLabel, seconds: Number(intro.dataset.mobileSeconds)
+}
+
+function selectFilm(link) {
+  if (video.src === link.href) return
+  for (const film of films) film.removeAttribute('aria-current')
+  link.setAttribute('aria-current', 'true')
+  const source = link.getAttribute('href')
+  $('.cinema').classList.toggle('portrait', source === short.href)
+  if (link === intro) video.poster = source === short.href ? short.poster : full.poster
+  else video.removeAttribute('poster')
+  video.setAttribute('aria-label', link.textContent.replace(link.querySelector('time').textContent, '').trim())
+  video.querySelector('track').src = source.replace(/\.mp4$/, '.vtt')
+  video.src = source
+}
+
+function adaptIntro() {
+  const current = intro.hasAttribute('aria-current')
+  // Rotating a phone or entering full screen must not restart a film, even when paused.
+  if (current && !video.ended && (!video.paused || video.currentTime > 0)) return
+  const cut = phone.matches ? short : full
+  intro.setAttribute('href', cut.href)
+  intro.querySelector('span').textContent = cut.label
+  const time = intro.querySelector('time')
+  time.dateTime = 'PT' + cut.seconds + 'S'
+  time.textContent = Math.floor(cut.seconds / 60) + ':' + String(cut.seconds % 60).padStart(2, '0')
+  introDuration.textContent = cut.seconds + 's'
+  if (current) selectFilm(intro)
+}
+adaptIntro()
+phone.addEventListener('change', adaptIntro)
+video.addEventListener('ended', adaptIntro)
+
 function watch(link) {
-  if (video.src !== link.href) {
-    for (const film of films) film.removeAttribute('aria-current')
-    link.setAttribute('aria-current', 'true')
-    video.removeAttribute('poster')
-    const source = link.getAttribute('href')
-    video.setAttribute('aria-label', link.textContent.replace(link.querySelector('time').textContent, '').trim())
-    video.querySelector('track').src = source.replace(/\.mp4$/, '.vtt')
-    video.src = source
-    $('.cinema').dataset.film = link.dataset.film
-  }
+  selectFilm(link)
+  if (link !== intro) adaptIntro()
   // The native controls remain available if a browser requires a second tap.
   video.play().catch(() => {})
   video.focus({ preventScroll: true })

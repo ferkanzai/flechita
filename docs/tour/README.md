@@ -1,10 +1,12 @@
 # Flechita videos
 
-[Full walkthrough · 64s](Flechita-walkthrough.mp4?raw=true) · [Worktrees and Changes · 32s](Flechita-worktrees.mp4?raw=true) · [Vertical cut · 27s](Flechita-portrait.mp4?raw=true) · [Try Flechita](https://flechita.dev/demo/)
+[Full walkthrough · 64s](Flechita-walkthrough.mp4?raw=true) · [Worktrees and Changes · 32s](Flechita-worktrees.mp4?raw=true) · [Try Flechita](https://flechita.dev/demo/)
 
 [![The Flechita canvas with three screens and the prompt “Change this button.” Which one?](cover.webp)](Flechita-walkthrough.mp4?raw=true)
 
 [Watch on flechita.dev](https://flechita.dev/#films) or download a video above.
+On phones in portrait, the [27-second overview](Flechita-portrait.mp4?raw=true) uses
+larger text and close-ups of the selection. The worktree review is available on every screen.
 On the homepage, open **What MCP returns** next to the phone to inspect the selected
 button. **Compare the edit** takes you to the [worktree comparison](https://flechita.dev/demo/#changes).
 You can also [download the offline canvas](../index.html?raw=true).
@@ -43,7 +45,7 @@ new label. The other is still editing the privacy question.
 
 All three films have visible English captions. Timed transcripts are available for
 the [full walkthrough](Flechita-walkthrough.vtt), [worktree review](Flechita-worktrees.vtt)
-and [vertical cut](Flechita-portrait.vtt).
+and [phone overview](Flechita-portrait.vtt).
 
 The films use real Flechita screens. A local test client called Flechita’s MCP server to read the
 selection, change the text in a copy of the design and compare the result. The pointer,

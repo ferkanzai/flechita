@@ -192,6 +192,17 @@ try {
   assert.equal(render.status, 200, 'A newly created screen must render immediately')
   assert.match(await render.text(), /Join the team/)
 
+  // The disposable server can idle out during the offline checks on slower
+  // runners. Finish every test that needs it before disconnecting.
+  const review = await localPage()
+  const { main, branch } = await checkWorktrees(review, origin, home, picture)
+  const button = (document: string) => call('list_screens', { document, query: 'share-note' })
+  assert.match(await button(main), /Field notes.*note-detail-402\.html/)
+  assert.match(await button(branch), /01 wording.*note-detail-402\.html/)
+  assert.match(await call('list_changes', { document: main }), /note-detail-402\.html.*uncommitted/)
+  assert.match(await call('list_changes', { document: branch, all: true }), /note-detail-402\.html/)
+  await review.close()
+
   const offline = await browser.newPage({ viewport: { width: 1280, height: 900 } })
   offline.setDefaultTimeout(7500)
   offline.on('pageerror', (error) => { errors.push(error.message); console.error(error.message.slice(0, 300)) })
@@ -261,14 +272,6 @@ try {
   assert.equal(await offline.locator('.play').count(), 0)
   await offline.close()
 
-  const review = await localPage()
-  const { main, branch } = await checkWorktrees(review, origin, home, picture)
-  const button = (document: string) => call('list_screens', { document, query: 'share-note' })
-  assert.match(await button(main), /Field notes.*note-detail-402\.html/)
-  assert.match(await button(branch), /01 wording.*note-detail-402\.html/)
-  assert.match(await call('list_changes', { document: main }), /note-detail-402\.html.*uncommitted/)
-  assert.match(await call('list_changes', { document: branch, all: true }), /note-detail-402\.html/)
-  await review.close()
   assert.deepEqual(errors, [])
   console.log('Verified both flows, MCP selection and edit, comparison, iPhone layout and offline replay with both labels.')
 } finally {

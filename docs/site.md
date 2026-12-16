@@ -71,8 +71,12 @@ to the corresponding edit in the demo.
 
 The header (`site-github`) and **Get Flechita** (`site-download`) both link directly
 to the repository. **Try Flechita** opens the canvas. **Watch Flechita** and
-**Watch the review** play the corresponding video on the homepage. The demo
-and films work without a GitHub account.
+**Watch the review** play videos on the homepage. The demo and films work without a GitHub account.
+
+The player offers two choices. The first is a 64-second walkthrough on desktop
+or a 27-second overview on portrait screens up to 560 CSS pixels wide. Both
+use `site-film-walkthrough`. The second is the same 32-second worktree review
+on every device. Rotating a phone during playback keeps the current video and position.
 
 To override both repository buttons and add a repository link in the demo, set
 `FLECHITA_PUBLIC_REPO` to the public `https://github.com/owner/repository` URL

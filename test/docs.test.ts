@@ -66,7 +66,7 @@ test('the homepage links to the local films and the MCP panel shows the actual s
   expect(markup.replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"')).toBe(button)
   for (const cut of ['walkthrough', 'portrait', 'worktrees']) {
     const file = 'docs/tour/Flechita-' + cut
-    expect(home).toContain(`href="../docs/tour/Flechita-${cut}.mp4"`)
+    expect(home).toContain(`"../docs/tour/Flechita-${cut}.mp4"`)
     expect(source(file + '.vtt')).toStartWith('WEBVTT')
     expect(Bun.file(resolve(root, file + '.mp4')).size).toBeGreaterThan(0)
   }
