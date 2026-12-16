@@ -1,0 +1,130 @@
+/* -- canvas */
+
+.canvas {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  outline: none;
+  touch-action: none;
+  background-color: var(--canvas);
+  background-image: radial-gradient(circle, rgb(0 0 0 / 0.07) 1px, transparent 1px);
+  background-size: var(--grid, 24px) var(--grid, 24px);
+  background-position: var(--grid-x, 0) var(--grid-y, 0);
+}
+
+.canvas.panning,
+.canvas.panning * {
+  cursor: grabbing !important;
+}
+
+.canvas.space {
+  cursor: grab;
+}
+
+.world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+
+.card {
+  position: absolute;
+  background: #fff;
+  /* A hairline, not a blurred shadow: WebKit draws scaled blurs with stray edges. */
+  box-shadow: 0 0 0 calc(1px / var(--z, 1)) rgb(0 0 0 / 0.09);
+  contain: layout;
+}
+
+.card.placeholder {
+  background: #fbfbfa;
+}
+
+.card > iframe,
+.card > img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border: 0;
+  display: block;
+  pointer-events: none;
+  background: transparent;
+}
+
+.card > img {
+  width: 100%;
+  height: auto;
+}
+
+.card.hovered {
+  box-shadow: 0 0 0 calc(2px / var(--z, 1)) rgb(37 99 235 / 0.5);
+}
+
+.card.selected {
+  box-shadow: 0 0 0 calc(2px / var(--z, 1)) var(--accent);
+}
+
+.card.flash {
+  animation: flash 1s ease-out;
+}
+
+@keyframes flash {
+  from {
+    box-shadow: 0 0 0 calc(6px / var(--z, 1)) rgb(249 115 22 / 0.6);
+  }
+}
+
+.label {
+  position: absolute;
+  left: 0;
+  bottom: 100%;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  max-width: calc(var(--w) * var(--z, 1) * 1px);
+  padding-bottom: 6px;
+  transform: scale(calc(1 / var(--z, 1)));
+  transform-origin: 0 100%;
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+  cursor: grab;
+  user-select: none;
+}
+
+.label-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.label-id {
+  flex: none;
+  padding: 0 4px;
+  border-radius: 4px;
+  color: var(--ink-3);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 400;
+  cursor: copy;
+}
+
+.label-id:hover {
+  background: var(--line-2);
+  color: var(--ink);
+}
+
+.label:hover {
+  color: var(--ink);
+}
+
+.card.selected .label {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.world.small .label {
+  display: none;
+}

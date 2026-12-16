@@ -1,0 +1,11 @@
+:root {
+  --paper: #faf9f5;
+  --ink: #15241f;
+  --text: #46534e;
+  --line: #dedfd6;
+  --coral: #ff5936;
+  --red: #c9381b;
+  --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --serif: Newsreader, Georgia, serif;
+  --font-sans: "DM Sans", sans-serif;
+}

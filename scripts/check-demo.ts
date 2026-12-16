@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium, type Page } from 'playwright-core'
 import { checkWorktrees } from './check-worktrees'
+import { checkWorkspace } from './demo/check-workspace'
 
 // Rebuild the portable sample too, so both versions follow exactly the same paths.
 await import('./build-demo')
@@ -200,6 +201,7 @@ try {
   })
   await offline.context().setOffline(true)
   await offline.setContent(await Bun.file(join('build', 'release', 'Flechita-demo.html')).text())
+  await checkWorkspace(offline, picture)
   const frame = offline.frameLocator('.play-layer:only-child iframe')
   await frame.locator('html[data-flechita-ready]').waitFor()
   await picture(offline, 'standalone')
@@ -227,19 +229,36 @@ try {
   await frame.getByRole('heading', { name: 'Field notes' }).waitFor()
   assert(await frame.getByRole('img').evaluate((img) => (img as HTMLImageElement).naturalWidth > 0))
   await play(offline)
-  assert.deepEqual(await offline.locator('#review dd').allTextContents(), ['ntd402', 'share-note', 'shr402'])
-  await picture(offline, 'review')
-  await offline.getByRole('button', { name: 'Try the new label' }).press('Enter')
+  const start = () => offline.locator('#play-example').click()
+  const openEdit = async () => {
+    await offline.locator('#changes').click()
+    await offline.locator('[data-id="demo-branch-share"]').click()
+    await offline.locator('#open-copy').click()
+    await offline.locator('#markup').filter({ hasText: 'Preview sharing options' }).waitFor()
+  }
+  await openEdit()
+  await offline.locator('#lab-canvas').focus()
+  await offline.keyboard.press('p')
   await play(offline, 'revised')
-  await offline.getByRole('button', { name: 'Play again' }).click()
+  await start()
+  await offline.getByRole('combobox', { name: 'Flow' }).selectOption({ label: 'From the website' })
+  await offline.locator('.play-layer:only-child iframe').contentFrame().getByRole('button', { name: 'Read the journal' }).waitFor()
+  await offline.getByRole('button', { name: 'Done' }).click()
+  await offline.locator('#reset-copy').click()
+  await start()
   await offline.getByRole('combobox', { name: 'Flow' }).selectOption({ label: 'From the website' })
   await play(offline, 'website')
   await offline.setViewportSize({ width: 375, height: 812 })
-  await picture(offline, 'review-phone')
-  await offline.getByRole('button', { name: 'Try the new label' }).click()
+  await openEdit()
+  await start()
+  await picture(offline, 'play-phone')
   await play(offline, 'revised')
-  await offline.getByRole('button', { name: 'Play again' }).click()
+  await offline.locator('#reset-copy').click()
+  await offline.locator('#focus-screen').selectOption('nts402')
+  await start()
   await play(offline)
+  await offline.locator('#inspect-view').waitFor()
+  assert.equal(await offline.locator('.play').count(), 0)
   await offline.close()
 
   const review = await localPage()

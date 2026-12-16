@@ -65,8 +65,9 @@ It keeps your edits. If you see an older example or already have Flechita runnin
 bun run build:demo
 ```
 
-Open `build/release/Flechita-demo.html` in a browser. Try **Done → Try the new label**.
-This file bundles the sample, its images and the player. It doesn't export your own project.
+Open `build/release/Flechita-demo.html` in a browser. Choose **Changes → share-copy**,
+then **Play prototype** to test the edited button. **Done** returns to the comparison.
+The file bundles the sample, its images, the canvas and example edits.
 
 ## Build a local desktop app
 

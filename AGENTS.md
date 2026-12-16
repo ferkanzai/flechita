@@ -33,3 +33,12 @@ Keep screen and element IDs and click destinations stable across edits. Update t
 agent behavior changes. Edit the sample or player sources, then follow the
 [demo refresh steps](docs/releasing.md#refresh-the-demo) to regenerate `docs/index.html`.
 Keep existing `.easel` packages readable. New documents use `.flechita`.
+
+## Editing flechita.dev
+
+The [website design](docs/site.md#design-in-flechita) is the source. Open
+`website.flechita` and use `get_selection` when the user points at something.
+Home is `2vv62w`, the MCP panel is `xmb1th` and the demo is `56yowf`. Preserve
+`site-github`, `site-download`, `site-pronunciation` and `site-agents`. Edit the selected screen
+and its styles in the document. Refresh `docs/index.html` after demo changes,
+then run `bun run build:site` and `bun run check:site`. Keep `build/site/` generated.

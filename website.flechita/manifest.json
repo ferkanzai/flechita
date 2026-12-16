@@ -1,0 +1,19 @@
+{
+  "name": "flechita.dev",
+  "pages": [
+    {
+      "dir": "site",
+      "name": "Website",
+      "tokens": [
+        "site"
+      ]
+    }
+  ],
+  "flows": [
+    {
+      "name": "Explore Flechita",
+      "start": "2vv62w",
+      "description": "Inspect an MCP response or open the demo canvas from the homepage."
+    }
+  ]
+}

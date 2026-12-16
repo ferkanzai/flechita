@@ -12,9 +12,9 @@
     "binding": "ASSETS",
     "run_worker_first": [
       "/flechita.mp3",
-      "/tour/Flechita-walkthrough.mp4",
-      "/tour/Flechita-worktrees.mp4",
-      "/tour/Flechita-portrait.mp4"
+      "/films/Flechita-walkthrough.mp4",
+      "/films/Flechita-worktrees.mp4",
+      "/films/Flechita-portrait.mp4"
     ],
     "not_found_handling": "404-page"
   }

@@ -1,9 +1,11 @@
 /** Exercise the Changes sidebar in a disposable repository with two linked checkouts. */
+import { checkSwipe } from './check-swipe'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from 'playwright-core'
+import { applyEdit, edits, type Edit } from './demo/edits'
 
 export async function checkWorktrees(page: Page, origin: string, home: string, picture: (page: Page, name: string) => Promise<void>) {
   const main = join(home, 'Field notes')
@@ -20,11 +22,10 @@ export async function checkWorktrees(page: Page, origin: string, home: string, p
   }).trim()
   const commit = (cwd: string, message: string) =>
     git(cwd, '-c', 'user.name=Demo', '-c', 'user.email=demo@example.com', '-c', 'commit.gpgsign=false', 'commit', '-qm', message)
-  const edit = (cwd: string, screen: string, from: string, to: string) => {
+  const edit = (cwd: string, screen: string, change: Edit) => {
     const path = join(cwd, doc, 'screens', screen)
     const source = readFileSync(path, 'utf8')
-    assert(source.includes(from))
-    writeFileSync(path, source.replace(from, to))
+    writeFileSync(path, applyEdit(source, change))
   }
   mkdirSync(main)
   cpSync(join(import.meta.dir, '../examples/sample.flechita'), join(main, doc), { recursive: true })
@@ -34,11 +35,11 @@ export async function checkWorktrees(page: Page, origin: string, home: string, p
   const base = git(main, 'rev-parse', 'HEAD')
   git(main, 'worktree', 'add', '-q', '-b', 'share-copy', copy)
   git(main, 'worktree', 'add', '-q', '-b', 'privacy-note', privacy)
-  edit(copy, file, '>Share sighting<', '>Preview sharing options<')
+  edit(copy, file, edits[0])
   git(copy, 'add', 'design')
   commit(copy, 'Clarify the next step')
-  edit(privacy, 'app/share-402.html', 'Share the location?', 'Show Acacia Ridge?')
-  edit(main, file, '>Share sighting<', '>Share a link<')
+  edit(privacy, 'app/share-402.html', edits[1])
+  edit(main, file, edits[2])
 
   const open = async (dir: string) => {
     const res = await fetch(origin + '/api/open', { method: 'POST', body: JSON.stringify({ path: join(dir, doc) }) })
@@ -95,12 +96,7 @@ export async function checkWorktrees(page: Page, origin: string, home: string, p
   await page.getByRole('button', { name: 'Side by side' }).click()
   await picture(page, 'worktree-side')
   await page.getByRole('button', { name: 'Swipe' }).click()
-  const slider = page.getByRole('slider', { name: 'Swipe between versions' })
-  await slider.press('Home')
-  assert.match(await page.locator('#cmp-swipe').evaluate(el => el.style.clipPath), /100%/)
-  await slider.press('End')
-  assert.doesNotMatch(await page.locator('#cmp-swipe').evaluate(el => el.style.clipPath), /100%/)
-  await slider.fill('45')
+  await checkSwipe(page)
   await picture(page, 'worktree-swipe')
   await page.getByRole('button', { name: 'Highlight' }).click()
   await page.locator('#cmp-diff').waitFor()

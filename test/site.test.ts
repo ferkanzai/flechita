@@ -28,22 +28,36 @@ test('the public upload contains the demo and films without requiring repository
     for (const file of files) {
       expect(file).toMatch(/^(?:_headers|[\w/-]+\.(?:html|css|js|mp[34]|vtt|woff2|txt|svg|png|webp))$/)
       if (!/\.(?:html|css|js)$/.test(file)) continue
-      expect(read(file)).not.toMatch(/github\.com\/ferkanzai\/|\/Users\/|\/private\/var\/|\.exe\b|\.zip\b/i)
+      expect(read(file)).not.toMatch(/\/Users\/|\/private\/var\/|\.exe\b|\.zip\b/i)
     }
     expect(read('index.html')).toContain('href="' + origin + '/"')
-    expect(read('index.html')).toContain('download="Flechita-demo.html"')
-    expect(read('tour/index.html')).toContain('href="../demo/index.html"')
-    expect(read('demo/index.html')).toContain('href="' + origin + '/tour/"')
-    expect(read('demo/index.html')).toContain('Watch the tour ↗')
+    expect(read('index.html')).not.toContain(' download=')
+    expect(files.some(path => path.startsWith('tour/'))).toBe(false)
+    const home = read('index.html')
+    expect(home).toMatch(/<a [^>]*data-id="site-github"[^>]*href="https:\/\/github\.com\/ferkanzai\/flechita"[^>]*>GitHub /)
+    expect(home).toContain('Works with any coding agent that supports MCP.')
+    expect(home).toContain('data-id="site-pronunciation"')
+    expect(read('demo/index.html')).toContain('data-id="demo-changes-tab"')
+    expect(read('index.html')).not.toContain('private repository')
+    expect(read('index.html')).not.toContain('#lock')
+    expect(read('index.html')).not.toContain('../site/')
+    expect(read('index.html')).not.toContain('../src/')
+    expect(read('index.html')).not.toContain('../docs/')
+    expect(home).toContain('href="demo/index.html#changes"')
+    expect(home).toContain('href="#films"')
+    expect(home).not.toContain('tour/')
+    expect(home).not.toContain('transcript')
+    expect(read('demo/index.html')).toContain('href="' + origin + '/#films"')
+    expect(read('demo/index.html')).toContain('Watch the videos ↗')
     for (const cut of ['walkthrough', 'worktrees', 'portrait']) {
-      expect(read('tour/Flechita-' + cut + '.vtt')).toStartWith('WEBVTT')
+      expect(read('films/Flechita-' + cut + '.vtt')).toStartWith('WEBVTT')
     }
     const repository = 'https://github.com/example/flechita'
     buildSite(dir, { repository })
-    for (const file of ['index.html', 'tour/index.html', 'demo/index.html']) {
+    for (const file of ['index.html', 'demo/index.html']) {
       expect(read(file)).toContain('href="' + repository + '"')
     }
-    expect(read('index.html')).toContain(repository + '/blob/HEAD/docs/prompts.md')
+    expect(read('index.html').split('href="' + repository + '"')).toHaveLength(3)
     expect(read('index.html')).not.toContain('rel="canonical"')
     for (const bad of ['http://example.org', 'https://name@example.org', origin + '/other', origin + '?x=y']) {
       expect(() => buildSite(dir, { origin: bad })).toThrow()
@@ -71,27 +85,28 @@ test('the landing page points at the sample’s real controls and destinations',
   }
 })
 
-test('the clickable transcript follows the current narration and caption times', () => {
-  const tour = source('docs/tour/index.html')
-  const lines = [...tour.matchAll(/class="line" href="Flechita-walkthrough\.mp4#t=([\d.]+)" data-seek="\1"\s*><time[^>]*>[^<]*<\/time><span>([^<]+)<\/span>/g)]
-  const captions = source('docs/tour/Flechita-walkthrough.vtt').trim().split(/\r?\n\r?\n/).slice(1)
-  let cue = 0
-  for (const [, start, speech] of lines) {
-    const time = captions[cue]!.split(' --> ')[0]!.split(':').reduce((n, value) => n * 60 + Number(value), 0)
-    expect(time).toBeCloseTo(Number(start), 2)
-    let words = ''
-    while (cue < captions.length && words.length < speech!.length) {
-      const text = captions[cue++]!.split(/\r?\n/).slice(1).join(' ')
-      words = words ? words + ' ' + text : text
+test('every film has ordered captions and a direct link from the homepage', () => {
+  const home = source('website.flechita/screens/site/website-home-1440.html')
+  for (const [cut, duration] of [['walkthrough', 64], ['portrait', 27], ['worktrees', 32]] as const) {
+    const captions = source('docs/tour/Flechita-' + cut + '.vtt').trim().split(/\r?\n\r?\n/).slice(1)
+    expect(home).toContain('data-film="' + cut + '"')
+    let end = 0
+    for (const caption of captions) {
+      const [range, ...lines] = caption.split(/\r?\n/)
+      const times = range!.split(' --> ').map(time => time.split(':').reduce((n, value) => n * 60 + Number(value), 0))
+      expect(times[0]!).toBeGreaterThanOrEqual(end)
+      expect(times[1]!).toBeGreaterThan(times[0]!)
+      expect(lines.join(' ').trim().length).toBeGreaterThan(0)
+      end = times[1]!
     }
-    expect(words).toBe(speech!)
+    expect(end).toBeGreaterThan(duration - 2)
+    expect(end).toBeLessThanOrEqual(duration)
   }
-  expect(cue).toBe(captions.length)
 })
 
 test('film and audio requests support probes, playback, seeking and an expired validator', async () => {
   const request = (range: string, validator = '"v1"', method = 'GET') => media.fetch(
-    new Request('https://flechita.dev/tour/Flechita-portrait.mp4', { method, headers: { range, 'if-range': validator } }),
+    new Request('https://flechita.dev/films/Flechita-portrait.mp4', { method, headers: { range, 'if-range': validator } }),
     { ASSETS: { async fetch() {
       const body = new ReadableStream({
         start(stream) {

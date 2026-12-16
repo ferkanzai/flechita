@@ -41,7 +41,4 @@ if (import.meta.main) {
     offset += png.length
   }
   await Bun.write(join(root, 'windows/Flechita.ico'), Buffer.concat([header, ...icons]))
-  const tour = Bun.file(join(root, 'docs/tour/index.html'))
-  const icon = 'data:image/svg+xml;base64,' + Buffer.from((await source.text()).replaceAll('\r\n', '\n')).toString('base64')
-  await Bun.write(tour, (await tour.text()).replace(/data:image\/svg\+xml[^"]+/g, icon))
 }

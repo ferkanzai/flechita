@@ -14,6 +14,8 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, dev
 page.setDefaultTimeout(7500)
 await page.context().setOffline(true)
 await page.setContent(await Bun.file(join(output, '../release/Flechita-demo.html')).text())
+await page.locator('#focus-screen').selectOption('nts402')
+await page.locator('#play-example').click()
 
 // Show the pointer in the recording and advance the player's real transitions one frame at a time.
 await page.evaluate(() => {

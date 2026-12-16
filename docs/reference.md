@@ -232,8 +232,8 @@ checks in a device frame. To try the prototype on a physical phone, use the web 
 The phone web viewer lives at `/m`. It lists documents, screens, changes and flows.
 Swipe between screens, pinch or double-tap to zoom, and flip between **Before** and **Now**.
 For the sample alone, the [offline demo](index.html?raw=true) needs no connection to your computer.
-Choose **Done → Try the new label** to replay the edit locally. The offline file works
-without an MCP server and keeps no edits after you close it.
+Choose **Changes → share-copy → Play** to try the edited button. **Done** returns to
+the comparison. The offline file works without an MCP server and keeps no edits after you close it.
 
 The live server binds to loopback. **Anyone who can reach it can control the viewer and
 settings.** Only forward it to devices you trust. Never expose it publicly. For example,

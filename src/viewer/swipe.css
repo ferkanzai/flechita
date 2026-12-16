@@ -1,0 +1,20 @@
+/* The range sits below the screen so the thumb never hides the edit. */
+.cmp-range {
+  display: none;
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  width: min(420px, 60%);
+  margin: 0;
+  transform: translateX(-50%);
+  cursor: pointer;
+  color-scheme: light;
+}
+
+:is(.mode-swipe, [data-mode="swipe"], [data-view="swipe"]) .cmp-range {
+  display: block;
+}
+
+:is(.mode-swipe, [data-mode="swipe"], [data-view="swipe"]) .cmp-swipe {
+  clip-path: inset(0 var(--swipe-cut, 50%) 0 0);
+}

@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
+import { applyEdit, edits } from './demo/edits'
+import type { ElementInfo } from '../src/viewer/api'
 
 const root = join(import.meta.dir, '..')
 const html = await Bun.file(join(root, 'docs/index.html')).text()
@@ -17,14 +19,15 @@ try {
   const page = await browser.newPage({ viewport: { width: 402, height: 874 }, deviceScaleFactor: 2 })
   await page.context().setOffline(true)
   const cdp = await page.context().newCDPSession(page)
-  for (const id of ['ntd402', 'shr402', 'hid402', 'loc402', 'nts402', 'revised']) {
-    const screen = sample.detail.screens.find(s => s.id === (id === 'revised' ? 'ntd402' : id))!
+  for (const id of ['ntd402', 'shr402', 'hid402', 'loc402', 'nts402', ...edits.map(edit => edit.frame)]) {
+    const edit = edits.find(e => e.frame === id)
+    const screen = sample.detail.screens.find(s => s.id === (edit?.screen ?? id))!
     assert(screen.width === 402 && screen.height === 874)
     let doc = sample.html[screen.file]!.replace(/src="([^"]+)"/g, (_, key) => {
       assert(sample.files[key], key)
       return 'src="' + sample.files[key] + '"'
     })
-    if (id === 'revised') doc = doc.replace('>Share sighting</button>', '>Preview sharing options</button>')
+    if (edit) doc = applyEdit(doc, edit)
     await page.goto('about:blank')
     await page.setContent(doc)
     await page.waitForFunction(() => document.querySelector('main')?.getBoundingClientRect().height === 874)
@@ -32,14 +35,22 @@ try {
       await document.fonts.ready
       await Promise.all([...document.images].map(img => img.decode()))
     })
-    const targets = await page.locator('button[data-goto]').evaluateAll(nodes => nodes.map(node => {
-      const { x, y, width, height } = node.getBoundingClientRect()
-      const label = node.getAttribute('data-name') ?? node.textContent!.trim().replace('← ', '')
-      return { label, id: node.getAttribute('data-id'), to: node.getAttribute('data-goto'), x, y, width, height }
-    }))
+    const targets = await page.locator('button[data-goto]').evaluateAll((nodes, source) => {
+      const original = new DOMParser().parseFromString(source, 'text/html')
+      const { describe } = (window as unknown as { __flechita: { describe(node: Element): ElementInfo } }).__flechita
+      return nodes.map((node, index) => {
+        const { x, y, width, height } = node.getBoundingClientRect()
+        const label = node.getAttribute('data-name') ?? node.textContent!.trim().replace('← ', '')
+        const { path, selector, text } = describe(node)
+        // Keep image paths readable instead of storing inline image bytes in the inspector.
+        const html = original.querySelectorAll('button[data-goto]')[index]!.outerHTML
+        return { label, id: node.getAttribute('data-id'), to: node.getAttribute('data-goto'), x, y, width, height,
+          selection: { path, selector, text, html } }
+      })
+    }, sample.html[screen.file]!)
     assert(targets.length && targets.every(t => t.width > 0 && t.height >= 44 && t.y >= 62 && t.y + t.height <= 840))
-    if (id !== 'revised') frames[id] = { name: screen.name, targets }
-    else assert.equal(await page.locator('[data-id="share-note"]').textContent(), 'Preview sharing options')
+    if (!edit) frames[id] = { name: screen.name, file: screen.file, targets }
+    else assert.equal(await page.getByText(edit.to, { exact: true }).count(), 1)
     const { data } = await cdp.send('Page.captureScreenshot', { format: 'webp', quality: 92 })
     const bytes = Buffer.from(data, 'base64')
     await Bun.write(join(out, id + '.webp'), bytes)

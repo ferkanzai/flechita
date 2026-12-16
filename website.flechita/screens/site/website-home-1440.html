@@ -1,0 +1,133 @@
+<!-- flechita {"id":"2vv62w","name":"Website — Home · 1440","x":0,"y":0,"width":1440,"height":null} -->
+<div class="site-home" data-name="flechita.dev" data-id="site-home">
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17M13 5l7 7-7 7"/></symbol>
+    <symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="M7.5 4.7 19 12 7.5 19.3Z" fill="currentColor"/></symbol>
+    <symbol id="pointer" viewBox="0 0 24 24"><path d="m3.3 3.3 6.5 17 2.4-7.9 8.1-2.6zM13 13l7.2 7.3"/></symbol>
+    <symbol id="branch" viewBox="0 0 24 24"><path d="M6 3v13m12-8c0 5-3 9-9 10"/><circle cx="18" cy="5" r="3"/><circle cx="6" cy="19" r="3"/></symbol>
+    <symbol id="restart" viewBox="0 0 24 24"><path d="M4 5v6h6M4.6 10A8 8 0 1 1 6 18"/></symbol>
+  </svg>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="mast wrap" data-id="site-header" data-name="Header">
+    <div class="brand" data-id="site-brand" data-name="Brand">
+      <a class="wordmark" data-id="site-wordmark" data-name="Wordmark" href="./index.html" aria-label="Flechita home"><img src="../src/viewer/flechita.svg" width="38" height="38" alt=""><span>Flechita</span></a>
+      <a class="pronounce" data-id="site-pronunciation" data-name="Pronunciation" href="../site/flechita.mp3" aria-label="Hear how to pronounce Flechita" title="Listen in Spanish">
+        <span>fleh-CHEE-tah</span><svg aria-hidden="true"><use href="#speaker"/></svg>
+      </a>
+      <audio id="audio" preload="none" src="../site/flechita.mp3" lang="es"></audio>
+    </div>
+    <nav aria-label="Main">
+      <a data-id="site-nav-worktrees" href="#worktrees">Worktrees</a>
+      <a data-id="site-nav-about" href="#about">About</a>
+      <a class="source" data-id="site-github" data-name="GitHub" href="https://github.com/ferkanzai/flechita" target="_blank" rel="noopener noreferrer">GitHub <svg aria-hidden="true"><use href="#external"/></svg></a>
+    </nav>
+  </header>
+  <main id="main">
+    <section class="intro wrap" data-id="site-intro" data-name="Introduction" aria-labelledby="headline">
+      <div class="lead">
+        <h1 id="headline" data-id="site-headline" data-name="Tagline">Point at a button.<br>Your agent knows<br><em>which one.<svg viewBox="0 0 358 24" preserveAspectRatio="none" aria-hidden="true"><path d="M4 18C87 1 253 -1 352 12C267 8 176 8 113 17"/></svg></em></h1>
+        <p data-id="site-description" data-name="Description">Select any part of an HTML prototype. Your agent gets its ID and markup over MCP. Review the edit across Git worktrees.</p>
+        <div class="actions">
+          <a class="primary" data-id="site-demo" data-name="Try Flechita" href="demo/index.html" data-goto="56yowf" data-transition="dissolve">Try Flechita <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+          <a class="watch" data-id="site-tour" data-name="Watch Flechita" href="#films" data-watch="walkthrough"><svg aria-hidden="true"><use href="#play"/></svg> Watch Flechita <span>64s</span></a>
+        </div>
+        <p class="works" data-name="Agent compatibility" data-id="site-agents">Works with any coding agent that supports MCP.</p>
+      </div>
+      <div class="stage" data-id="site-selection" data-name="Selection example" role="group" aria-label="Interactive example. Select a button in Field notes to follow its link.">
+        <div class="phone">
+          <div class="screen" id="screen">
+            <img id="frame" src="../site/frames/ntd402.webp" alt="A cheetah in the grass at Acacia Ridge. Share sighting opens the location choices." width="804" height="1748" fetchpriority="high">
+            <div id="targets">
+              <button type="button" class="hotspot active" data-name="Share sighting" data-id="site-share" aria-label="Share sighting"></button>
+            </div>
+            <svg id="cursor" viewBox="0 0 36 42" aria-hidden="true"><path d="M3 3 32 22 20 24 27 36 20 39 13 27 5 35Z"/></svg>
+          </div>
+        </div>
+        <svg id="wire" viewBox="0 0 595 569" preserveAspectRatio="none" aria-hidden="true"><path d="M300 514 C367 514 319 306 363 306"/><circle cx="300" cy="514" r="4"/></svg>
+        <div class="inspector" data-id="site-inspector" data-name="MCP inspector">
+          <div class="inspector-title" title="Sample selection from Field notes. No live agent is connected."><svg aria-hidden="true"><use href="#pointer"/></svg><code>get_selection()</code></div>
+          <dl aria-live="polite" aria-atomic="true">
+            <div><dt>Screen ID</dt><dd><button class="copy-id" id="screen-id" data-id="site-copy-screen" data-name="Copy screen ID" title="Copy screen ID">ntd402</button></dd></div>
+            <div><dt id="element-label">Button ID</dt><dd><button class="copy-id" id="element-id" data-id="site-copy-element" data-name="Copy element ID" title="Copy element ID">share-note</button></dd></div>
+            <div><dt>Opens</dt><dd><button class="copy-id" id="target-id" data-id="site-copy-target" data-name="Copy destination ID" title="Copy destination ID">shr402</button></dd></div>
+          </dl>
+          <button type="button" class="response-link" data-name="What MCP returns" data-id="site-mcp" data-goto="xmb1th" data-transition="slide-up" aria-haspopup="dialog">What MCP returns <svg aria-hidden="true"><use href="#arrow"/></svg></button>
+          <span id="copy-status" role="status"></span>
+        </div>
+        <button type="button" class="hint" id="hint" data-id="site-hint" aria-label="Try the Share sighting button">
+          <span>Try it here</span>
+          <svg viewBox="0 0 76 41" aria-hidden="true"><path d="M71 5C59 25 31 39 6 24M22 20 5 24l10 13"/></svg>
+        </button>
+        <button id="restart-demo" hidden><svg aria-hidden="true"><use href="#restart"/></svg>Restart</button>
+        <noscript><a class="fallback" href="demo/index.html">Try Flechita</a></noscript>
+      </div>
+    </section>
+
+    <section class="reviews" id="worktrees" data-id="site-worktrees" data-name="Git worktrees" aria-labelledby="review-title">
+      <div class="wrap review-layout">
+        <div class="review-copy">
+          <p class="eyebrow"><svg aria-hidden="true"><use href="#branch"/></svg> Git worktrees</p>
+          <h2 id="review-title" data-id="site-review-heading">See the change.<br><em>Stay on your branch.</em></h2>
+          <p>One agent edits a button. Another rewrites the next screen. Open <strong>Changes</strong> to review both worktrees alongside your own uncommitted edits.</p>
+          <p>Pick a screen to compare it with the common ancestor or <strong>This copy now</strong>. Open either branch in its own tab.</p>
+          <a class="watch" data-id="site-review-film" href="#films" data-watch="worktrees"><svg aria-hidden="true"><use href="#play"/></svg>Watch the review <span>32s</span></a>
+        </div>
+        <div class="viewer" data-name="Compare worktrees" data-id="site-comparison">
+          <div class="switch" role="group" aria-label="Review mode">
+            <button type="button" aria-pressed="true" data-id="site-view-changes" data-view="changes">Changes</button>
+            <button type="button" aria-pressed="false" data-id="site-view-side" data-view="side">Side by side</button>
+            <button type="button" aria-pressed="false" data-id="site-view-swipe" data-view="swipe">Swipe</button>
+            <button type="button" aria-pressed="false" data-id="site-view-highlight" data-view="highlight">Highlight</button>
+          </div>
+          <div class="comparison" data-view="changes">
+            <img class="canvas" src="../docs/worktrees.webp" width="1950" height="1200"
+              alt="Changes lists two branches under Other worktrees and the open checkout under Changed here.">
+            <div class="diff">
+              <div class="panel before"><span>Before</span><div class="crop cmp-swipe" data-clip><img src="../site/frames/ntd402.webp" alt="The original button reads Share sighting."></div></div>
+              <div class="panel after"><span>share-copy</span><div class="crop" data-clip><img src="../site/frames/revised.webp" alt="The new label reads Preview sharing options."></div></div>
+              <input class="cmp-range" type="range" min="0" max="100" value="50" aria-label="Swipe between versions" aria-describedby="difference" data-id="site-swipe-slider">
+            </div>
+          </div>
+          <p id="difference" aria-live="polite">Two linked worktrees and one local edit. Try the three comparison views.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="films" data-name="Films" data-id="site-films" class="films wrap" aria-labelledby="films-title">
+      <div class="cinema" data-name="Video player" data-id="site-player">
+        <video playsinline controls preload="none" width="1440" height="810" poster="../docs/tour/cover.webp"
+          src="../docs/tour/Flechita-walkthrough.mp4" aria-label="Flechita walkthrough">
+          <track kind="captions" label="English" srclang="en" src="../docs/tour/Flechita-walkthrough.vtt">
+        </video>
+      </div>
+      <div class="playlist" data-id="site-playlist" data-name="Choose a film">
+        <h2 id="films-title">Watch <em>Flechita.</em></h2>
+        <a data-film="walkthrough" data-id="site-film-walkthrough" href="../docs/tour/Flechita-walkthrough.mp4" aria-current="true"><svg aria-hidden="true"><use href="#play"/></svg>Full walkthrough <time datetime="PT64S">1:04</time></a>
+        <a data-film="worktrees" data-id="site-film-worktrees" href="../docs/tour/Flechita-worktrees.mp4"><svg aria-hidden="true"><use href="#play"/></svg>Worktrees and Changes <time datetime="PT32S">0:32</time></a>
+        <a data-film="portrait" data-id="site-film-portrait" href="../docs/tour/Flechita-portrait.mp4"><svg aria-hidden="true"><use href="#play"/></svg>Vertical cut <time datetime="PT27S">0:27</time></a>
+      </div>
+    </section>
+
+    <section id="about" data-name="Origin" data-id="site-about" class="outro wrap" aria-labelledby="about-title">
+      <div>
+        <h2 id="about-title">Why <em>Flechita?</em></h2>
+        <p>I wanted something easier than Pen.dev for working with a coding agent. I wanted to press the button, try both paths and point at the part I’d change.</p>
+        <p><span lang="es">Flechita</span> means “little arrow” in Spanish. It’s a nod to my roots and the way I like to explain a design.</p>
+        <a class="signature" data-id="site-author" href="https://github.com/ferkanzai">Fernando Carmona <svg aria-hidden="true"><use href="#external"/></svg></a>
+      </div>
+      <div class="takeaway" data-id="site-takeaway" data-name="Get Flechita">
+        <h2>Get Flechita.</h2>
+        <p>Build the macOS or Windows app, or run the viewer in your browser with Bun. The source, build guide and prompts are on GitHub.</p>
+        <a class="primary" data-id="site-download" data-name="View on GitHub" href="https://github.com/ferkanzai/flechita" target="_blank" rel="noopener noreferrer">View on GitHub <svg aria-hidden="true"><use href="#external"/></svg></a>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap" data-id="site-footer" data-name="Footer">
+    <a class="wordmark" href="#main"><img src="../src/viewer/flechita.svg" width="29" height="29" alt="">Flechita</a>
+    <a href="#films" data-id="site-footer-films">Videos</a>
+    <a href="demo/index.html" data-id="site-footer-demo">Try Flechita</a>
+    <a href="LICENSE.txt">MIT license</a>
+  </footer>
+</div>

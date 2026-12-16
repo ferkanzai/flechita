@@ -27,6 +27,15 @@ let srcdoc: ((file: string) => string) | undefined
 
 export const playing = () => root !== null
 
+/** Play the selection, otherwise prefer a flow starting on this page. */
+export function playTarget({ flows, screens }: PlayDocument, page: string, selected?: string) {
+  const startOf = (start: string) => screens.find((s) => s.id === start || s.file === start)
+  const startingHere = selected && flows.find((f) => startOf(f.start)?.file === selected)
+  if (selected && !startingHere) return { file: selected }
+  const flow = startingHere || flows.find((f) => startOf(f.start)?.page === page) || flows[0]
+  if (flow) return { flow: flow.name }
+}
+
 /** Opens Play mode at a flow, or at a screen. */
 export function openPlay(o: {
   doc: string

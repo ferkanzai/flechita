@@ -1,11 +1,11 @@
 # Field notes
 
-Field notes is a six-screen wildlife journal. Try the same edit as the [video tour](../../docs/tour/).
+Field notes is a six-screen wildlife journal. Try the same edit as the [walkthrough](https://flechita.dev/#films).
 Does **Share sighting** send the location immediately, or let you choose first?
 
-- **Without an agent**, [download the standalone HTML](../../docs/index.html?raw=true) and
-  open it in a browser. Try both paths. Choose **Done → Try the new label** for a local
-  preview of the same button with clearer wording.
+- **Without an agent**, [open the canvas](https://flechita.dev/demo/) or
+  [download the standalone HTML](../../docs/index.html?raw=true). Click **Play prototype**
+  to try both paths. Choose **Done → Changes → share-copy** and play the revised version.
 - **With an agent**, run `bun run demo` from the repository root or choose **Play sample**
   in Flechita. Choose **Done** to return to the canvas. The app keeps a writable copy at
   `~/.flechita/examples/field-notes.flechita`.

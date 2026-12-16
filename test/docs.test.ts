@@ -57,22 +57,16 @@ test('the MCP tool list and advertised count match the server', () => {
   }
 })
 
-test('the offline tour links to local media and shows the actual sample button', () => {
-  const tour = source('docs/tour/index.html')
-  const icon = Buffer.from(source('src/viewer/flechita.svg').replaceAll('\r\n', '\n')).toString('base64')
-  expect(tour).toContain('data:image/svg+xml;base64,' + icon)
+test('the homepage links to the local films and the MCP panel shows the actual sample button', () => {
+  const home = source('website.flechita/screens/site/website-home-1440.html')
+  const response = source('website.flechita/screens/site/website-mcp-response-740.html')
   const button = source('examples/sample.flechita/screens/app/note-detail-402.html')
     .split('\n').find((line) => line.includes('data-id="share-note"'))!.trim()
-  const markup = tour.match(/<pre>[\s\S]*?Markup:\s*<code>(.+?)<\/code>/)![1]!
+  const markup = response.match(/<pre[^>]*>[\s\S]*?Markup:\s*<code>(.+?)<\/code>/)![1]!
   expect(markup.replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"')).toBe(button)
-  for (const [, url] of tour.matchAll(/\b(?:src|poster|href)="([^"]+)"/g)) {
-    if (url!.startsWith('data:') || url!.startsWith('https://github.com/')) continue
-    const path = resolve(root, 'docs/tour', url!.split('#')[0]!)
-    expect(existsSync(path), url).toBe(true)
-  }
   for (const cut of ['walkthrough', 'portrait', 'worktrees']) {
     const file = 'docs/tour/Flechita-' + cut
-    expect(tour).toContain(`href="Flechita-${cut}.mp4"`)
+    expect(home).toContain(`href="../docs/tour/Flechita-${cut}.mp4"`)
     expect(source(file + '.vtt')).toStartWith('WEBVTT')
     expect(Bun.file(resolve(root, file + '.mp4')).size).toBeGreaterThan(0)
   }

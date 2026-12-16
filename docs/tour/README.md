@@ -1,25 +1,25 @@
-# Flechita video tour
+# Flechita videos
 
-[Full walkthrough · 64s](Flechita-walkthrough.mp4?raw=true) · [Worktrees and Changes · 32s](Flechita-worktrees.mp4?raw=true) · [Vertical cut · 27s](Flechita-portrait.mp4?raw=true) · [Try the prototype](../index.html?raw=true)
+[Full walkthrough · 64s](Flechita-walkthrough.mp4?raw=true) · [Worktrees and Changes · 32s](Flechita-worktrees.mp4?raw=true) · [Vertical cut · 27s](Flechita-portrait.mp4?raw=true) · [Try Flechita](https://flechita.dev/demo/)
 
 [![The Flechita canvas with three screens and the prompt “Change this button.” Which one?](cover.webp)](Flechita-walkthrough.mp4?raw=true)
 
-Open the [chapter player on flechita.dev](https://flechita.dev/tour/) or download a video above.
-In a checkout, open [docs/tour/index.html](index.html) in a browser for a chapter player,
-a synchronized transcript, the MCP response and a link to the working sample. Keep the
-`docs` folder together. Playback works offline.
+[Watch on flechita.dev](https://flechita.dev/#films) or download a video above.
+On the homepage, open **What MCP returns** next to the phone to inspect the selected
+button. **Compare the edit** takes you to the [worktree comparison](https://flechita.dev/demo/#changes).
+You can also [download the offline canvas](../index.html?raw=true).
 
 ## Point at a button. Your agent knows which one.
 
 | Time | What to look for |
 | --- | --- |
 | 0:00 | Point to **Share sighting** on the Flechita canvas. |
-| 0:05 | [The selection](../reference.md#what-the-agent-sees) includes screen `ntd402`, button `share-note` and the link to `shr402`. |
-| 0:11 | Will the link reveal where the cubs are? Ask the agent to clarify the label without changing its destination. |
-| 0:21 | [Compare the two versions](../compare.png). Try both paths. Only one preview shows Acacia Ridge. |
-| 0:33 | [Check the iPhone layout](../reference.md#check-a-phone-layout), including the navigation bar, bottom inset and a small tap target. |
-| 0:44 | [Explore the 31 MCP tools](../reference.md#agent-tools) available to Claude Code, Codex and Cursor. |
-| 0:52 | Open **Changes** to [compare two Git worktrees](../reference.md#compare-git-worktrees) without switching branches. |
+| 0:05 | Click the screen or button ID. **Copy reference** adds the file and selector. |
+| 0:12 | [Read the selection over MCP](../reference.md#what-the-agent-sees). The agent gets screen `ntd402`, element `share-note` and the HTML. |
+| 0:16 | Change the label to “Preview sharing options”. Verify that the link still opens `shr402`. |
+| 0:24 | Explore [31 MCP tools](../reference.md#agent-tools). [Check an iPhone layout](../reference.md#check-a-phone-layout) for safe areas and a small tap target. |
+| 0:33 | Open **Changes** to [compare Git worktrees](../reference.md#compare-git-worktrees). Read the old and new labels **Side by side**. |
+| 0:45 | Drag **Swipe**, try **Highlight**, compare with **This copy now** and open the branch in a tab. |
 
 ## Two agents in Git worktrees
 
@@ -48,8 +48,7 @@ and [vertical cut](Flechita-portrait.vtt).
 The films use real Flechita screens. A local test client called Flechita’s MCP server to read the
 selection, change the text in a copy of the design and compare the result. The pointer,
 lines and shortened code excerpts are annotations. A separate test screen demonstrates
-the small button warning. The sample ships with a 56-point button. The worktree
-film uses an [isolated Git repository](../../scripts/check-worktrees.ts) with scripted
+the small button warning. The sample ships with a 56-point button. Both worktree sequences use an [isolated Git repository](../../scripts/check-worktrees.ts) with scripted
 edits. The two agents illustrate how you could split the work.
 
 Flechita was built by [Fernando Carmona](https://github.com/ferkanzai). The narrator is

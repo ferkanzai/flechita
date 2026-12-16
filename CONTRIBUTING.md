@@ -1,7 +1,7 @@
 # Contributing to Flechita
 
-Try the [Field notes demo](docs/index.html?raw=true) and tell us where the next step felt
-unclear. Choose **Done → Try the new label** to compare the wording. The [video tour](docs/tour/)
+Try the [interactive canvas](https://flechita.dev/demo/) and tell us where the next step felt
+unclear. Choose **Changes → share-copy** to compare the wording. The [walkthrough](https://flechita.dev/#films)
 shows how to make that edit with an agent. Both work without a development environment.
 
 ## Pick a change
@@ -66,7 +66,7 @@ account. Leave those switches alone during normal development.
 | Reading and writing designs | [Project model](src/project.ts), [sample](src/sample.ts), [Pen.dev importer](src/pen/convert.ts) |
 | Agent behavior | [MCP tools](src/mcp.ts), [guide](GUIDE.md), [CLI](src/cli.ts) |
 | First run and walkthrough | [Sample](examples/sample.flechita), [offline player](scripts/demo/player.ts), [tour](docs/tour/), [demo check](scripts/check-demo.ts) |
-| [flechita.dev](https://flechita.dev/) | [Landing page](site/), [build and test guide](docs/site.md), [asset list](scripts/build-site.ts) |
+| [flechita.dev](https://flechita.dev/) | [Home and demo screens](website.flechita/), [build and test guide](docs/site.md), [asset list](scripts/build-site.ts) |
 | Canvas and click paths | [Viewer](src/viewer/main.ts), [canvas](src/viewer/canvas.ts), [player](src/viewer/play.ts), [screen runtime](src/runtime/screen.js) |
 | Rendering and checks | [Renderer](src/render.ts), [browser](src/browser.ts), [device frames](src/devices.ts) |
 | Local API and versions | [Server](src/server.ts), [history](src/history.ts), [worktrees](src/worktrees.ts) |
@@ -92,11 +92,12 @@ bun test
 bun run check:demo
 ```
 
-`bun run check:demo` starts an isolated loopback viewer, follows both sample flows, makes an
-edit through a real MCP client and checks the comparison. It also plays the original
-and revised buttons offline. No model credentials or desktop installation are needed.
+`bun run check:demo` starts an isolated loopback viewer, follows both sample flows, makes a
+real MCP edit and compares two linked Git worktrees. It also tests ID copying,
+all three comparison views and both labels offline. No model credentials or desktop
+installation are needed.
 
-For changes to the site, sample or tour, run `bun run check:site`. It builds a temporary
+For changes to the site, sample or films, run `bun run check:site`. It builds a temporary
 copy and exercises the links and controls locally. See [the site guide](docs/site.md)
 to update the example or build a copy you can open offline.
 

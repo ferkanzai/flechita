@@ -94,6 +94,11 @@ export interface ElementInfo {
   html: string
 }
 
+/** The same pasteable reference in the viewer and the portable demo. */
+export function elementReference(path: string, screenId: string, el: ElementInfo): string {
+  return `${path} (screen ${screenId}${el.id ? `, element ${el.id}` : ''})\n${el.path ? `${el.path} › ` : ''}<${el.tag}>${el.text ? ` "${el.text.slice(0, 80)}"` : ''}\nselector: ${el.selector}`
+}
+
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, init)
   if (!res.ok) {

@@ -1,0 +1,121 @@
+<!-- flechita {"id":"56yowf","name":"Website — Interactive demo · 1440","x":1520,"y":0,"width":1440,"height":940,"tokens":["demo"]} -->
+<div id="lab" data-name="Flechita demo" data-id="demo-workspace">
+  <header class="lab-header" data-name="Demo toolbar" data-id="demo-toolbar">
+    <a class="lab-logo" href="https://flechita.dev/" aria-label="Flechita home" data-id="demo-home"><img src="../src/viewer/flechita.svg" width="30" height="30" alt="">Flechita</a>
+    <div class="lab-mode" role="group" aria-label="Flechita views">
+      <button id="inspect" data-id="demo-canvas-tab" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Canvas</button>
+      <button id="changes" data-id="demo-changes-tab" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3v12m12-6c0 5-3 9-9 9"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/></svg>Changes <span>3</span></button>
+    </div>
+    <button class="lab-play" id="play-example" data-id="demo-play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4 20 12 6 20Z"/></svg>Play<span> prototype</span></button>
+  </header>
+
+  <div id="inspect-view" class="lab-view">
+    <div class="workspace" data-name="Canvas" data-id="demo-canvas">
+      <div class="workspace-bar">
+        <strong>Field notes</strong><span class="slash">/</span>
+        <select id="focus-screen" aria-label="Focus a screen" data-id="demo-focus">
+          <option value="">All screens</option>
+          <option value="nts402">Field notes</option>
+          <option value="ntd402">Cheetah</option>
+          <option value="shr402">Location</option>
+        </select>
+        <span class="branch" id="branch">main · HEAD</span>
+        <button id="reset-copy" data-id="demo-reset" hidden>Reset</button>
+      </div>
+      <div class="canvas" id="lab-canvas" tabindex="0" aria-label="Field notes canvas. Click an element to inspect it or choose a screen and browse its elements.">
+        <div class="canvas-preview" data-name="Initial selection">
+          <figure><figcaption>Field notes <span>nts402</span></figcaption><img src="../site/frames/nts402.webp" alt="Journal list"></figure>
+          <figure><figcaption>Cheetah <span>ntd402</span></figcaption><img src="../site/frames/ntd402.webp" alt="Cheetah sighting with Share sighting selected"></figure>
+          <figure><figcaption>Location <span>shr402</span></figcaption><img src="../site/frames/shr402.webp" alt="Location choices"></figure>
+        </div>
+      </div>
+      <div class="zoom-tools" data-name="Zoom controls" data-id="demo-zoom">
+        <button id="minus" aria-label="Zoom out">−</button>
+        <button id="fit" aria-label="Fit all screens" title="Fit all screens">65%</button>
+        <button id="plus" aria-label="Zoom in">+</button>
+      </div>
+    </div>
+    <aside class="inspector-lab" data-name="Selection inspector" data-id="demo-inspector" aria-label="Selection">
+      <div class="pick-group">
+        <h1 data-id="demo-heading">Point at a button.</h1>
+        <p data-id="demo-hint">Pick anything on the canvas. Click an ID to copy it for your agent.</p>
+      </div>
+      <div class="inspector-content" aria-live="polite">
+        <div class="selected-name">
+          <strong id="pick-label">Share sighting</strong>
+          <select id="pick" aria-label="Choose an element" data-id="demo-choose"><option>Pick element</option></select>
+        </div>
+        <dl class="identity" data-name="Copyable IDs" data-id="demo-ids">
+          <div id="selected-row"><dt>Screen ID</dt><dd><button id="copy-screen" data-id="demo-copy-screen" title="Copy screen ID">ntd402</button></dd></div>
+          <div id="element-row"><dt>Element ID</dt><dd><button id="copy-element" data-id="demo-copy-element" title="Copy element ID">share-note</button></dd></div>
+          <div id="link-row"><dt>Opens</dt><dd><button id="copy-target" data-id="demo-copy-target" title="Copy destination ID">shr402</button></dd></div>
+        </dl>
+        <div class="response" data-name="MCP selection" data-id="demo-response">
+          <div><code>get_selection()</code><button id="copy-html" data-id="demo-copy-html">Copy HTML</button></div>
+          <pre tabindex="0" id="markup">&lt;button data-name="Share sighting"
+  data-id="share-note"
+  data&#45;goto="shr402"
+  data-transition="slide-up"&gt;Share sighting&lt;/button&gt;</pre>
+        </div>
+        <button id="copy-reference" class="secondary" data-id="demo-copy-reference">Copy reference</button>
+      </div>
+      <div class="next" data-name="Next step" data-id="demo-next">
+        <p>Two agents edited the same project in separate Git worktrees. Compare their edits with yours.</p>
+        <button id="review-worktrees" class="forward" data-id="demo-review">Review changes <span>→</span></button>
+      </div>
+    </aside>
+  </div>
+
+  <div id="change-view" class="lab-view" hidden>
+    <aside class="branches" data-id="demo-worktrees" data-name="Git worktrees" aria-label="Sample changes">
+      <div class="branch-intro">
+        <h2>Changes</h2>
+        <p>Pick a worktree to compare its edit. Stay on your branch.</p>
+      </div>
+      <div class="branch-group">
+        <h3>Other worktrees</h3>
+        <button data-change="0" data-id="demo-branch-share" aria-pressed="true"><strong>share-copy</strong><span>Cheetah</span></button>
+        <button data-change="1" data-id="demo-branch-privacy" aria-pressed="false"><strong>privacy-note</strong><span>Location</span></button>
+      </div>
+      <div class="branch-group">
+        <h3>Changed here</h3>
+        <button data-change="2" data-id="demo-branch-local" aria-pressed="false"><strong>main</strong><span>Uncommitted</span></button>
+      </div>
+    </aside>
+    <div class="review-area" data-name="Compare versions" data-id="demo-compare">
+      <div class="diff-bar">
+        <select id="base" aria-label="Compare against" data-id="demo-base">
+          <option value="ancestor">Common ancestor</option>
+          <option value="here">This copy now</option>
+        </select>
+        <div class="lab-mode" aria-label="Comparison mode" role="group">
+          <button data-mode="side" data-id="demo-side" aria-pressed="true">Side by side</button>
+          <button data-mode="swipe" data-id="demo-swipe" aria-pressed="false">Swipe</button>
+          <button data-mode="diff" data-id="demo-highlight" aria-pressed="false">Highlight</button>
+        </div>
+      </div>
+      <div class="diff-images" data-mode="side" id="comparison" data-name="Before and after">
+        <div class="diff-labels"><span id="from-name">Common ancestor</span><span id="to-name">share-copy</span></div>
+        <div class="pair">
+          <div class="version original"><img id="image-before" src="../site/frames/ntd402.webp" alt=""></div>
+          <div class="version latest">
+            <img id="image-after" src="../site/frames/revised.webp" alt="">
+            <canvas id="marks" aria-hidden="true"></canvas>
+            <div class="wipe cmp-swipe"><img id="image-wipe" src="../site/frames/ntd402.webp" alt=""></div>
+          </div>
+        </div>
+        <input id="wipe" class="cmp-range" type="range" min="0" max="100" value="50" aria-label="Swipe between versions" data-id="demo-swipe-slider">
+      </div>
+      <div class="compare-caption">
+        <div aria-live="polite"><strong id="compare-summary"></strong><p id="compare-copy"></p></div>
+        <button class="forward" data-id="demo-open-copy" id="open-copy">Open on canvas <span>→</span></button>
+      </div>
+    </div>
+  </div>
+  <div class="lab-foot" data-id="demo-foot" data-name="Demo details">
+    <span>Interactive demo · Sample worktrees. No connection to your agent or files.</span>
+    <a href="https://github.com/ferkanzai/flechita" target="_blank" rel="noopener noreferrer">View on GitHub ↗</a>
+  </div>
+  <div id="notice" role="status" hidden></div>
+  <noscript>Enable JavaScript to inspect the sample and compare worktrees.</noscript>
+</div>

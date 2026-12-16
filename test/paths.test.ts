@@ -93,15 +93,27 @@ test('open a repository, serve an asset and receive nested screen edits with URL
     expect(await (await fetch(base + '/files/example.txt')).text()).toBe('asset')
     const events = await fetch(base + '/events', { signal: AbortSignal.timeout(4000) })
     const reader = events.body!.getReader()
-    await reader.read()
-    writeScreen(project, file, meta, '<div>After</div>')
-    let messages = ''
-    while (!messages.includes('screens/start/home.html')) {
-      const { done, value } = await reader.read()
-      if (done) break
-      messages += new TextDecoder().decode(value)
+    async function waitForFile(path: string) {
+      let messages = ''
+      while (!messages.includes(path)) {
+        const { done, value } = await reader.read()
+        if (done) break
+        messages += new TextDecoder().decode(value)
+      }
+      expect(messages).toContain(path)
     }
-    expect(messages).toContain('screens/start/home.html')
+    // The SSE hello can arrive before macOS starts delivering filesystem events.
+    // Establish readiness with the fixture asset, then make the screen edit once.
+    const probe = () => writeFileSync(join(project.dir, 'example.txt'), String(Date.now()))
+    const retry = setInterval(probe, 500)
+    try {
+      probe()
+      await waitForFile('example.txt')
+    } finally {
+      clearInterval(retry)
+    }
+    writeScreen(project, file, meta, '<div>After</div>')
+    await waitForFile('screens/start/home.html')
     await reader.cancel()
   } finally {
     server.stop(true)

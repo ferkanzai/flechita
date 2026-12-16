@@ -23,6 +23,7 @@ what agents are told about designing (served by the `guide` tool; keep it accura
 - `macos/Flechita.swift` + `scripts/build-app.ts`: the macOS app (WKWebView window, document types). `src/service.ts`: the launchd login service (opt-in: asked once, Settings → About), idle shutdown without it, self-replacement on code changes.
 - `windows/Program.cs` and `src/windows.ts` build and launch the WebView2 client. `scripts/desktop-release.py` packages both clients. See `docs/releasing.md` before changing installers.
 - `src/sample.ts` creates a writable copy of `examples/sample.flechita`. `bun run check:demo` exercises both flows, selection, editing and comparison against a temporary home. `scripts/build-demo.ts` generates the offline player. Never hand-edit `docs/index.html`. The narrated tour lives in `docs/tour/`. Keep its selection example in sync with the sample and follow `docs/releasing.md` for media updates.
+- [Design flechita.dev in Flechita](docs/site.md#design-in-flechita). The home, MCP panel and demo screens in `website.flechita` are the source. Read `get_selection` before editing the selected element. The app and demo share the canvas, comparison slider and Play mode.
 - The viewer focuses on review. Agents make designs through MCP.
 - Verify rendering changes by screenshotting real screens (`flechita screenshot`), and agent-facing changes with `bun scripts/mcp-test.ts`.
 

@@ -1,17 +1,44 @@
 # Working on flechita.dev
 
-[The landing page](https://flechita.dev/), [Field notes](https://flechita.dev/demo/)
-and [the films](https://flechita.dev/tour/) live in this repository. Visitors can play
-the sample without installing Flechita or connecting an agent. The selection panel
-replays real IDs from the sample. To try the live MCP connection, follow
-[Try it with your agent](../README.md#try-it-with-your-agent).
+[The homepage](https://flechita.dev/), its MCP response panel and the [interactive demo](https://flechita.dev/demo/)
+start as three screens in [website.flechita](../website.flechita/). You can select the
+same text and buttons that ship to visitors. The demo uses Flechita’s canvas and
+comparison tools with a built-in design and sample worktree edits. To use your own Git
+repository and a live MCP connection, [connect your agent](../README.md#try-it-with-your-agent).
 
-## Run it locally
+## Design in Flechita
 
-From the repository root with [Bun installed](build.md), run the following.
+Open `website.flechita` in Flechita, or run these commands from the repository root
+with [Bun installed](build.md). Use the command for the screen you want to open.
 
 ```sh
 bun install --frozen-lockfile
+bun src/cli.ts open 2vv62w -d website.flechita
+bun src/cli.ts open xmb1th -d website.flechita
+bun src/cli.ts open 56yowf -d website.flechita
+```
+
+Click the **GitHub** link on the home screen. Its element ID is `site-github`. Ask a connected agent
+to read the selection, or choose **Copy reference** and paste the result into your prompt.
+
+> Read my Flechita selection. Change just the text to “View on GitHub”. Keep the
+> destination and element ID. Show me the change on the canvas before publishing.
+
+The [home screen](../website.flechita/screens/site/website-home-1440.html) supplies the page
+body, including `site-pronunciation`, `site-agents` and the [video section](https://flechita.dev/#films).
+The [MCP response panel](../website.flechita/screens/site/website-mcp-response-740.html)
+opens from `site-mcp`. The **Explore Flechita** flow links it to the homepage and demo.
+The [demo screen](../website.flechita/screens/site/website-interactive-demo-1440.html)
+supplies the controls and a preview of the opening state. The [demo build](../scripts/build-demo.ts)
+replaces that preview with selectable HTML and loads the comparison images. Keep the
+document in the repository so it can resolve the shared artwork and fonts.
+
+## Run it locally
+
+After a demo change, [refresh the offline file](releasing.md#refresh-the-demo) first.
+Build and check the site from the repository root.
+
+```sh
 bun run build:site
 bun run check:site
 ```
@@ -21,18 +48,19 @@ copies only the files listed in [build-site.ts](../scripts/build-site.ts). The
 [interactive check](../scripts/check-site.ts) serves a separate copy on a temporary
 loopback port, blocks external requests and removes the copy when it finishes.
 It covers six widths, both outcomes, keyboard controls, all three comparison views,
-audio, the offline download and the path from the tour to the playable demo.
+the pronunciation, inline videos, repository links and the path from an MCP response
+to the corresponding edit in the demo.
 
 ## Change the page
 
-- Edit [the template](../site/index.html), [styles](../site/style.css) and
-  [interactions](../site/page.js). Keep the first screen and button IDs consistent
+- Edit the screens and their [styles](../website.flechita/tokens/) in Flechita.
+  The [page shell](../site/index.html) adds metadata. [page.js](../site/page.js)
+  handles interactions on the published home page. Keep the first screen and button IDs consistent
   with [the agent example](reference.md#what-the-agent-sees).
-- After changing the sample, [refresh the demo](releasing.md#refresh-the-demo) first.
-  Then run `bun scripts/capture-site.ts`. It recaptures the five phone screens in
-  the example, the revised label and their button coordinates in [frames](../site/frames/).
-  Review the results and run the site checks again.
-- The [tour](tour/) supplies all three films and transcripts. The viewer supplies
+- After changing the sample, run `bun scripts/capture-site.ts` to capture the five
+  phone screens, their button coordinates and the three edits in [frames](../site/frames/).
+  Review the images, refresh the demo, then build and check the site again.
+- The [video folder](tour/) supplies all three films and their captions. The viewer supplies
   [the icon](../src/viewer/flechita.svg). The pronunciation is a short synthesized
   Spanish reading. DM Sans and Newsreader are served locally with their
   [DM Sans](../site/fonts/dm-sans-OFL.txt) and [Newsreader](../site/fonts/newsreader-OFL.txt) licenses.
@@ -41,11 +69,14 @@ audio, the offline download and the path from the tour to the playable demo.
 
 ## Choose the links
 
-By default, the page offers a downloadable HTML demo and links to the author.
-The offline demo links to the public introduction and tour. No repository access is required. Once the source is public, set
+The header (`site-github`) and **Get Flechita** (`site-download`) both link directly
+to the repository. **Try Flechita** opens the canvas. **Watch Flechita** and
+**Watch the review** play the corresponding video on the homepage. The demo
+and films work without a GitHub account.
+
+To override both repository buttons and add a repository link in the demo, set
 `FLECHITA_PUBLIC_REPO` to the public `https://github.com/owner/repository` URL
-when building. It switches the calls to action to the source, build guide and
-prompts. Verify that a signed-out visitor can actually open those links.
+when building. Verify the links as a signed-out visitor before sharing.
 
 `FLECHITA_SITE_URL` sets the HTTPS origin used for canonical and social links.
 The default is `https://flechita.dev`. For a fork, also replace the domain and
@@ -72,11 +103,11 @@ There is no application backend, agent or customer storage on this domain.
 
 To publish the reviewed build, run `wrangler deploy --config site/wrangler.jsonc`.
 The config disables both `workers.dev` and version preview URLs. Check the home page,
-both demo paths, a chapter jump, captions, and a missing page. The following
+both demo paths, playback and seeking in all three films, captions and a missing page. The following
 request should return `206` and just two bytes.
 
 ```sh
-curl -sS -D - -o /dev/null --range 0-1 https://flechita.dev/tour/Flechita-walkthrough.mp4
+curl -sS -D - -o /dev/null --range 0-1 https://flechita.dev/films/Flechita-walkthrough.mp4
 ```
 
 Keep the previous deployment version available for rollback. Publish desktop

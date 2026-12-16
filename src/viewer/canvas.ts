@@ -20,6 +20,8 @@ interface Card {
 }
 
 export interface CanvasHost {
+  /** A small, self-contained document. Render directly and keep the view and edits in memory. */
+  srcdoc?(file: string): string
   /** The user clicked a screen (and maybe an element in it), or empty canvas (null). */
   onSelect(file: string | null, element: ElementInfo | null): void
   /** A live reload changed or removed the selected element. This is not a new click. */
@@ -81,7 +83,7 @@ export function setScreens(docId: string, key: string, screens: ScreenInfo[], t:
   selectedFile = null
   selectedElement = null
   for (const s of screens) addCard(s)
-  const saved = localStorage.getItem(`flechita:view:${viewKey}`)
+  const saved = !host.srcdoc && localStorage.getItem(`flechita:view:${viewKey}`)
   if (focus && cards.has(focus)) focusCard(focus, false)
   else if (saved) {
     view = JSON.parse(saved)
@@ -205,7 +207,7 @@ function resize(card: Card, width: number, height: number) {
   card.w = w
   card.h = h
   place(card)
-  void fetch(`/api/projects/${doc}/sizes`, { method: 'POST', body: JSON.stringify({ file: card.s.file, width, height }) })
+  if (!host.srcdoc) void fetch(`/api/projects/${doc}/sizes`, { method: 'POST', body: JSON.stringify({ file: card.s.file, width, height }) })
 }
 
 function flash(card: Card) {
@@ -289,8 +291,11 @@ function setMode(card: Card, mode: Mode) {
       }, 60)
     }
   }
-  const src = renderUrl(doc, card.s.file, theme, `&v=${card.version}.${globalVersion}`)
-  if (iframe.getAttribute('src') !== src) iframe.src = src
+  if (host.srcdoc) iframe.srcdoc = host.srcdoc(card.s.file)
+  else {
+    const src = renderUrl(doc, card.s.file, theme, `&v=${card.version}.${globalVersion}`)
+    if (iframe.getAttribute('src') !== src) iframe.src = src
+  }
   if (!card.iframe) {
     card.iframe = iframe
     card.el.append(iframe)
@@ -405,7 +410,7 @@ function updateModes() {
   if (selectedCard && visible.includes(selectedCard) && selectedCard.w * view.z >= 120 && !live.includes(selectedCard)) live.unshift(selectedCard)
   const liveSet = new Set(live)
   for (const card of visible) {
-    if (liveSet.has(card)) setMode(card, 'live')
+    if (host.srcdoc || liveSet.has(card)) setMode(card, 'live')
     else if (card.w * view.z >= THUMB_MIN_PX) setMode(card, 'thumb')
     else setMode(card, 'none')
   }
@@ -452,7 +457,7 @@ function settleView() {
     world.classList.toggle('small', view.z < 0.04)
     layoutLabels()
   }
-  if (viewKey) localStorage.setItem(`flechita:view:${viewKey}`, JSON.stringify(view))
+  if (viewKey && !host.srcdoc) localStorage.setItem(`flechita:view:${viewKey}`, JSON.stringify(view))
   updateModes()
 }
 
@@ -644,7 +649,7 @@ function bindPointer() {
     drag = null
     canvas.classList.remove('panning')
     if (d.kind === 'move' && d.card) {
-      void fetch(`/api/projects/${doc}/move`, { method: 'POST', body: JSON.stringify({ file: d.card.s.file, x: d.card.s.x, y: d.card.s.y }) })
+      if (!host.srcdoc) void fetch(`/api/projects/${doc}/move`, { method: 'POST', body: JSON.stringify({ file: d.card.s.file, x: d.card.s.x, y: d.card.s.y }) })
       return
     }
     if (d.kind !== 'pending') return

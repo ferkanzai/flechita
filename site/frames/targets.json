@@ -1,6 +1,7 @@
 {
   "ntd402": {
     "name": "Journal — Cheetah",
+    "file": "app/note-detail-402.html",
     "targets": [
       {
         "label": "Field notes",
@@ -9,7 +10,13 @@
         "x": 24,
         "y": 62,
         "width": 104.421875,
-        "height": 44
+        "height": 44,
+        "selection": {
+          "path": "Cheetah sighting",
+          "selector": "body > main:nth-child(1) > header:nth-child(1) > button:nth-child(1)",
+          "text": "← Field notes",
+          "html": "<button data-goto=\"back\" class=\"h-11 text-[17px] font-medium text-primary\">← Field notes</button>"
+        }
       },
       {
         "label": "Share sighting",
@@ -18,12 +25,19 @@
         "x": 24,
         "y": 768,
         "width": 354,
-        "height": 56
+        "height": 56,
+        "selection": {
+          "path": "Cheetah sighting › Share sighting",
+          "selector": "[data-id=\"share-note\"]",
+          "text": "Share sighting",
+          "html": "<button data-name=\"Share sighting\" data-id=\"share-note\" data-goto=\"shr402\" data-transition=\"slide-up\" class=\"mx-6 mt-auto mb-4 h-14 shrink-0 rounded-full bg-primary text-[17px] font-semibold text-primary-foreground\">Share sighting</button>"
+        }
       }
     ]
   },
   "shr402": {
     "name": "Journal — Location",
+    "file": "app/share-402.html",
     "targets": [
       {
         "label": "Cancel",
@@ -32,7 +46,13 @@
         "x": 24,
         "y": 62,
         "width": 53.578125,
-        "height": 44
+        "height": 44,
+        "selection": {
+          "path": "Share options",
+          "selector": "body > main:nth-child(1) > header:nth-child(1) > button:nth-child(1)",
+          "text": "Cancel",
+          "html": "<button data-goto=\"back\" class=\"h-11 text-[17px] font-medium text-primary\">Cancel</button>"
+        }
       },
       {
         "label": "Hide location",
@@ -41,7 +61,13 @@
         "x": 24,
         "y": 700,
         "width": 354,
-        "height": 56
+        "height": 56,
+        "selection": {
+          "path": "Share options › Location choices › Hide location",
+          "selector": "[data-id=\"hide-location\"]",
+          "text": "Hide location",
+          "html": "<button data-name=\"Hide location\" data-id=\"hide-location\" data-goto=\"hid402\" data-transition=\"push\" class=\"h-14 rounded-full bg-primary text-[17px] font-semibold text-primary-foreground\">Hide location</button>"
+        }
       },
       {
         "label": "Include location",
@@ -50,12 +76,19 @@
         "x": 24,
         "y": 768,
         "width": 354,
-        "height": 56
+        "height": 56,
+        "selection": {
+          "path": "Share options › Location choices › Include location",
+          "selector": "[data-id=\"show-location\"]",
+          "text": "Include location",
+          "html": "<button data-name=\"Include location\" data-id=\"show-location\" data-goto=\"loc402\" data-transition=\"push\" class=\"h-14 rounded-full border border-primary text-[17px] font-semibold text-primary\">Include location</button>"
+        }
       }
     ]
   },
   "hid402": {
     "name": "Link — Location hidden",
+    "file": "previews/hidden-402.html",
     "targets": [
       {
         "label": "Change choice",
@@ -64,12 +97,19 @@
         "x": 24,
         "y": 768,
         "width": 354,
-        "height": 56
+        "height": 56,
+        "selection": {
+          "path": "Private link preview › Change choice",
+          "selector": "body > main:nth-child(1) > button:nth-child(5)",
+          "text": "Change choice",
+          "html": "<button data-name=\"Change choice\" data-goto=\"back\" class=\"mt-auto mb-4 h-14 shrink-0 rounded-full bg-primary text-[17px] font-semibold text-primary-foreground\">Change choice</button>"
+        }
       }
     ]
   },
   "loc402": {
     "name": "Link — Location included",
+    "file": "previews/included-402.html",
     "targets": [
       {
         "label": "Change choice",
@@ -78,12 +118,19 @@
         "x": 24,
         "y": 768,
         "width": 354,
-        "height": 56
+        "height": 56,
+        "selection": {
+          "path": "Link preview with map › Change choice",
+          "selector": "body > main:nth-child(1) > button:nth-child(5)",
+          "text": "Change choice",
+          "html": "<button data-name=\"Change choice\" data-goto=\"back\" class=\"mt-auto mb-4 h-14 shrink-0 rounded-full bg-primary text-[17px] font-semibold text-primary-foreground\">Change choice</button>"
+        }
       }
     ]
   },
   "nts402": {
     "name": "Journal — Field notes",
+    "file": "app/notes-402.html",
     "targets": [
       {
         "label": "Cheetah entry",
@@ -92,7 +139,13 @@
         "x": 24,
         "y": 245,
         "width": 354,
-        "height": 342.625
+        "height": 342.625,
+        "selection": {
+          "path": "Field notes › Cheetah entry",
+          "selector": "[data-id=\"open-bird\"]",
+          "text": "27 OCT · MAMMALS\nCheetah\n→\nA mother and two cubs in the tall grass.",
+          "html": "<button data-name=\"Cheetah entry\" data-id=\"open-bird\" data-goto=\"ntd402\" data-transition=\"push\" class=\"mt-7 block overflow-hidden rounded-lg border border-border bg-surface text-left\">\n    <img src=\"assets/cheetah.webp\" alt=\"A cheetah looking across the savanna at dawn\" class=\"h-[210px] w-full object-cover object-[50%_35%]\">\n    <span class=\"block px-4 py-[18px]\">\n      <span class=\"font-mono text-xs font-semibold uppercase tracking-widest text-rust\">27 Oct · Mammals</span>\n      <span class=\"mt-1 flex items-center justify-between font-display text-[28px] tracking-[-0.035em]\">Cheetah <span aria-hidden=\"true\">→</span></span>\n      <span class=\"mt-1 block text-[15px] leading-snug text-muted-foreground\">A mother and two cubs in the tall grass.</span>\n    </span>\n  </button>"
+        }
       }
     ]
   }

@@ -1,7 +1,8 @@
 # Flechita roadmap
 
 Flechita lets a reviewer point at an HTML element, show a coding agent exactly what to
-change and test the result. The [video tour](docs/tour/) follows one button through an edit.
+change and test the result. [Watch the walkthrough](https://flechita.dev/#films) or
+[try the comparison](https://flechita.dev/demo/#changes).
 The next priorities are easier installation and better feedback while reviewing a path.
 The order below is a proposal. Dates depend on testing and contributor interest.
 
@@ -14,7 +15,8 @@ The order below is a proposal. Dates depend on testing and contributor interest.
 - [x] Render web, iPhone and Pixel designs with shared tokens, themes and icons. [Check safe areas and tap targets](docs/reference.md#check-a-phone-layout).
 - [x] Import a Pen.dev design and keep the original file.
 - [x] Build standalone macOS and Windows previews. Review from a phone using the [web viewer](docs/reference.md#review-on-a-phone).
-- [x] Try both sharing paths and a revised button label [online](https://flechita.dev/demo/) or in [one offline HTML file](docs/index.html?raw=true) without an agent.
+- [x] Select an element, copy its reference and compare sample worktrees [online](https://flechita.dev/demo/) or in [one offline HTML file](docs/index.html?raw=true).
+- [x] [Design flechita.dev in Flechita](docs/site.md#design-in-flechita) and build the site from the same HTML.
 
 The [release list](https://github.com/ferkanzai/flechita/releases) shows which builds are already packaged for download.
 

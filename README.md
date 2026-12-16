@@ -4,17 +4,16 @@
 
 **Point at a button. Your agent knows which one.**
 
-[Flechita](https://flechita.dev/) is a live canvas for HTML prototypes you keep in Git. Select a button and Claude Code,
-Codex or Cursor can read its screen ID, element ID and HTML through the Model Context
-Protocol (MCP). Try the edit in an iPhone frame. If several agents are working in
+[Flechita](https://flechita.dev/) is a live canvas for HTML prototypes you keep in Git. Select a button and any coding agent
+that supports the Model Context Protocol (MCP) can read its screen ID, element ID and HTML. Try the edit in an iPhone frame. If several agents are working in
 [Git worktrees](#review-designs-across-git-worktrees), compare their screens without
 switching branches or stashing your work.
 
-[Watch Flechita in 64 seconds](https://flechita.dev/tour/) · [Try the demo](https://flechita.dev/demo/) · [Get Flechita](#get-flechita) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md)
+[Try the demo](https://flechita.dev/demo/) · [Watch Flechita in 64 seconds](https://flechita.dev/#films) · [Get Flechita](#get-flechita) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md)
 
-[![Flechita connects the Share sighting button to its ID, share-note, on screen ntd402. It opens shr402.](docs/tour/button.webp)](https://flechita.dev/tour/)
+[![Flechita connects the Share sighting button to its ID, share-note, on screen ntd402. It opens shr402.](docs/tour/button.webp)](https://flechita.dev/demo/)
 
-[Full video · MP4](docs/tour/Flechita-walkthrough.mp4?raw=true) · [Worktrees and Changes · 32s](docs/tour/Flechita-worktrees.mp4?raw=true) · [Vertical cut · 27s](docs/tour/Flechita-portrait.mp4?raw=true) · [Chapters and transcripts](docs/tour/)
+[Full video · MP4](docs/tour/Flechita-walkthrough.mp4?raw=true) · [Worktrees and Changes · 32s](docs/tour/Flechita-worktrees.mp4?raw=true) · [Vertical cut · 27s](docs/tour/Flechita-portrait.mp4?raw=true) · [Video notes and captions](docs/tour/)
 
 ## Why I built it
 
@@ -29,25 +28,36 @@ Already have a `.pen` file? [Import it](docs/reference.md#import-from-pendev) an
 
 ## Try one edit
 
-**Field notes** is the sample prototype. A cheetah steps onto the track. Two cubs follow. If you tap
-**Share sighting**, will everyone with the link know where to find them?
+[Open the Flechita demo](https://flechita.dev/demo/) or [download the single HTML file](docs/index.html?raw=true).
+It opens on a working canvas with **Share sighting** selected. Everything runs in your browser.
 
-1. [Open Field notes](https://flechita.dev/demo/) in a browser or [download the HTML](docs/index.html?raw=true) to run it offline. No account or agent required.
-2. Open **Cheetah → Share sighting**. Choose **Hide location**, then **Change choice → Include location**. Only the second preview shows Acacia Ridge.
-3. Choose **Done** and **Try the new label**. Does **Preview sharing options** make the next step clearer? Both choices still work.
+1. Click the screen ID `ntd402` or element ID `share-note` to copy it. **Copy reference** adds
+   the file, element and selector you can paste into a prompt. Pick another element to see the markup change.
+2. Open **Changes → share-copy**. Compare “Share sighting” with “Preview sharing options”
+   in **Side by side**, drag **Swipe**, then try **Highlight** to see exactly what moved.
+3. Choose **This copy now** to compare that branch with your uncommitted edit. Switch to
+   **privacy-note** to inspect another worktree. **Open on canvas** lets you select the new wording.
+4. Choose **Play prototype** or press **P** to start from the selected screen. Try sharing
+   the cheetah sighting with and without a map. **Done** or **Esc** returns you to the
+   same canvas or comparison.
+
+The demo includes sample worktrees. It has no access to your Git checkout or agent.
+To make the change in your own repository, [connect an agent](#try-it-with-your-agent).
 
 <details>
-<summary>Watch both paths through Field notes in 15 seconds</summary>
+<summary>Watch both paths through the sample prototype in 15 seconds</summary>
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/screenshot.png">
   <img src="docs/flow.gif" alt="The same Share sighting button leads to two previews. One hides the location. The other shows Acacia Ridge and a map.">
 </picture>
 
+In Play, **H** shows clickable areas, **←** goes back and **R** restarts the flow.
+
 </details>
 
-In the demo, **H** shows clickable areas, **←** goes back and **R** restarts. The second
-label is a local preview. To make the edit with your own agent, [open the canvas](#try-it-with-your-agent).
+[The website itself](website.flechita/) is a Flechita document. [Open it on your own canvas](docs/site.md#design-in-flechita)
+and ask your agent to change the selected text. The site build uses that HTML directly.
 
 ## Try it with your agent
 
@@ -57,7 +67,7 @@ then **Done**. Select **Share sighting** on the cheetah screen.
 
 ![The live canvas with three journal screens. The inspector shows the selected button’s ID, selector and HTML.](docs/screenshot.png)
 
-Ask your agent for the edit from the tour.
+Ask your agent for the edit from the walkthrough.
 
 > Read my Flechita selection. In that document, change just the button text to
 > “Preview sharing options”. Keep the link and show me what changed.

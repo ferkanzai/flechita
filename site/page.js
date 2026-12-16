@@ -1,3 +1,5 @@
+import { bindSwipe } from '../src/viewer/swipe'
+
 const $ = selector => document.querySelector(selector)
 
 // Use the same one-second Spanish recording on every platform. The link still
@@ -12,6 +14,23 @@ pronunciation.addEventListener('click', event => {
 voice.addEventListener('playing', () => pronunciation.classList.add('playing'))
 voice.addEventListener('pause', () => pronunciation.classList.remove('playing'))
 
+let feedback
+for (const button of document.querySelectorAll('.copy-id')) {
+  button.addEventListener('click', async () => {
+    const status = $('#copy-status')
+    clearTimeout(feedback)
+    try {
+      await navigator.clipboard.writeText(button.textContent)
+      status.textContent = 'Copied ' + button.textContent
+    } catch {
+      const selection = window.getSelection()
+      selection.selectAllChildren(button)
+      status.textContent = 'Use Copy to save it'
+    }
+    feedback = setTimeout(() => { status.textContent = '' }, 2200)
+  })
+}
+
 // A small replay of the actual sample, with no live agent or server connection.
 // Button positions and destinations come from scripts/capture-site.ts.
 const frames = JSON.parse($('#example').textContent)
@@ -19,9 +38,11 @@ const stage = $('.stage')
 const targets = $('#targets')
 const picture = $('#frame')
 const wire = $('#wire')
+wire.removeAttribute('viewBox')
 const start = 'ntd402'
 const historyStack = ['nts402']
 let active
+let selection
 
 function connect() {
   if (!active) return
@@ -42,12 +63,17 @@ function connect() {
 }
 
 function select(button, target) {
+  selection = target
   active?.classList.remove('active')
   active = button
   active.classList.add('active')
   $('#element-label').textContent = target.id ? 'Button ID' : 'Button'
   $('#element-id').textContent = target.id || target.label
+  $('#element-id').title = target.id ? 'Copy element ID' : 'Copy button label'
   $('#target-id').textContent = target.to === 'back' ? historyStack.at(-1) : target.to
+  for (const field of document.querySelectorAll('.copy-id')) {
+    field.setAttribute('aria-label', field.title + ' ' + field.textContent)
+  }
   connect()
 }
 
@@ -94,14 +120,74 @@ show(start)
 new ResizeObserver(connect).observe(stage)
 document.fonts.ready.then(connect)
 
+// Show the selection captured by the same screen runtime as the desktop viewer.
+// The response is local to this example. There is no agent connection on the site.
+const sheet = $('.response-dialog')
+const response = $('#response-text')
+const copy = $('#copy-response')
+$('.response-link').addEventListener('click', () => {
+  const screen = $('#screen-id').textContent
+  const { name, file } = frames[screen]
+  const { id, selection: { path, selector, text, html } } = selection
+  const code = document.createElement('code')
+  code.textContent = html
+  response.replaceChildren(
+    `Screen: ${name} (id ${screen})\nFile: screens/${file}\n\n` +
+    `Element: <button>${id ? ' id ' + id : ''}\nPath: ${path}\nSelector: ${selector}\nText: ${text}\n\nMarkup:\n`,
+    code
+  )
+  $('.response-edit').hidden = id !== 'share-note'
+  copy.textContent = 'Copy response'
+  sheet.showModal()
+  sheet.scrollTop = response.scrollTop = 0
+})
+copy.addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(response.textContent)
+    copy.textContent = 'Copied'
+  } catch {
+    window.getSelection().selectAllChildren(response)
+    copy.textContent = 'Use Copy'
+  }
+})
+$('.dismiss').addEventListener('click', () => sheet.close())
+sheet.addEventListener('click', event => { if (event.target === sheet) sheet.close() })
+
+// Keep the videos on the homepage. No video bytes are requested until Play.
+const video = $('.cinema video')
+const films = [...document.querySelectorAll('[data-film]')]
+function watch(link) {
+  if (video.src !== link.href) {
+    for (const film of films) film.removeAttribute('aria-current')
+    link.setAttribute('aria-current', 'true')
+    video.removeAttribute('poster')
+    const source = link.getAttribute('href')
+    video.setAttribute('aria-label', link.textContent.replace(link.querySelector('time').textContent, '').trim())
+    video.querySelector('track').src = source.replace(/\.mp4$/, '.vtt')
+    video.src = source
+    $('.cinema').dataset.film = link.dataset.film
+  }
+  // The native controls remain available if a browser requires a second tap.
+  video.play().catch(() => {})
+  video.focus({ preventScroll: true })
+  video.scrollIntoView({ block: 'center' })
+}
+for (const link of document.querySelectorAll('[data-watch], [data-film]')) {
+  link.addEventListener('click', event => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    watch(link.dataset.film ? link : films.find(item => item.dataset.film === link.dataset.watch))
+  })
+}
+
 const explanations = {
   changes: 'Two linked worktrees and one local edit. Try the three comparison views.',
   side: 'Compare the original “Share sighting” with “Preview sharing options” on the share-copy branch.',
-  swipe: 'Drag the divider or use the arrow keys. The label gets longer. The button stays put.',
+  swipe: 'Drag the slider or use the arrow keys. The label gets longer. The button stays put.',
   highlight: 'Orange marks the only visible change. The button still opens the same screen.'
 }
 const modeButtons = document.querySelectorAll('.switch button')
-const range = $('.slider input')
+bindSwipe($('.cmp-range'))
 for (const button of modeButtons) {
   button.addEventListener('click', () => {
     const mode = button.dataset.view
@@ -110,4 +196,3 @@ for (const button of modeButtons) {
     for (const other of modeButtons) other.setAttribute('aria-pressed', String(other === button))
   })
 }
-range.addEventListener('input', () => $('.diff').style.setProperty('--split', range.value + '%'))

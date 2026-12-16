@@ -1,76 +1,64 @@
 WEBVTT
 
-00:00:00.200 --> 00:00:03.210
+00:00:00.250 --> 00:00:03.260
 How do you tell your coding agent which button you mean?
 
-00:00:03.390 --> 00:00:05.250
+00:00:03.410 --> 00:00:05.500
 In Flechita, you just point.
 
-00:00:05.480 --> 00:00:08.360
-Your agent gets the screen ID, the button ID,
+00:00:05.600 --> 00:00:08.800
+Click the screen ID or the button ID to copy it.
 
-00:00:08.400 --> 00:00:10.380
-and the exact HTML.
+00:00:08.920 --> 00:00:11.760
+Copy reference adds the file and selector.
 
-00:00:10.730 --> 00:00:13.870
-Does “Share sighting” give away the cubs’ location?
+00:00:11.880 --> 00:00:15.790
+Over MCP, your agent gets the exact HTML.
 
-00:00:14.670 --> 00:00:17.270
-Rename this button to “Preview sharing options.”
+00:00:16.460 --> 00:00:19.100
+Rename this button to Preview sharing options.
 
-00:00:17.360 --> 00:00:18.700
+00:00:19.150 --> 00:00:20.390
 Keep the link.
 
-00:00:18.900 --> 00:00:21.010
-Your agent edits that button.
+00:00:20.520 --> 00:00:23.470
+The label changes. The link stays the same.
 
-00:00:21.250 --> 00:00:22.690
-Compare the two versions.
+00:00:23.580 --> 00:00:27.360
+Thirty-one tools for any agent that supports MCP.
 
-00:00:22.740 --> 00:00:24.450
-Just the label changed.
+00:00:27.880 --> 00:00:31.200
+Check the iPhone navigation bar and safe areas.
 
-00:00:24.570 --> 00:00:27.090
-The button still takes you to the same screen.
+00:00:31.300 --> 00:00:33.500
+Catch a tap target that’s too small.
 
-00:00:27.580 --> 00:00:28.800
-Try both paths.
+00:00:33.630 --> 00:00:35.920
+Two agents. Two Git worktrees.
 
-00:00:28.850 --> 00:00:31.160
-Hide the location, or include it.
+00:00:36.020 --> 00:00:38.350
+Open Changes and pick a branch.
 
-00:00:31.320 --> 00:00:33.130
-Only one shows a map.
+00:00:38.950 --> 00:00:42.300
+Side by side compares the branch with where it started.
 
-00:00:33.390 --> 00:00:35.130
-Here’s an iPhone layout.
+00:00:42.540 --> 00:00:43.930
+Here’s the new label.
 
-00:00:35.170 --> 00:00:38.630
-The navigation bar sits just below the Dynamic Island.
+00:00:44.860 --> 00:00:48.060
+Drag the slider in Swipe. The button stays in place.
 
-00:00:38.850 --> 00:00:40.550
-Flechita checks the safe areas
+00:00:48.530 --> 00:00:51.120
+Highlight marks the only visible change.
 
-00:00:40.580 --> 00:00:43.890
-and flags buttons that are too small to tap.
+00:00:51.520 --> 00:00:53.290
+Want to compare with your own edit?
 
-00:00:44.140 --> 00:00:48.080
-That’s one of 31 tools in Flechita’s MCP server.
+00:00:53.340 --> 00:00:54.750
+Choose This copy now.
 
-00:00:48.260 --> 00:00:50.430
-Claude Code, Codex and Cursor
+00:00:55.550 --> 00:00:59.100
+Open the other worktree in a tab, without switching branches.
 
-00:00:50.470 --> 00:00:52.200
-can all read your selection.
-
-00:00:52.530 --> 00:00:55.380
-Two agents working in separate Git worktrees?
-
-00:00:55.530 --> 00:00:57.480
-Open Changes to compare their edits
-
-00:00:57.520 --> 00:00:59.600
-without switching branches.
-
-00:01:00.050 --> 00:01:03.180
+00:01:00.110 --> 00:01:03.100
 Flechita. Built by Fernando Carmona.
