@@ -1,6 +1,5 @@
-// Easel.app: a native window around the easel viewer, using the system WebKit (no bundled
-// browser). The viewer is served by the easel server: a login service when the user allows it to
-// run in the background, otherwise one the app starts that stops once nothing uses it.
+// Easel.app: a native window around the easel viewer, using the system WebKit. The standalone app includes
+// a separate headless browser for screenshots. Its local server can optionally run at login.
 import Cocoa
 import UniformTypeIdentifiers
 import WebKit

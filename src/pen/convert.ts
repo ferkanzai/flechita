@@ -7,7 +7,7 @@
  * node becomes one element with inline styles. Component instances are expanded in place, with
  * their overrides applied, and keep `data-component` naming the component they came from.
  */
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 
 import { EXTENSION, MANIFEST, registerProject, slugify, serializeScreen, type ProjectConfig } from '../project'
@@ -645,11 +645,14 @@ function attrs(values: Record<string, string | undefined>): string {
 // ---------------------------------------------------------------------------
 
 /**
- * Where an import of `penPath` goes: a `.easel` package next to the `.pen` file, named after it.
+ * Keep each import next to its source. Preserve existing designs, including any edits after import.
  */
 export function packageFor(penPath: string, name?: string): string {
   const base = name ? slugify(name) : basename(penPath, '.pen')
-  return join(dirname(resolve(penPath)), `${base}${EXTENSION}`)
+  const parent = dirname(resolve(penPath))
+  let target = join(parent, `${base}${EXTENSION}`)
+  for (let n = 2; existsSync(target); n++) target = join(parent, `${base}-${n}${EXTENSION}`)
+  return target
 }
 
 interface PagePlan {
@@ -731,9 +734,12 @@ export function convertPen(penPath: string, outDir: string, options: { name?: st
   const expander = new Expander(byId)
   const writer = new HtmlWriter(vars)
 
-  // Re-importing replaces the screens, so ones removed from the .pen do not linger.
-  rmSync(join(outDir, 'screens'), { recursive: true, force: true })
-  mkdirSync(join(outDir, 'screens'), { recursive: true })
+  // Reserve the destination before writing. A concurrent import may have claimed this name.
+  mkdirSync(outDir, { recursive: true })
+  if (existsSync(join(outDir, MANIFEST)) || existsSync(join(outDir, 'tokens.css'))) {
+    throw new Error(`A design already exists at ${outDir}. Choose a new name for this import.`)
+  }
+  mkdirSync(join(outDir, 'screens'))
   // Images are referenced relative to the .pen file; screens resolve URLs against the package.
   const assetPrefix = relative(resolve(outDir), dirname(resolve(penPath)))
   const pages = planPages(doc.children)
@@ -764,12 +770,10 @@ export function convertPen(penPath: string, outDir: string, options: { name?: st
 
   writeFileSync(join(outDir, 'tokens.css'), vars.stylesheet())
   const configPath = join(outDir, MANIFEST)
-  const previous: Partial<ProjectConfig> = existsSync(configPath) ? JSON.parse(readFileSync(configPath, 'utf8')) : {}
   const config: ProjectConfig = {
-    ...previous,
-    name: options.name ?? previous.name ?? basename(outDir, EXTENSION),
-    themes: Object.keys(themes).length ? themes : previous.themes,
-    fonts: [...new Set([...(previous.fonts ?? []), ...writer.fonts])].sort(),
+    name: options.name ?? basename(outDir, EXTENSION),
+    themes: Object.keys(themes).length ? themes : undefined,
+    fonts: [...writer.fonts].sort(),
     pages: pages.length > 1 ? pages.map((p) => ({ dir: p.dir, name: p.name })) : undefined,
     imported: { from: relative(outDir, penPath), at: new Date().toISOString() }
   }

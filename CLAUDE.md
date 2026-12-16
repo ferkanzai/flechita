@@ -15,14 +15,16 @@ what agents are told about designing (served by the `guide` tool; keep it accura
 - `src/server.ts` + `src/viewer/` (main.ts: home, tabs, sidebar, inspector, compare; canvas.ts: the canvas; phone.ts: the viewer phones get at `/m`, lists and one screen at a time; play.ts: Play mode, flows clicked through full screen, for both; changes.ts: what counts as changed, for both): the viewer and its API. `src/mcp.ts`: the agent tools. `src/cli.ts`: the `easel` command.
 - `src/agents.ts`: the agents easel can be added to as an MCP server (their config files) and the Settings toggles. `src/usage.ts`: usage stats in ~/.easel/usage.db (sessions and tool calls, written by the MCP processes). `src/viewer/settings.ts`: Settings (⌘,): Agents, Usage, About.
 - `macos/Easel.swift` + `scripts/build-app.ts`: the macOS app (WKWebView window, document types). `src/service.ts`: the launchd login service (opt-in: asked once, Settings → About), idle shutdown without it, self-replacement on code changes.
-- The viewer only views: no editing tools. Designs are made by agents through MCP.
+- `windows/Program.cs` and `src/windows.ts` build and launch the WebView2 client. `scripts/desktop-release.py` packages both clients. See `docs/releasing.md` before changing installers.
+- `src/sample.ts` creates a writable copy of `examples/sample.easel`. `bun run check:demo` exercises both flows, selection, editing and comparison against a temporary home. `scripts/build-demo.ts` generates the offline player. Never hand-edit `docs/index.html`.
+- The viewer focuses on review. Agents make designs through MCP.
 - Verify rendering changes by screenshotting real screens (`easel screenshot`), and agent-facing changes with `bun scripts/mcp-test.ts`.
 
 Default to using Bun instead of Node.js.
 
 - Use `bun <file>` instead of `node <file>` or `ts-node <file>`
 - Use `bun test` instead of `jest` or `vitest`
-- Use `bun check` instead of `tsc --noEmit`
+- Use `bun run typecheck` for the project type check
 - Use `bun build <file.html|file.ts|file.css>` instead of `webpack` or `esbuild`
 - Use `bun install` instead of `npm install` or `yarn install` or `pnpm install`
 - Use `bun run <script>` instead of `npm run <script>` or `yarn run <script>` or `pnpm run <script>`
@@ -53,10 +55,7 @@ test("hello world", () => {
 
 ## Type checking
 
-Use `bun check` to type check the project. It reads `tsconfig.json` and reports the same errors as `tsc`.
-
-- `bun check src/index.ts` checks one file and what it imports
-- `bun --check src/index.ts`, `bun test --check` and `bun build --check` type check first, and do nothing else if there is an error
+Run `bun run typecheck` to check the project against `tsconfig.json`.
 
 ## Frontend
 

@@ -79,7 +79,7 @@ async function startServerIfNeeded(): Promise<string> {
   if (running?.app === 'easel' && running.version === version) return ORIGIN
   // A server that holds the port without answering would keep the new one from listening.
   if (!running && (await killUnresponsiveServer())) console.error(`easel: the server on port ${DEFAULT_PORT} did not answer; replacing it`)
-  if (process.platform === 'darwin' && serviceInstalled()) {
+  if (process.platform === 'darwin' && DEFAULT_PORT === 4777 && serviceInstalled()) {
     // The login service runs the server. A stale server holding the port (the service's own or one
     // started by hand) goes first, or the new one could not listen and launchd would keep retrying.
     if (running?.app === 'easel' && running.pid) await stopServer(running.pid)

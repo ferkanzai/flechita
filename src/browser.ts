@@ -9,7 +9,7 @@ import { chromium, type Browser, type Page } from 'playwright-core'
 import { brandIcons } from './render'
 
 const bundled = process.platform === 'darwin'
-  ? join(import.meta.dir, '..', 'chrome-headless-shell-mac-arm64', 'chrome-headless-shell')
+  ? join(import.meta.dir, '..', `chrome-headless-shell-mac-${process.arch}`, 'chrome-headless-shell')
   : join(import.meta.dir, '..', 'chrome-headless-shell-win64', 'chrome-headless-shell.exe')
 const executablePath = existsSync(bundled) ? bundled : undefined
 
@@ -369,12 +369,13 @@ export async function compareImages(beforeUrl: string, afterUrl: string, scale: 
     const b = await launch()
     const page = await b.newPage({ viewport: { width: 1600, height: 1200 } })
     try {
+      // Read pixels from the local origin without making thumbnails readable by other sites.
+      await page.goto(new URL('/api/health', beforeUrl).href)
       const result = await page.evaluate(
         async ({ beforeUrl, afterUrl }) => {
           const load = (src: string) =>
             new Promise<HTMLImageElement>((resolve, reject) => {
               const img = new Image()
-              img.crossOrigin = 'anonymous'
               img.onload = () => resolve(img)
               img.onerror = () => reject(new Error(`Could not load ${src}`))
               img.src = src

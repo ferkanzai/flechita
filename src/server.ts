@@ -4,7 +4,7 @@
  */
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, watch, writeFileSync, type FSWatcher } from 'node:fs'
-import { basename, dirname, join, normalize, resolve, sep } from 'node:path'
+import { basename, join, resolve, sep } from 'node:path'
 
 import viewer from './viewer/index.html'
 import phone from './viewer/phone.html'
@@ -13,6 +13,7 @@ import { backgroundState, exitWhenIdle, isServiceProcess, markBackgroundAsked, s
 import { agentActivity, liveSessions, USAGE_DB, usageReport } from './usage'
 import { captureScreen } from './browser'
 import { openSample, SAMPLE } from './sample'
+import { assetPath, viewerWrite } from './viewer-access'
 import {
   CACHE_DIR,
   cacheStatus,
@@ -631,7 +632,7 @@ export function startServer(port = DEFAULT_PORT) {
 
       '/_easel/kingfisher.webp': () => new Response(Bun.file(join(SAMPLE, 'assets', 'kingfisher.webp'))),
       '/api/sample': {
-        POST: () => {
+        POST: viewerWrite(() => {
           try {
             const project = openSample()
             watchProject(project)
@@ -640,13 +641,13 @@ export function startServer(port = DEFAULT_PORT) {
           } catch (error) {
             return json({ error: `Could not open Field notes. ${(error as Error).message}` }, 500)
           }
-        }
+        })
       },
 
       // Settings: the agents easel is added to, usage stats, and about.
       '/api/agents': () => json(agentsReport()),
       '/api/agents/:id': {
-        POST: async (req) => {
+        POST: viewerWrite(async (req) => {
           const { enabled } = (await req.json()) as { enabled: boolean }
           try {
             setAgent(req.params.id, enabled)
@@ -654,12 +655,12 @@ export function startServer(port = DEFAULT_PORT) {
             return json({ error: (error as Error).message }, 400)
           }
           return json(agentsReport())
-        }
+        })
       },
       // Running in the background (the login service): asked once, a switch in Settings.
       '/api/background': {
         GET: () => json(backgroundState()),
-        POST: async (req) => {
+        POST: viewerWrite(async (req) => {
           const { on } = (await req.json()) as { on: boolean | null }
           // null: keep things as they are, just don't ask again.
           if (on === null) markBackgroundAsked()
@@ -672,7 +673,7 @@ export function startServer(port = DEFAULT_PORT) {
             }
           } else setTimeout(() => setBackground(on), 100)
           return json({ ...backgroundState(), asked: true, on: on ?? serviceInstalled() })
-        }
+        })
       },
       '/api/usage': (req) => {
         const days = new URL(req.url).searchParams.get('days')
@@ -681,7 +682,7 @@ export function startServer(port = DEFAULT_PORT) {
       // The cache (Settings → Storage, and the cache_status / clear_cache tools).
       '/api/cache': async () => json(await cacheStatus(cacheContext())),
       '/api/cache/clear': {
-        POST: async (req) => {
+        POST: viewerWrite(async (req) => {
           const body = ((await req.json().catch(() => ({}))) ?? {}) as Record<string, unknown>
           let scope: ClearScope
           try {
@@ -699,15 +700,15 @@ export function startServer(port = DEFAULT_PORT) {
           } catch (error) {
             return json({ error: (error as Error).message }, 400)
           }
-        }
+        })
       },
       '/api/cache/limit': {
-        POST: async (req) => {
+        POST: viewerWrite(async (req) => {
           const { bytes } = (await req.json()) as { bytes: number | null }
           setCacheLimit(bytes)
           void keepUnderLimit()
           return json({ limit: bytes && bytes > 0 ? bytes : null })
-        }
+        })
       },
       '/api/about': () =>
         json({
@@ -741,16 +742,16 @@ export function startServer(port = DEFAULT_PORT) {
       },
       // Asks open viewers to show a document (opening a tab for it) and optionally a screen.
       '/api/show': {
-        POST: async (req) => {
+        POST: viewerWrite(async (req) => {
           const { id, file, play } = (await req.json()) as { id: string; file?: string; play?: { flow?: string } }
           if (!projectById(id)) return json({ error: 'Unknown document' }, 404)
           return json({ viewers: broadcastAll({ type: 'show', id, file: file ?? null, play: play ?? null }) })
-        }
+        })
       },
 
       // Opens a document, or a folder holding one; otherwise says what could be done there.
       '/api/open': {
-        POST: async (req) => {
+        POST: viewerWrite(async (req) => {
           const { path, init, name } = (await req.json()) as { path: string; init?: boolean; name?: string }
           if (!path || !existsSync(path)) return json({ error: 'Nothing exists at that path.' }, 400)
           const target = canonical(resolve(path))
@@ -770,11 +771,11 @@ export function startServer(port = DEFAULT_PORT) {
             return json(summary(p))
           }
           return json({ error: 'No easel document there.', pens: findPens(target), canInit: statSync(target).isDirectory() }, 404)
-        }
+        })
       },
 
       '/api/import': {
-        POST: async (req) => {
+        POST: viewerWrite(async (req) => {
           const { path, name } = (await req.json()) as { path: string; name?: string }
           if (!path || !existsSync(path) || !path.endsWith('.pen')) return json({ error: 'Choose a .pen file.' }, 400)
           try {
@@ -787,7 +788,7 @@ export function startServer(port = DEFAULT_PORT) {
           } catch (error) {
             return json({ error: `Could not import: ${(error as Error).message}` }, 400)
           }
-        }
+        })
       },
 
       '/api/projects/:pid': {
@@ -807,10 +808,10 @@ export function startServer(port = DEFAULT_PORT) {
             })
           })
         },
-        DELETE: (req) => {
+        DELETE: viewerWrite((req) => {
           forgetProject(req.params.pid)
           return json({ ok: true })
-        }
+        })
       },
       '/api/projects/:pid/element': (req) => {
         const project = withProject(req.params.pid)
@@ -842,17 +843,17 @@ export function startServer(port = DEFAULT_PORT) {
         )
       },
       '/api/projects/:pid/sizes': {
-        POST: async (req) => {
+        POST: viewerWrite(async (req) => {
           const project = withProject(req.params.pid)
           if (project instanceof Response) return project
           const { file, width, height } = (await req.json()) as { file: string; width: number; height: number }
           const screen = findScreen(project, file)
           if (screen && width > 0 && height > 0) recordSize(project, screen.file, width, height, screen.mtime)
           return json({ ok: true })
-        }
+        })
       },
       '/api/projects/:pid/move': {
-        POST: async (req) => {
+        POST: viewerWrite(async (req) => {
           const project = withProject(req.params.pid)
           if (project instanceof Response) return project
           const { file, x, y } = (await req.json()) as { file: string; x: number; y: number }
@@ -861,16 +862,16 @@ export function startServer(port = DEFAULT_PORT) {
           const { meta, body } = readScreen(project, screen)
           writeScreen(project, screen.file, { ...meta, x: Math.round(x), y: Math.round(y) }, body)
           return json({ ok: true })
-        }
+        })
       },
       // Shows a screen in viewers already open; says how many there were.
       '/api/projects/:pid/focus': {
-        POST: async (req) => {
+        POST: viewerWrite(async (req) => {
           const project = withProject(req.params.pid)
           if (project instanceof Response) return project
           const { file } = (await req.json()) as { file?: string }
           return json({ viewers: broadcast(project, { type: 'focus', file: file ?? null }) })
-        }
+        })
       },
       '/api/projects/:pid/tokens': (req) => {
         const project = withProject(req.params.pid)
@@ -881,7 +882,7 @@ export function startServer(port = DEFAULT_PORT) {
 
       '/api/selection': {
         GET: () => json(selection),
-        POST: async (req) => {
+        POST: viewerWrite(async (req) => {
           const body = (await req.json()) as Partial<Selection> | null
           if (!body || !body.project) {
             selection = null
@@ -898,7 +899,7 @@ export function startServer(port = DEFAULT_PORT) {
             at: new Date().toISOString()
           }
           return json(selection)
-        }
+        })
       },
 
       '/p/:pid/render': (req) => {
@@ -908,19 +909,27 @@ export function startServer(port = DEFAULT_PORT) {
         const file = url.searchParams.get('file') ?? ''
         const theme = parseTheme(url.searchParams.get('theme'))
         const version = url.searchParams.get('version')
+        const scriptNonce = crypto.randomUUID()
         let html: string
         if (version) {
           const old = readVersion(project, file, version)
           if (!old) return new Response('No such version', { status: 404 })
           const page = file.includes('/') ? file.slice(0, file.indexOf('/')) : ''
           const meta = { ...old.meta, name: old.meta.name ?? file, width: old.meta.width ?? null, height: old.meta.height ?? null, page }
-          html = renderHtml(project, meta, old.body, { theme, tokensCss: old.tokensCss })
+          html = renderHtml(project, meta, old.body, { theme, scriptNonce, tokensCss: old.tokensCss })
         } else {
           const screen = findScreen(project, file)
           if (!screen) return new Response('No such screen', { status: 404 })
-          html = renderScreenHtml(project, screen, { theme })
+          html = renderScreenHtml(project, screen, { theme, scriptNonce })
         }
-        return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } })
+        return new Response(html, {
+          headers: {
+            'content-type': 'text/html; charset=utf-8',
+            'cache-control': 'no-store',
+            'content-security-policy': `script-src 'nonce-${scriptNonce}'; base-uri 'self'; frame-ancestors 'self'; object-src 'none'; frame-src 'none'; form-action 'none'`,
+            'referrer-policy': 'no-referrer'
+          }
+        })
       },
       '/p/:pid/thumb': async (req) => {
         const project = withProject(req.params.pid)
@@ -940,7 +949,7 @@ export function startServer(port = DEFAULT_PORT) {
           const path = await thumbnail(target, size, req.signal)
           touchThumb(path)
           return new Response(Bun.file(path), {
-            headers: { 'content-type': 'image/jpeg', 'cache-control': 'max-age=31536000, immutable', 'access-control-allow-origin': '*' }
+            headers: { 'content-type': 'image/jpeg', 'cache-control': 'max-age=31536000, immutable', 'cross-origin-resource-policy': 'same-origin' }
           })
         } catch (error) {
           return new Response(String((error as Error).message), { status: 500 })
@@ -983,14 +992,15 @@ export function startServer(port = DEFAULT_PORT) {
       if (files) {
         const project = projectById(files[1]!)
         if (!project) return new Response('Unknown document', { status: 404 })
-        // Paths are relative to the folder the package sits in (where an imported .pen kept its
-        // images); nothing outside it is served.
-        const allowed = dirname(project.dir)
-        const path = resolve(allowed, normalize(decodeURIComponent(files[2]!)))
-        if (!path.startsWith(allowed + sep) || !existsSync(path) || statSync(path).isDirectory()) {
-          return new Response('Not found', { status: 404 })
-        }
-        return new Response(Bun.file(path), { headers: { 'cache-control': 'no-cache' } })
+        const path = assetPath(project.dir, files[2]!)
+        if (!path) return new Response('Not found', { status: 404 })
+        return new Response(Bun.file(path), {
+          headers: {
+            'cache-control': 'no-cache',
+            'cross-origin-resource-policy': 'same-origin',
+            'content-security-policy': "script-src 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'"
+          }
+        })
       }
       return new Response('Not found', { status: 404 })
     }

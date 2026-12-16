@@ -106,7 +106,20 @@ try {
   assert.match(await call('compare_screen', { screen: 'ntd402' }), /1 changed area\b/)
   await page.getByRole('button', { name: 'Close comparison' }).click()
   await page.getByRole('button', { name: 'Home', exact: true }).click()
-  await page.getByRole('button', { name: 'Play sample' }).click()
+  await page.getByRole('button', { name: 'Play sample' }).waitFor()
+  // Keep a listener while invoking the CLI, so this test never opens a desktop app.
+  const events = (await fetch(origin + '/api/events')).body!.getReader()
+  await events.read()
+  try {
+    const demo = Bun.spawn([process.execPath, cli, 'demo'], {
+      env: { ...process.env, EASEL_HOME: home, EASEL_PORT: new URL(origin).port },
+      stdout: 'pipe', stderr: 'inherit'
+    })
+    assert.equal(await demo.exited, 0)
+    assert.match(await new Response(demo.stdout).text(), /Playing Field notes/)
+  } finally {
+    await events.cancel()
+  }
   const current = page.frameLocator('.play-layer:only-child iframe')
   await current.getByRole('button', { name: 'Common kingfisher' }).click()
   await current.getByRole('button', { name: 'Preview sharing options' }).waitFor()

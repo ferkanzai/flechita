@@ -10,14 +10,19 @@ concurrency:
 
 jobs:
   verify:
-    name: ${{ matrix.platform }}
+    name: ${{ matrix.platform }}-${{ matrix.arch }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - platform: macos
-            runner: macos-latest
+            arch: arm64
+            runner: macos-15
+          - platform: macos
+            arch: x64
+            runner: macos-15-intel
           - platform: windows
+            arch: x64
             runner: windows-latest
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
@@ -66,15 +71,15 @@ jobs:
           if (Test-Path $link) { throw 'Login shortcut still present' }
           bun src/cli.ts stop
       - name: Build the standalone client
-        run: python scripts/desktop-release.py ${{ matrix.platform }}
+        run: python scripts/desktop-release.py ${{ matrix.platform }} --arch ${{ matrix.arch }}
       - name: Run the package outside the checkout
         timeout-minutes: 5
-        run: python scripts/check-desktop.py
+        run: python scripts/check-desktop.py --arch ${{ matrix.arch }}
       - name: Collect preview downloads on manual runs
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: Easel-${{ matrix.platform }}
+          name: Easel-${{ matrix.platform }}-${{ matrix.arch }}
           path: build/release/
           if-no-files-found: error
           compression-level: 0

@@ -237,13 +237,17 @@ switch (command) {
   }
   case 'stop': {
     const { serviceInstalled } = await import('./service')
-    if (process.platform === 'darwin' && serviceInstalled()) {
+    if (process.platform === 'darwin' && DEFAULT_PORT === 4777 && serviceInstalled()) {
       console.log('The server runs as a login service and would come straight back. Use `easel service uninstall` to stop it for good.')
       break
     }
     try {
       const res = await fetch(`http://127.0.0.1:${DEFAULT_PORT}/api/health`, { signal: AbortSignal.timeout(2000) })
-      const { pid } = (await res.json()) as { pid: number }
+      const { app, pid } = (await res.json()) as { app?: string; pid?: number }
+      if (!res.ok || app !== 'easel' || !pid || !Number.isInteger(pid) || pid <= 1) {
+        console.error(`No Easel server identified on port ${DEFAULT_PORT}.`)
+        process.exit(1)
+      }
       process.kill(pid)
       console.log('Stopped the easel server.')
     } catch {

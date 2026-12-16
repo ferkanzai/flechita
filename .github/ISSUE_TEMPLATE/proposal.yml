@@ -1,0 +1,25 @@
+name: Feature proposal
+description: Describe a design or review task Easel could make easier.
+body:
+  - type: markdown
+    attributes:
+      value: Check the [roadmap](https://github.com/ferkanzai/easel/blob/main/ROADMAP.md) and search existing issues first.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Walk through the task as you do it now. Where do you get stuck?
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would a good result look like?
+      description: A small example or a sequence of clicks helps define how to test the change.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: What else should we consider?
+      description: Optional. Include platforms, workarounds, related issues or an offer to help.

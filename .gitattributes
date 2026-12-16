@@ -1,0 +1,2 @@
+# The offline demo is rebuilt from the sample and the viewer by bun run build:demo.
+docs/index.html linguist-generated=true -diff

@@ -10,7 +10,9 @@ import { chromium } from 'playwright-core'
 
 const ROOT = join(import.meta.dir, '..')
 const portable = process.argv.includes('--portable')
-const BUILD = join(ROOT, 'build', portable ? 'macos-arm64' : '')
+const targetArch = (portable && process.argv.find((arg) => arg.startsWith('--arch='))?.split('=')[1]) || process.arch
+if (targetArch !== 'arm64' && targetArch !== 'x64') throw new Error('Expected arm64 or x64')
+const BUILD = join(ROOT, 'build', portable ? `macos-${targetArch}` : '')
 const APP = join(BUILD, 'Easel.app')
 const CONTENTS = join(APP, 'Contents')
 const install = !portable && !process.argv.includes('--no-install')
@@ -28,7 +30,7 @@ mkdirSync(join(CONTENTS, 'MacOS'), { recursive: true })
 mkdirSync(join(CONTENTS, 'Resources'), { recursive: true })
 
 console.log('Compiling…')
-const arch = portable || process.arch === 'arm64' ? 'arm64' : 'x86_64'
+const arch = targetArch === 'arm64' ? 'arm64' : 'x86_64'
 await $`swiftc -O -swift-version 5 -target ${arch}-apple-macos13.0 -framework Cocoa -framework WebKit ${join(ROOT, 'macos', 'Easel.swift')} -o ${join(CONTENTS, 'MacOS', 'Easel')}`
 
 console.log('Drawing the icon…')

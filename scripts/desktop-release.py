@@ -1,8 +1,9 @@
-"""Build a relocatable Easel client. Usage: python3 scripts/desktop-release.py macos|windows"""
+"""Build a relocatable Easel client. Usage: python3 scripts/desktop-release.py macos|windows [--arch arm64|x64]"""
 import argparse
 import hashlib
 import json
 from pathlib import Path
+from platform import machine
 import shutil
 import subprocess
 import sys
@@ -15,6 +16,16 @@ root = Path(__file__).resolve().parents[1]
 work = root / 'build' / 'portable'
 release = root / 'build' / 'release'
 bun_version = '1.4.4'
+bun_hashes = {
+    'darwin-aarch64': 'be5f17d636d699b2eaa2c1a8ac802c87f0815ccb5fe26cbe63d2395354ae5d0d',
+    'darwin-x64': 'b26de5639edc6f7fbe99c6dcf8016eaa75c5b86cccfe83db30aa04bbeade8f7e',
+    'windows-x64': '2fa598bc6c8d20440929f9c18b6363c15323274dc0fc5031e33ea209e687121c',
+}
+shell_hashes = {
+    'mac-arm64': '94e4337b70cbc5638f0935fbc46b9f242bc7416f657e3fbe924baf348404b53d',
+    'mac-x64': '8a9e4a32ba5b1a796f8b16d01896e355cf6662544d9743296394fd999d782331',
+    'win64': '5af4c82cf4b351ec4bad4c71dcf938af14fccea8a0eb0d5c2a7b49ccc922698c',
+}
 
 
 def sha256(path):
@@ -40,7 +51,7 @@ def run(*args, cwd=root):
     subprocess.run(args, cwd=cwd, check=True)
 
 
-def prepare(runtime, mac):
+def prepare(runtime, mac, arch):
     # A fresh production-only install. Never ship a developer's working node_modules,
     # settings, local design documents, browser profile or cache.
     for name in ['package.json', 'bun.lock', 'GUIDE.md', 'LICENSE']:
@@ -57,11 +68,9 @@ def prepare(runtime, mac):
     for folder in ['src', 'examples/sample.easel']:
         shutil.copytree(root / folder, runtime / folder, ignore=shutil.ignore_patterns('.DS_Store', '.env*', '*.log'))
 
-    platform = 'darwin-aarch64' if mac else 'windows-x64'
+    platform = ('darwin-aarch64' if arch == 'arm64' else 'darwin-x64') if mac else 'windows-x64'
     name = f'bun-{platform}-{bun_version}.tgz'
-    bun = download('oven-' + name, f'https://registry.npmjs.org/@oven/bun-{platform}/-/{name}',
-                   'be5f17d636d699b2eaa2c1a8ac802c87f0815ccb5fe26cbe63d2395354ae5d0d' if mac else
-                   '2fa598bc6c8d20440929f9c18b6363c15323274dc0fc5031e33ea209e687121c')
+    bun = download('oven-' + name, f'https://registry.npmjs.org/@oven/bun-{platform}/-/{name}', bun_hashes[platform])
     license_file = download('Bun-LICENSE.md', f'https://raw.githubusercontent.com/oven-sh/bun/bun-v{bun_version}/LICENSE.md',
                             '362fe32c954ec829240bd7429c53d705eef08c6bfa45ffc2d02005f857cba4dd')
     (runtime / 'licenses').mkdir()
@@ -74,15 +83,14 @@ def prepare(runtime, mac):
 
     browsers = json.loads((modules / 'playwright-core/browsers.json').read_text())['browsers']
     version = next(b['browserVersion'] for b in browsers if b['name'] == 'chromium-headless-shell')
-    target = 'mac-arm64' if mac else 'win64'
+    target = f'mac-{arch}' if mac else 'win64'
     browser = download(f'browser-{target}-{version}.zip',
                        f'https://storage.googleapis.com/chrome-for-testing-public/{version}/{target}/chrome-headless-shell-{target}.zip',
-                       '94e4337b70cbc5638f0935fbc46b9f242bc7416f657e3fbe924baf348404b53d' if mac else
-                       '5af4c82cf4b351ec4bad4c71dcf938af14fccea8a0eb0d5c2a7b49ccc922698c')
+                       shell_hashes[target])
     with zipfile.ZipFile(browser) as archive:
         archive.extractall(runtime)
     if mac:
-        (runtime / 'chrome-headless-shell-mac-arm64/chrome-headless-shell').chmod(0o755)
+        (runtime / f'chrome-headless-shell-{target}/chrome-headless-shell').chmod(0o755)
 
 
 def windows(runtime):
@@ -106,13 +114,13 @@ def windows(runtime):
     return dest
 
 
-def macos(runtime):
-    run('bun', 'scripts/build-app.ts', '--portable')
-    app = root / 'build/macos-arm64/Easel.app'
+def macos(runtime, arch):
+    run('bun', 'scripts/build-app.ts', '--portable', f'--arch={arch}')
+    app = root / f'build/macos-{arch}/Easel.app'
     runtime.rename(app / 'Contents/Resources/runtime')
     run('codesign', '--force', '--sign', '-', app)
     run('codesign', '--verify', '--deep', '--strict', app)
-    dest = release / 'Easel-macos-arm64.zip'
+    dest = release / f'Easel-macos-{arch}.zip'
     run('ditto', '-c', '-k', '--keepParent', '--norsrc', app, dest)
     return dest
 
@@ -120,7 +128,12 @@ def macos(runtime):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('platform', choices=['macos', 'windows'])
-    mac = parser.parse_args().platform == 'macos'
+    parser.add_argument('--arch', choices=['arm64', 'x64'], help='Target architecture (defaults to this Mac, x64 on Windows)')
+    args = parser.parse_args()
+    mac = args.platform == 'macos'
+    arch = args.arch or ('arm64' if mac and machine() == 'arm64' else 'x64')
+    if not mac and arch != 'x64':
+        parser.error('The standalone Windows build targets x64.')
     if mac and sys.platform != 'darwin':
         parser.error('The macOS build requires a Mac with the Xcode command line tools.')
     work.mkdir(parents=True, exist_ok=True)
@@ -128,8 +141,8 @@ if __name__ == '__main__':
     with tempfile.TemporaryDirectory(dir=work) as staging:
         runtime = Path(staging) / 'runtime'
         runtime.mkdir()
-        prepare(runtime, mac)
-        artifact = macos(runtime) if mac else windows(runtime)
+        prepare(runtime, mac, arch)
+        artifact = macos(runtime, arch) if mac else windows(runtime)
     checksum = f'{sha256(artifact)}  {artifact.name}\n'
     (release / (artifact.name + '.sha256')).write_bytes(checksum.encode('ascii'))
     print(checksum, end='')

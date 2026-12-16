@@ -166,6 +166,8 @@ export function parseTokens(css: string): Tokens {
 // ---------------------------------------------------------------------------
 
 export interface RenderOptions {
+  /** When served live, only the two scripts Easel supplies receive this CSP nonce. */
+  scriptNonce?: string
   /** Theme values by axis, e.g. `{ mode: 'dark' }`. */
   theme?: Record<string, string>
   /** Tokens to use instead of the document's tokens.css (an older version of it). */
@@ -191,6 +193,7 @@ export function renderScreenHtml(project: Project, screen: Screen, options: Rend
 
 /** A full page for a screen's markup: tokens, fonts, icons inlined, Tailwind when it uses classes. */
 export function renderHtml(project: Project, meta: RenderMeta, body: string, options: RenderOptions = {}): string {
+  const nonce = options.scriptNonce ? ` nonce="${options.scriptNonce}"` : ''
   const usesTailwind = /\bclass="/.test(body)
   const defaults = Object.fromEntries(Object.entries(project.config.themes ?? {}).map(([axis, values]) => [axis, values[0] ?? '']))
   const themeAttrs = Object.entries({ ...defaults, ...options.theme })
@@ -227,7 +230,7 @@ export function renderHtml(project: Project, meta: RenderMeta, body: string, opt
 <link rel="stylesheet" href="/p/${project.id}/fonts.css">
 ${tokens}
 <style>${RESET}${width}${height}${device ? deviceCss(device) : ''}</style>
-${usesTailwind ? `<script src="/_easel/tailwind.js?v=${v}"></script>\n<style type="text/tailwindcss">${tailwindTheme(project, options.tokensCss, sets, device ? deviceTheme(device) : '')}</style>\n` : ''}<script src="/_easel/runtime.js?v=${v}"></script>
+${usesTailwind ? `<script${nonce} src="/_easel/tailwind.js?v=${v}"></script>\n<style type="text/tailwindcss">${tailwindTheme(project, options.tokensCss, sets, device ? deviceTheme(device) : '')}</style>\n` : ''}<script${nonce} src="/_easel/runtime.js?v=${v}"></script>
 </head>
 <body>
 ${inlineIcons(body)}${chrome}

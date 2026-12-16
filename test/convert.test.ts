@@ -5,7 +5,7 @@ import { join } from 'node:path'
 
 process.env.EASEL_HOME = mkdtempSync(join(tmpdir(), 'easel-home-'))
 
-const { convertPen } = await import('../src/pen/convert')
+const { convertPen, packageFor } = await import('../src/pen/convert')
 const { elementAt } = await import('../src/components')
 const { parseScreen } = await import('../src/project')
 
@@ -80,6 +80,22 @@ beforeAll(() => {
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
 describe('convertPen', () => {
+  test('a second import preserves both the source and edits made to the first design', () => {
+    const file = join(dir, 'test.pen')
+    const original = readFileSync(file, 'utf8')
+    const first = packageFor(file)
+    convertPen(file, first)
+    const edited = join(first, 'screens', 'screen-390.html')
+    writeFileSync(edited, 'edited after import')
+    expect(() => convertPen(file, first)).toThrow('already exists')
+    const next = packageFor(file)
+    expect(next).toBe(join(dir, 'test-2.easel'))
+    convertPen(file, next)
+    expect(readFileSync(edited, 'utf8')).toBe('edited after import')
+    expect(readFileSync(file, 'utf8')).toBe(original)
+    expect(packageFor(file)).toBe(join(dir, 'test-3.easel'))
+  })
+
   test('writes the frame header', () => {
     const { meta } = parseScreen(screen)
     expect(meta).toEqual({ id: 'scr', name: 'Screen · 390', x: 500, y: 0, width: 390, height: 844 })

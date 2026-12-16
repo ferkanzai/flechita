@@ -12,6 +12,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
 
 import { captureScreen, closeBrowser, compareImages } from './browser'
+import { version } from '../package.json'
 import { formatBytes } from './cache'
 import { ensureServer, serverJson, showInViewer } from './client'
 import { componentMarkup, listComponents } from './components'
@@ -199,7 +200,7 @@ const projectArg = z.string().optional().describe('The .easel document (path or 
 
 // ---------------------------------------------------------------------------
 
-const server = new McpServer({ name: 'easel', version: '0.1.0' }, { instructions: INSTRUCTIONS })
+const server = new McpServer({ name: 'easel', version }, { instructions: INSTRUCTIONS })
 
 server.server.oninitialized = () => {
   const client = server.server.getClientVersion()
@@ -269,7 +270,7 @@ server.registerTool(
 server.registerTool(
   'import_pen',
   {
-    description: 'Convert a pen.dev .pen file into an easel document next to it (<name>.easel): one screen per top-level frame, split into pages for big canvases, tokens.css from its variables and themes. Re-importing replaces the screens.',
+    description: 'Convert a pen.dev .pen file into an easel document next to it (<name>.easel): one screen per top-level frame, split into pages for big canvases, tokens.css from its variables and themes. An existing design is preserved by adding a number to the new folder name.',
     inputSchema: {
       path: z.string().describe('Path to the .pen file'),
       name: z.string().optional()

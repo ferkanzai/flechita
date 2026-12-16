@@ -1,8 +1,10 @@
 """Test the current platform's release artifact outside the checkout, without an installed Bun."""
+import argparse
 import hashlib
 import json
 import os
 from pathlib import Path
+from platform import machine
 import shutil
 import signal
 import socket
@@ -49,8 +51,8 @@ def check_mcp(command, env, cwd):
                 agent.kill()
 
 
-def check(folder):
-    artifact = release / ('Easel-macos-arm64.zip' if mac else 'Easel-windows-x64.exe')
+def check(folder, arch):
+    artifact = release / (f'Easel-macos-{arch}.zip' if mac else 'Easel-windows-x64.exe')
     assert hashlib.sha256(artifact.read_bytes()).hexdigest() == Path(str(artifact) + '.sha256').read_text().split()[0]
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 0))
@@ -99,5 +101,10 @@ def check(folder):
             os.kill(pid, signal.SIGTERM)
 
 
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--arch', choices=['arm64', 'x64'], default='arm64' if mac and machine() == 'arm64' else 'x64')
+args = parser.parse_args()
+if not mac and args.arch != 'x64':
+    parser.error('The standalone Windows build targets x64.')
 with tempfile.TemporaryDirectory(prefix="Easel's standalone test ") as temp:
-    check(Path(temp))
+    check(Path(temp), args.arch)
