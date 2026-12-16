@@ -92,7 +92,20 @@ try {
   await picture(page, 'canvas')
   const source = await Bun.file(join(dir, 'screens/app/note-detail-402.html')).text()
   const html = source.slice(source.indexOf('\n')).replace('>Share sighting</button>', '>Preview sharing options</button>')
+  const selectionPost = () => page.waitForResponse((response) =>
+    response.url() === origin + '/api/selection' && response.request().method() === 'POST' && response.ok()
+  )
+  const refreshed = selectionPost()
   await call('update_screen', { screen: 'ntd402', html })
+  await card.frameLocator('iframe').getByRole('button', { name: 'Preview sharing options' }).waitFor()
+  await page.locator('.snippet').filter({ hasText: '>Preview sharing options</button>' }).waitFor()
+  const selection = await (await refreshed).json()
+  assert.match(await call('get_selection'), /Text: Preview sharing options\b/)
+  // A delayed reload from a different selection must not override this one.
+  const late = await fetch(origin + '/api/selection', {
+    method: 'POST', body: JSON.stringify({ ...selection, refreshSelector: '[data-id="previous"]', element: null })
+  })
+  assert.deepEqual(await late.json(), selection)
   await page.locator('[data-side="changes"]').click()
   await page.locator('.change[data-file="app/note-detail-402.html"][data-compare^="local:"]').click()
   await page.locator('#compare-summary').filter({ hasText: /changed area/ }).waitFor()
@@ -105,6 +118,17 @@ try {
   await picture(page, 'highlight')
   assert.match(await call('compare_screen', { screen: 'ntd402' }), /1 changed area\b/)
   await page.getByRole('button', { name: 'Close comparison' }).click()
+  // Replace the selected element. Keep its screen selected without sending stale markup to the agent.
+  const zoomed = (await card.boundingBox())!
+  const clicked = selectionPost()
+  await page.mouse.click(zoomed.x + zoomed.width / 2, zoomed.y + zoomed.height * 797 / 874)
+  await clicked
+  assert.match(await call('get_selection'), /id share-note/)
+  const cleared = selectionPost()
+  await call('update_screen', { screen: 'ntd402', html: html.replace('data-id="share-note"', 'data-id="preview-link"') })
+  await cleared
+  await page.locator('.snippet').waitFor({ state: 'detached' })
+  assert.match(await call('get_selection'), /No element inside the screen is selected/)
   await page.getByRole('button', { name: 'Home', exact: true }).click()
   await page.getByRole('button', { name: 'Play sample' }).waitFor()
   // Keep a listener while invoking the CLI, so this test never opens a desktop app.

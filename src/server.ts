@@ -883,7 +883,15 @@ export function startServer(port = DEFAULT_PORT) {
       '/api/selection': {
         GET: () => json(selection),
         POST: viewerWrite(async (req) => {
-          const body = (await req.json()) as Partial<Selection> | null
+          const body = (await req.json()) as (Partial<Selection> & { refreshSelector?: string }) | null
+          // A reload in another window must never replace a more recent user selection.
+          if (body?.refreshSelector !== undefined) {
+            if (selection && selection.project === body.project && selection.screen === body.screen &&
+                selection.element?.selector === body.refreshSelector) {
+              selection.element = body.element ?? null
+            }
+            return json(selection)
+          }
           if (!body || !body.project) {
             selection = null
             return json(null)

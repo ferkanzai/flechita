@@ -22,6 +22,8 @@ interface Card {
 export interface CanvasHost {
   /** The user clicked a screen (and maybe an element in it), or empty canvas (null). */
   onSelect(file: string | null, element: ElementInfo | null): void
+  /** A live reload changed or removed the selected element. This is not a new click. */
+  onSelectionRefresh(file: string, element: ElementInfo | null): void
   /** The user clicked a screen's id in its label. */
   onCopyId(file: string): void
   onZoom(z: number): void
@@ -275,7 +277,16 @@ function setMode(card: Card, mode: Mode) {
         if (element && selectedFile === card.s.file) host.onSelect(card.s.file, element)
       }, 60)
     } else if (selectedFile === card.s.file && selectedElement) {
-      setTimeout(() => callIframe(card, 'select', selectedElement!.selector, null), 60)
+      const previous = selectedElement
+      setTimeout(() => {
+        if (cards.get(card.s.file) !== card || card.iframe !== iframe || card.el.dataset.v !== key) return
+        if (selectedFile !== card.s.file || selectedElement !== previous) return
+        const element = callIframe(card, 'select', previous.selector, null) as ElementInfo | null | undefined
+        // An unavailable frame returns undefined. A missing element returns null.
+        if (element === undefined || JSON.stringify(element) === JSON.stringify(previous)) return
+        selectedElement = element
+        host.onSelectionRefresh(card.s.file, element)
+      }, 60)
     }
   }
   const src = renderUrl(doc, card.s.file, theme, `&v=${card.version}.${globalVersion}`)

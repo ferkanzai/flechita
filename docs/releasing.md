@@ -5,7 +5,10 @@ Chrome for rendering and a writable-on-first-use sample. The Mac app uses the sy
 The Windows executable includes .NET and uses the installed WebView2 Runtime.
 
 The [Desktop workflow](../.github/workflows/desktop.yml) builds and tests each platform.
-A manual run also keeps the files under **Artifacts** for five days. The workflow has
+A manual run also keeps the files under **Artifacts** for five days. To try the exact
+package tested on a different OS before merging, include `[preview windows]` or
+`[preview macos]` in the last commit message of a push. That platform’s artifacts
+will be available for one day. Pull request jobs skip uploads. The workflow has
 read-only repository permissions and never publishes a release.
 
 ## Build from a clean checkout

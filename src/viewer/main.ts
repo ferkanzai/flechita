@@ -91,6 +91,14 @@ const current = () => (active === 'home' ? undefined : docs.get(active))
 let canvasZoom = '100%'
 canvas.initCanvas(canvasEl, {
   onSelect: (file, element) => select(file, element),
+  onSelectionRefresh(file, element) {
+    const selected = current()?.selected
+    if (selected?.file !== file || !selected.element) return
+    const refreshSelector = selected.element.selector
+    selected.element = element
+    renderPanel()
+    void post('/api/selection', { project: active, screen: file, refreshSelector, element })
+  },
   onCopyId: (file) => copyScreenId(file),
   onZoom: (z) => {
     canvasZoom = `${Math.round(z * 100)}%`
