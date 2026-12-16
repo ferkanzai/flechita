@@ -16,7 +16,7 @@ what agents are told about designing (served by the `guide` tool; keep it accura
 - `src/agents.ts`: the agents easel can be added to as an MCP server (their config files) and the Settings toggles. `src/usage.ts`: usage stats in ~/.easel/usage.db (sessions and tool calls, written by the MCP processes). `src/viewer/settings.ts`: Settings (⌘,): Agents, Usage, About.
 - `macos/Easel.swift` + `scripts/build-app.ts`: the macOS app (WKWebView window, document types). `src/service.ts`: the launchd login service (opt-in: asked once, Settings → About), idle shutdown without it, self-replacement on code changes.
 - `windows/Program.cs` and `src/windows.ts` build and launch the WebView2 client. `scripts/desktop-release.py` packages both clients. See `docs/releasing.md` before changing installers.
-- `src/sample.ts` creates a writable copy of `examples/sample.easel`. `bun run check:demo` exercises both flows, selection, editing and comparison against a temporary home. `scripts/build-demo.ts` generates the offline player. Never hand-edit `docs/index.html`.
+- `src/sample.ts` creates a writable copy of `examples/sample.easel`. `bun run check:demo` exercises both flows, selection, editing and comparison against a temporary home. `scripts/build-demo.ts` generates the offline player. Never hand-edit `docs/index.html`. The narrated tour lives in `docs/tour/`. Keep its selection example in sync with the sample and follow `docs/releasing.md` for media updates.
 - The viewer focuses on review. Agents make designs through MCP.
 - Verify rendering changes by screenshotting real screens (`easel screenshot`), and agent-facing changes with `bun scripts/mcp-test.ts`.
 

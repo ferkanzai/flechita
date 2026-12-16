@@ -232,7 +232,7 @@ function renderAgents(report: AgentsReport) {
   body().innerHTML = `
     <header class="settings-head">
       <h1>Agents</h1>
-      <p class="lede">Agents design in easel through its MCP server. Turn one on to add easel to its MCP configuration; it loads the next time the agent starts.</p>
+      <p class="lede">Connect a client to Easel’s MCP server so your agent can read the element you select, edit HTML screens and compare versions. Enable your client here, then restart it.</p>
     </header>
     ${
       live.length
@@ -783,7 +783,7 @@ function renderAbout(a: About) {
   body().innerHTML = `
     <header class="settings-head">
       <h1>About</h1>
-      <p class="lede">easel runs on this computer: a local server for the viewer, and an MCP server each agent session starts.</p>
+      <p class="lede">Easel runs the viewer on this computer. Each connected agent session starts its own MCP server.</p>
     </header>
     <dl class="about">
       <dt>Version</dt><dd class="mono">${escapeHtml(a.version)}</dd>

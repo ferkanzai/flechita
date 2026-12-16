@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="description" content="Try a clickable design in Easel. Open a sighting, choose whether to share its location and check what a reader would see.">
+  <meta name="description" content="Try an HTML prototype in Easel. Compare two sharing paths, inspect a button’s IDs and preview a new label with the same link.">
   <title>Field notes · An interactive Easel demo</title>
   <link rel="icon" href="{{icon}}">
   <style>{{styles}}</style>
@@ -16,10 +16,22 @@
     </header>
     <section aria-live="polite">
       <div id="steps" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-      <p class="label" id="step">Field notes</p>
-      <h1>Click through a feature before you build it.</h1>
-      <p id="guide">Easel lets you review your coding agent’s HTML screens, try every path and point to exactly what needs to change.</p>
-      <button id="again" type="button" hidden>Play again <span aria-hidden="true">→</span></button>
+      <p class="label" id="step">Field notes / One edit</p>
+      <h1 tabindex="-1">Show your coding agent exactly what you mean.</h1>
+      <p id="guide">When you select “Share sighting” in the Easel app, your agent can read the button’s HTML and these IDs over MCP.</p>
+      <div id="review" hidden>
+        <dl>
+          <div><dt>Screen ID</dt><dd>ntd402</dd></div>
+          <div><dt>Button ID</dt><dd>share-note</dd></div>
+          <div><dt>Links to</dt><dd>shr402</dd></div>
+        </dl>
+        <blockquote>“Rename this button to <em>Preview sharing options</em>. Keep the link.”</blockquote>
+        <div class="actions">
+          <button id="revised" type="button">Try the new label <span aria-hidden="true">→</span></button>
+          <button id="again" type="button">Play again</button>
+        </div>
+        <p class="note">This preview runs offline. It doesn’t call an agent or save changes.</p>
+      </div>
       <noscript>Enable JavaScript to play this offline demo.</noscript>
     </section>
     <footer>

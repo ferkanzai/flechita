@@ -5,7 +5,7 @@ import { dirname, resolve } from 'node:path'
 const root = resolve(import.meta.dir, '..')
 const documents = [
   'README.md', 'CONTRIBUTING.md', 'ROADMAP.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md',
-  'docs/reference.md', 'docs/releasing.md', 'GUIDE.md', 'examples/sample.easel/README.md'
+  'docs/reference.md', 'docs/releasing.md', 'docs/tour/README.md', 'GUIDE.md', 'examples/sample.easel/README.md'
 ]
 const source = (file: string) => readFileSync(resolve(root, file), 'utf8')
 
@@ -31,9 +31,31 @@ test('reader links resolve to files and headings in this checkout', () => {
   }
 })
 
-test('the agent reference covers every registered MCP tool', () => {
+test('the MCP tool list and advertised count match the server', () => {
   const section = source('docs/reference.md').split('## Agent tools')[1]!.split('\n## ')[0]!
   const tools = [...source('src/mcp.ts').matchAll(/server\.registerTool\(\s*'([^']+)'/g)].map(([, name]) => name)
-  expect(tools.length).toBeGreaterThan(0)
-  for (const name of tools) expect(section).toContain('`' + name + '`')
+  const rows = section.split('\n').filter((line) => line.startsWith('|')).join('\n')
+  const documented = [...rows.matchAll(/`(\w+)`/g)].map(([, name]) => name)
+  expect(documented.sort()).toEqual(tools.sort())
+  for (const file of ['README.md', 'docs/reference.md', 'docs/tour/README.md']) {
+    expect(source(file)).toContain(`${tools.length} MCP tools`)
+  }
+})
+
+test('the offline tour links to local media and shows the actual sample button', () => {
+  const tour = source('docs/tour/index.html')
+  const button = source('examples/sample.easel/screens/app/note-detail-402.html')
+    .split('\n').find((line) => line.includes('data-id="share-note"'))!.trim()
+  const markup = tour.match(/<pre>[\s\S]*?Markup:\s*<code>(.+?)<\/code>/)![1]!
+  expect(markup.replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"')).toBe(button)
+  for (const [, url] of tour.matchAll(/\b(?:src|poster|href)="([^"]+)"/g)) {
+    if (url!.startsWith('data:') || url!.startsWith('https://github.com/')) continue
+    const path = resolve(root, 'docs/tour', url!.split('#')[0]!)
+    expect(existsSync(path), url).toBe(true)
+  }
+  for (const cut of ['walkthrough', 'portrait']) {
+    const file = 'docs/tour/Easel-' + cut
+    expect(source(file + '.vtt')).toStartWith('WEBVTT')
+    expect(Bun.file(resolve(root, file + '.mp4')).size).toBeGreaterThan(0)
+  }
 })

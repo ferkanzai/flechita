@@ -1,7 +1,8 @@
 # Contributing to Easel
 
-The quickest way to help is to try a path and tell us where you got stuck. You can do that
-with the [Field notes demo](docs/index.html) without setting up a development environment.
+Try the [Field notes demo](docs/index.html?raw=true) and tell us where the next step felt
+unclear. Choose **Done → Try the new label** to compare the wording. The [video tour](docs/tour/)
+shows how to make that edit with an agent. Both work without a development environment.
 
 ## Pick a change
 
@@ -29,7 +30,8 @@ bun run demo
 
 Open **Common kingfisher → Share sighting → Hide location**. Choose **Change choice** and
 try **Include location**. Exit with **Done**, select the share button and inspect its
-`share-note` ID. The sample is copied to your Easel home, so it is safe to experiment there.
+`share-note` ID on screen `ntd402`. After changing the label, confirm the link still opens
+`shr402`. The app copies the sample to your Easel home, so it is safe to experiment there.
 Edit [the source example](examples/sample.easel) only when changing what ships.
 
 For live viewer work, use `bun run dev`. If you already use Easel, isolate the server,
@@ -59,6 +61,7 @@ account. Leave those switches alone during normal development.
 | --- | --- |
 | Reading and writing designs | [Project model](src/project.ts), [sample](src/sample.ts), [Pen.dev importer](src/pen/convert.ts) |
 | Agent behavior | [MCP tools](src/mcp.ts), [guide](GUIDE.md), [CLI](src/cli.ts) |
+| First run and walkthrough | [Sample](examples/sample.easel), [offline player](scripts/demo/player.ts), [tour](docs/tour/), [demo check](scripts/check-demo.ts) |
 | Canvas and click paths | [Viewer](src/viewer/main.ts), [canvas](src/viewer/canvas.ts), [player](src/viewer/play.ts), [screen runtime](src/runtime/screen.js) |
 | Rendering and checks | [Renderer](src/render.ts), [browser](src/browser.ts), [device frames](src/devices.ts) |
 | Local API and versions | [Server](src/server.ts), [history](src/history.ts), [worktrees](src/worktrees.ts) |
@@ -85,8 +88,8 @@ bun run check:demo
 ```
 
 The last command starts an isolated loopback viewer, follows both sample flows, makes an
-edit through a real MCP client and checks the comparison. It also plays the standalone
-HTML offline. No model credentials or desktop installation are needed.
+edit through a real MCP client and checks the comparison. It also plays the original
+and revised buttons offline. No model credentials or desktop installation are needed.
 
 For a rendering or agent change, inspect a real screenshot and call the affected tools.
 Run the following examples from the root with an isolated home and port.
@@ -107,6 +110,8 @@ Explain the problem and how a reviewer can reproduce the improvement. Add a regr
 test for a bug where practical. Include a small screenshot or recording for a visible
 change. Check generated files and leave out local caches, dependencies and binaries.
 If you change the sample or Play mode, follow the [demo refresh steps](docs/releasing.md#refresh-the-demo).
+If you add or rename a tool, update the [MCP table](docs/reference.md#agent-tools) and
+recheck the [recorded example](docs/tour/).
 
 You are responsible for code you submit, including agent-assisted changes. Review it and
 be ready to explain it. By contributing, you agree to license your contribution under the

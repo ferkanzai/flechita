@@ -1,0 +1,779 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta
+      name="description"
+      content="Select an HTML button, see what your agent gets through MCP and try both outcomes of a working Easel prototype."
+    />
+    <meta name="referrer" content="no-referrer" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='1' y='1' width='30' height='30' rx='8' fill='%2326282f'/%3E%3Crect x='7' y='4.5' width='12' height='23' rx='2.6' fill='none' stroke='%23fff' stroke-opacity='.28' stroke-width='1'/%3E%3Cpath d='M7 7.1a2.6 2.6 0 0 1 2.6-2.6h6.8A2.6 2.6 0 0 1 19 7.1V18.6c-1.6.3-3.4-.2-5.2.2-2.2.5-4.4-.1-6.8.3z' fill='%23f4f1ec'/%3E%3Crect x='8.6' y='7' width='8.8' height='5.6' rx='1.2' fill='%23c98a63'/%3E%3Crect x='8.6' y='14' width='5.6' height='1.4' rx='.7' fill='%232b2a27'/%3E%3Crect x='8.6' y='16.4' width='7.6' height='1.6' rx='.8' fill='%237f9c90'/%3E%3Cg transform='translate(17.6 19) rotate(-40)'%3E%3Cpath d='M-.4 0C.6-1.8 2.6-2.2 5-1.9v3.8C2.6 2.2.6 1.8-.4 0z' fill='%238fa597'/%3E%3Crect x='4.8' y='-2' width='3.6' height='4' rx='.6' fill='%23b8bcc2'/%3E%3Cpath d='M8.3-1.7 13.4-1c.6.1.9.4.9 1s-.3.9-.9 1L8.3 1.7z' fill='%23e6ded2'/%3E%3C/g%3E%3C/svg%3E"
+    />
+    <title>Easel by Fernando Carmona · Interactive tour</title>
+    <style>
+      :root {
+        --ink: #17201f;
+        --sub: #505c58;
+        --paper: #f8f5eb;
+        --line: #d2d3c8;
+        --rust: #9c3e19;
+        --serif: Georgia, 'Times New Roman', serif;
+        --mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        background: var(--paper);
+        color: var(--ink);
+        font:
+          17px/1.49 'Avenir Next',
+          'Segoe UI',
+          sans-serif;
+      }
+      body {
+        margin: 0 auto;
+        width: min(1240px, 91vw);
+      }
+      a {
+        color: inherit;
+        text-underline-offset: 0.2em;
+      }
+      button {
+        color: inherit;
+        font: inherit;
+        border: 0;
+        cursor: pointer;
+      }
+      a:focus-visible,
+      button:focus-visible,
+      summary:focus-visible,
+      video:focus-visible {
+        outline: 3px solid #197962;
+        outline-offset: 4px;
+      }
+      header,
+      footer,
+      .logo,
+      .action,
+      .caption,
+      .section,
+      .watch {
+        display: flex;
+        align-items: center;
+      }
+      header,
+      footer,
+      .caption,
+      .section {
+        justify-content: space-between;
+      }
+      header {
+        height: 94px;
+        border-bottom: 1px solid var(--line);
+        gap: 10px;
+      }
+      .logo {
+        gap: 11px;
+        line-height: 1;
+      }
+      .logo img {
+        height: 39px;
+        width: 39px;
+      }
+      .logo b {
+        font-size: 30px;
+        letter-spacing: -0.069em;
+      }
+      .logo em {
+        font: italic 19px/1.1 var(--serif);
+        margin: 7px 0 0 4px;
+        color: var(--sub);
+        letter-spacing: -0.025em;
+      }
+      .action,
+      .watch {
+        text-decoration: none;
+        gap: 12px;
+        padding: 13px 20px;
+        font-size: 15px;
+        line-height: 20px;
+        font-weight: 600;
+        letter-spacing: -0.018em;
+        border-radius: 28px;
+        background: var(--ink);
+        color: var(--paper);
+      }
+      .compact {
+        display: none;
+      }
+      .action:hover {
+        background: #1b5649;
+      }
+      svg {
+        display: block;
+        flex-shrink: 0;
+      }
+      h1 {
+        font: 400 clamp(34px, 4.22vw, 58px)/1.07 var(--serif);
+        letter-spacing: -0.058em;
+        margin: 0.63em 0 0.58em;
+      }
+      h1 em {
+        color: var(--rust);
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) clamp(267px, 23vw, 314px);
+        gap: clamp(28px, 3.55vw, 52px);
+        align-items: start;
+      }
+      .film,
+      aside {
+        min-width: 0;
+      }
+      .stage {
+        position: relative;
+        background: #141819;
+        border-radius: 15px;
+        isolation: isolate;
+        box-shadow:
+          0 10px 24px #17201f12,
+          0 1px 3px #17201f17;
+        aspect-ratio: 16/9;
+      }
+      video {
+        display: block;
+        aspect-ratio: 16/9;
+        width: 100%;
+        height: auto;
+        border-radius: inherit;
+        background: #141819;
+      }
+      .watch {
+        position: absolute;
+        left: 5.4%;
+        bottom: 16%;
+        background: #ffbb89;
+        color: #222321;
+        padding: 13px 22px;
+        gap: 10px;
+        font-size: 16px;
+        box-shadow: 0 2px 6px #0001;
+      }
+      .watch[hidden],
+      .fallback[hidden] {
+        display: none;
+      }
+      .watch:hover {
+        background: #ffcca2;
+      }
+      .fallback {
+        margin-top: 11px;
+      }
+      .caption {
+        margin: 16px 0 0;
+        gap: 16px;
+        color: var(--sub);
+        font-size: 14px;
+      }
+      .caption a:hover,
+      footer a:hover {
+        color: var(--rust);
+      }
+      .section {
+        border-bottom: 1px solid #828f85;
+        color: var(--sub);
+        letter-spacing: 0.065em;
+        text-transform: uppercase;
+        font: 500 13px/1.35 var(--mono);
+        padding: 4px 0 16px;
+      }
+      h2 {
+        font: inherit;
+        margin: 0;
+      }
+      .chapter,
+      .line {
+        display: flex;
+        align-items: center;
+        gap: 19px;
+        padding: 0;
+        text-decoration: none;
+      }
+      .chapter {
+        border-bottom: 1px solid var(--line);
+        min-height: clamp(48px, 4.42vw, 63px);
+        font-size: clamp(16px, 1.34vw, 18px);
+        font-weight: 500;
+        letter-spacing: -0.022em;
+      }
+      time {
+        font: 14px/1.4 var(--mono);
+        color: var(--sub);
+        letter-spacing: 0;
+      }
+      .chapter[aria-current],
+      .chapter[aria-current] time,
+      .chapter:hover,
+      .line:hover,
+      .line:hover time {
+        color: var(--rust);
+      }
+      .chapter[aria-current] {
+        font-weight: 650;
+      }
+      .chapter[aria-current]::after {
+        content: '';
+        margin-left: auto;
+        width: 0;
+        height: 0;
+        border-left: 8px solid;
+        border-top: 5px solid transparent;
+        border-bottom: 5px solid transparent;
+      }
+      .more {
+        margin: clamp(32px, 3.6vw, 52px) 0;
+      }
+      details {
+        border-top: 1px solid var(--line);
+      }
+      details:last-of-type {
+        border-bottom: 1px solid var(--line);
+      }
+      summary {
+        list-style: none;
+        padding: 17px 0;
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        cursor: pointer;
+        font: 400 clamp(22px, 2.1vw, 30px)/1.3 var(--serif);
+        letter-spacing: -0.035em;
+      }
+      summary::-webkit-details-marker {
+        display: none;
+      }
+      summary::after {
+        content: '+';
+        margin-left: auto;
+        font: 300 28px/1 var(--mono);
+        color: var(--sub);
+      }
+      details[open] summary::after {
+        content: '−';
+      }
+      summary:hover,
+      summary:hover::after {
+        color: var(--rust);
+      }
+      .copy {
+        max-width: 865px;
+        padding-bottom: 24px;
+      }
+      p {
+        margin: 0 0 1em;
+        text-wrap: pretty;
+      }
+      h3 {
+        font: 500 16px/1.5 var(--mono);
+        color: var(--rust);
+        margin: 28px 0 10px;
+      }
+      pre {
+        margin: 0 0 12px;
+        color: #edebdf;
+        background: #17201f;
+        border-radius: 10px;
+        overflow-wrap: anywhere;
+        white-space: pre-wrap;
+        padding: 18px 22px;
+        font: 14px/1.65 var(--mono);
+      }
+      code {
+        font: 0.92em var(--mono);
+        overflow-wrap: anywhere;
+      }
+      pre code {
+        font: inherit;
+        color: #ade1c6;
+      }
+      .line {
+        padding: 9px 0;
+        min-height: 46px;
+        align-items: baseline;
+      }
+      .line:hover span {
+        text-decoration: underline;
+      }
+      .note {
+        font-size: 15px;
+        color: var(--sub);
+        margin: 14px 0 0;
+      }
+      footer {
+        padding: 0 0 44px;
+        gap: 30px;
+        align-items: baseline;
+      }
+      footer p {
+        font: italic 22px/1.45 var(--serif);
+        max-width: 670px;
+        letter-spacing: -0.022em;
+      }
+      footer a {
+        font-size: 15px;
+        white-space: nowrap;
+      }
+      @media (min-width: 881px) and (max-width: 1090px) {
+        .grid {
+          gap: 26px;
+          grid-template-columns: minmax(0, 1fr) 235px;
+        }
+        .chapter {
+          gap: 13px;
+          min-height: 44px;
+          font-size: 15px;
+        }
+        .section {
+          padding: 0 0 9px;
+        }
+        .watch {
+          padding: 10px 17px;
+          font-size: 14px;
+        }
+      }
+      @media (max-width: 880px) {
+        body {
+          width: min(92vw, 730px);
+        }
+        header {
+          height: 78px;
+        }
+        h1 {
+          font-size: clamp(29px, 4.32vw, 43px);
+        }
+        .grid {
+          display: block;
+        }
+        .grid aside {
+          margin: 32px 0 0;
+        }
+        .chapter {
+          min-height: 52px;
+          font-size: 17px;
+        }
+        .section {
+          padding: 0 0 12px;
+        }
+        .caption {
+          font-size: 14px;
+        }
+        footer {
+          display: block;
+        }
+        .watch {
+          padding: 10px 18px;
+          font-size: 15px;
+        }
+        .copy {
+          font-size: 16px;
+        }
+      }
+      @media (max-width: 600px) {
+        header {
+          height: 77px;
+        }
+        .logo {
+          display: grid;
+          grid-template-columns: 31px auto;
+          column-gap: 9px;
+          row-gap: 2px;
+        }
+        .logo img {
+          grid-row: span 2;
+          width: 31px;
+          height: 31px;
+        }
+        .logo b {
+          font-size: 23px;
+        }
+        .logo em {
+          margin: 0;
+          font-size: 13px;
+        }
+        .action {
+          font-size: 13px;
+          padding: 12px 14px;
+          gap: 7px;
+        }
+        h1 {
+          font-size: clamp(27px, 7.83vw, 45px);
+          margin: 0.68em 0 0.55em;
+        }
+        h1 em {
+          display: block;
+        }
+        .stage {
+          border-radius: 11px;
+        }
+        .watch {
+          padding: 9px 12px;
+          min-height: 39px;
+          font-size: 13px;
+          gap: 7px;
+          bottom: 10%;
+        }
+        .watch svg {
+          width: 11px;
+        }
+        .caption {
+          font-size: 13px;
+          margin-top: 12px;
+          gap: 6px;
+          flex-wrap: wrap;
+        }
+        .caption a {
+          padding: 5px 0;
+        }
+        .chapter {
+          min-height: 49px;
+        }
+        .line {
+          gap: 11px;
+        }
+        .grid aside {
+          margin-top: 24px;
+        }
+        .more {
+          margin-top: 28px;
+        }
+        pre {
+          padding: 14px;
+          font-size: 13px;
+        }
+        footer p {
+          font-size: 20px;
+        }
+      }
+      @media (max-width: 375px) {
+        .extended {
+          display: none;
+        }
+        .compact {
+          display: inline;
+        }
+        .action {
+          white-space: nowrap;
+          font-size: 12px;
+          padding: 11px;
+          gap: 4px;
+        }
+        .action svg {
+          width: 14px;
+        }
+        .logo em {
+          font-size: 12px;
+        }
+        .logo {
+          column-gap: 7px;
+        }
+        .watch {
+          padding: 6px 11px;
+          min-height: 34px;
+        }
+        .caption {
+          font-size: 12px;
+        }
+      }
+      @media (forced-colors: active) {
+        .watch,
+        .action {
+          border: 2px solid ButtonText;
+        }
+        .chapter[aria-current] {
+          text-decoration: underline;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="logo">
+        <img
+          alt=""
+          src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='1' y='1' width='30' height='30' rx='8' fill='%2326282f'/%3E%3Crect x='7' y='4.5' width='12' height='23' rx='2.6' fill='none' stroke='%23fff' stroke-opacity='.28' stroke-width='1'/%3E%3Cpath d='M7 7.1a2.6 2.6 0 0 1 2.6-2.6h6.8A2.6 2.6 0 0 1 19 7.1V18.6c-1.6.3-3.4-.2-5.2.2-2.2.5-4.4-.1-6.8.3z' fill='%23f4f1ec'/%3E%3Crect x='8.6' y='7' width='8.8' height='5.6' rx='1.2' fill='%23c98a63'/%3E%3Crect x='8.6' y='14' width='5.6' height='1.4' rx='.7' fill='%232b2a27'/%3E%3Crect x='8.6' y='16.4' width='7.6' height='1.6' rx='.8' fill='%237f9c90'/%3E%3Cg transform='translate(17.6 19) rotate(-40)'%3E%3Cpath d='M-.4 0C.6-1.8 2.6-2.2 5-1.9v3.8C2.6 2.2.6 1.8-.4 0z' fill='%238fa597'/%3E%3Crect x='4.8' y='-2' width='3.6' height='4' rx='.6' fill='%23b8bcc2'/%3E%3Cpath d='M8.3-1.7 13.4-1c.6.1.9.4.9 1s-.3.9-.9 1L8.3 1.7z' fill='%23e6ded2'/%3E%3C/g%3E%3C/svg%3E"
+        /><b>Easel</b><em>by Fernando Carmona</em>
+      </div>
+      <a class="action" href="../index.html"
+        ><span class="extended">Try the prototype</span><span class="compact">Try demo</span
+        ><svg
+          width="18"
+          height="18"
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M2 10h15m-6-6 6 6-6 6" /></svg
+      ></a>
+    </header>
+    <main>
+      <h1>Show your coding agent <em>exactly what you mean.</em></h1>
+      <div class="grid">
+        <div class="film">
+          <div class="stage">
+            <video
+              controls
+              playsinline
+              preload="metadata"
+              width="1440"
+              height="810"
+              poster="cover.webp"
+              aria-label="Easel walkthrough with narration and English captions"
+              src="Easel-walkthrough.mp4"
+            >
+              <a href="Easel-walkthrough.mp4">Open the walkthrough</a>
+            </video>
+            <button class="watch" type="button" hidden>
+              <svg width="14" height="16" viewBox="0 0 14 16" aria-hidden="true">
+                <path
+                  d="M1 1L13 8 1 15Z"
+                  stroke="currentColor"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  fill="currentColor"
+                /></svg
+              >Play tour
+            </button>
+          </div>
+          <div class="fallback" hidden role="status">
+            Open <a href="Easel-walkthrough.mp4">the MP4</a> in your video player, or read the transcript below.
+          </div>
+          <div class="caption">
+            <span>English audio &amp; captions</span><a href="Easel-portrait.mp4">Watch the 27-second cut</a>
+          </div>
+        </div>
+        <aside aria-labelledby="topics">
+          <div class="section">
+            <h2 id="topics">Chapters</h2>
+            <span>1:04</span>
+          </div>
+          <nav aria-label="Video chapters">
+            <a class="chapter" href="Easel-walkthrough.mp4#t=0.00" data-seek="0.00" aria-current="true"
+              ><time datetime="PT0.00S">0:00</time><span>Which button?</span></a
+            >
+            <a class="chapter" href="Easel-walkthrough.mp4#t=5.34" data-seek="5.34"
+              ><time datetime="PT5.34S">0:05</time><span>Screen and button IDs</span></a
+            >
+            <a class="chapter" href="Easel-walkthrough.mp4#t=10.68" data-seek="10.68"
+              ><time datetime="PT10.68S">0:11</time><span>The 31 MCP tools</span></a
+            >
+            <a class="chapter" href="Easel-walkthrough.mp4#t=21.34" data-seek="21.34"
+              ><time datetime="PT21.34S">0:21</time><span>iPhone layout checks</span></a
+            >
+            <a class="chapter" href="Easel-walkthrough.mp4#t=32.00" data-seek="32.00"
+              ><time datetime="PT32.00S">0:32</time><span>Two sharing paths</span></a
+            >
+            <a class="chapter" href="Easel-walkthrough.mp4#t=40.00" data-seek="40.00"
+              ><time datetime="PT40.00S">0:40</time><span>Rename and compare</span></a
+            >
+            <a class="chapter" href="Easel-walkthrough.mp4#t=53.97" data-seek="53.97"
+              ><time datetime="PT53.97S">0:54</time><span>Review the Git diff</span></a
+            >
+          </nav>
+        </aside>
+      </div>
+      <section class="more" aria-label="Behind the video">
+        <details id="selection">
+          <summary>See what the MCP server returned</summary>
+          <div class="copy">
+            <p>
+              I selected <strong>Share sighting</strong> in the Field notes prototype. A local test client asked Easel’s
+              Model Context Protocol (MCP) server for my selection. Here’s the response with the local path and
+              timestamp removed.
+            </p>
+            <h3>get_selection()</h3>
+            <pre>Screen: Journal — Kingfisher (id ntd402)
+File: screens/app/note-detail-402.html
+
+Element: &lt;button&gt; id share-note
+Path: Kingfisher sighting › Share sighting
+Selector: [data-id=&quot;share-note&quot;]
+Text: Share sighting
+
+Markup:
+<code>&lt;button data-name=&quot;Share sighting&quot; data-id=&quot;share-note&quot; data-goto=&quot;shr402&quot; data-transition=&quot;slide-up&quot; class=&quot;mx-6 mt-auto mb-4 h-14 shrink-0 rounded-full bg-primary text-[17px] font-semibold text-primary-foreground&quot;&gt;Share sighting&lt;/button&gt;</code></pre>
+            <p>
+              The screen is <code>ntd402</code>. The button is <code>share-note</code>. Its link opens
+              <code>shr402</code>, where you decide whether to share a map.
+            </p>
+            <h3>update_screen() and compare_screen()</h3>
+            <p>
+              The client replaced the button text with “Preview sharing options” and kept the link. Then it asked Easel
+              to compare the two versions.
+            </p>
+            <pre>
+Updated screens/app/note-detail-402.html.
+Journal — Kingfisher: Before the last edit (left) vs now (right). 1 changed area (screen px): x 98, y 786, 205×27</pre
+            >
+            <p>
+              The <a href="../index.html">offline prototype</a> starts with the original wording so you can judge it
+              yourself. Open <strong>Common kingfisher</strong> and choose <strong>Share sighting</strong>. Choose
+              <strong>Done</strong> and <strong>Try the new label</strong> to preview the edit. Nothing is sent.
+            </p>
+          </div>
+        </details>
+        <details id="transcript">
+          <summary>Read the transcript</summary>
+          <div class="copy">
+            <p>Select a line to play it in the video.</p>
+            <a class="line" href="Easel-walkthrough.mp4#t=0.19" data-seek="0.19"
+              ><time datetime="PT0.19S">0:00</time
+              ><span>How do you tell your coding agent which button you mean?</span></a
+            >
+            <a class="line" href="Easel-walkthrough.mp4#t=3.35" data-seek="3.35"
+              ><time datetime="PT3.35S">0:03</time><span>In Easel, you just point.</span></a
+            >
+            <a class="line" href="Easel-walkthrough.mp4#t=5.47" data-seek="5.47"
+              ><time datetime="PT5.47S">0:05</time
+              ><span>Your agent gets the screen ID, the button ID, and the exact HTML.</span></a
+            >
+            <a class="line" href="Easel-walkthrough.mp4#t=10.73" data-seek="10.73"
+              ><time datetime="PT10.73S">0:11</time
+              ><span>That&#x27;s one of thirty-one tools in Easel&#x27;s MCP server.</span></a
+            >
+            <a class="line" href="Easel-walkthrough.mp4#t=14.78" data-seek="14.78"
+              ><time datetime="PT14.78S">0:15</time
+              ><span
+                >Claude Code, Codex, and Cursor can read your design tokens and build screens on a live canvas.</span
+              ></a
+            >
+            <a class="line" href="Easel-walkthrough.mp4#t=21.32" data-seek="21.32"
+              ><time datetime="PT21.32S">0:21</time
+              ><span>Here&#x27;s an iPhone layout. The navigation bar sits just below the Dynamic Island.</span></a
+            >
+            <a class="line" href="Easel-walkthrough.mp4#t=26.95" data-seek="26.95"
+              ><time datetime="PT26.95S">0:27</time
+              ><span>Easel checks the safe areas, and flags buttons that are too small to tap.</span></a
+            >
+            <a class="line" href="Easel-walkthrough.mp4#t=32.06" data-seek="32.06"
+              ><time datetime="PT32.06S">0:32</time
+              ><span>Now, what happens when you tap Share sighting? Did you just reveal the nest?</span></a
+            >
+            <a class="line" href="Easel-walkthrough.mp4#t=36.71" data-seek="36.71"
+              ><time datetime="PT36.71S">0:37</time><span>You can leave the location out, or show it on a map.</span></a
+            >
+            <a class="line" href="Easel-walkthrough.mp4#t=40.27" data-seek="40.27"
+              ><time datetime="PT40.27S">0:40</time
+              ><span>Let&#x27;s make that choice clear before anyone taps.</span></a
+            >
+            <a class="line" href="Easel-walkthrough.mp4#t=43.33" data-seek="43.33"
+              ><time datetime="PT43.33S">0:43</time
+              ><span>Rename this button to Preview sharing options. Keep the link.</span></a
+            >
+            <a class="line" href="Easel-walkthrough.mp4#t=47.90" data-seek="47.90"
+              ><time datetime="PT47.90S">0:48</time><span>Compare the two versions. Just the label changed.</span></a
+            >
+            <a class="line" href="Easel-walkthrough.mp4#t=51.35" data-seek="51.35"
+              ><time datetime="PT51.35S">0:51</time><span>The button still takes you to the same screen.</span></a
+            >
+            <a class="line" href="Easel-walkthrough.mp4#t=54.09" data-seek="54.09"
+              ><time datetime="PT54.09S">0:54</time
+              ><span>It&#x27;s all HTML and CSS. Commit the design right alongside your code.</span></a
+            >
+            <a class="line" href="Easel-walkthrough.mp4#t=60.05" data-seek="60.05"
+              ><time datetime="PT60.05S">1:00</time><span>Easel. Built by Fernando Carmona.</span></a
+            >
+            <p class="note">
+              The English narration is synthetic. The instrumental score is “North Pond,” written for Easel. The iPhone
+              view is an HTML prototype in Easel’s device frame.
+            </p>
+          </div>
+        </details>
+      </section>
+    </main>
+    <footer>
+      <p>
+        I built Easel because I wanted something easier than Pen.dev for reviewing designs with my coding agent.
+        <span>— Fernando</span>
+      </p>
+      <a href="https://github.com/ferkanzai/easel" rel="noreferrer">Easel on GitHub ↗</a>
+    </footer>
+    <script>
+      ;(() => {
+        const movie = document.querySelector('video')
+        const stage = document.querySelector('.stage')
+        const watch = document.querySelector('.watch')
+        const fallback = document.querySelector('.fallback')
+        const chapters = Array.from(document.querySelectorAll('.chapter'))
+        let active = chapters[0]
+        function setChapter() {
+          let current = chapters[0]
+          for (const a of chapters) if (Number(a.dataset.seek) <= movie.currentTime + 0.004) current = a
+          if (active === current) return
+          active.removeAttribute('aria-current')
+          current.setAttribute('aria-current', 'true')
+          active = current
+        }
+        function trouble() {
+          movie.controls = true
+          watch.hidden = true
+          fallback.hidden = false
+        }
+        function play(seconds, bringBack) {
+          if (movie.error) {
+            trouble()
+            return
+          }
+          watch.hidden = true
+          movie.controls = true
+          movie.currentTime = seconds
+          if (
+            bringBack ||
+            stage.getBoundingClientRect().top < 0 ||
+            stage.getBoundingClientRect().bottom > innerHeight
+          ) {
+            stage.scrollIntoView({ block: 'center', behavior: 'instant' })
+          }
+          if (bringBack) movie.focus({ preventScroll: true })
+          movie.play().catch((e) => {
+            if (e.name !== 'AbortError') trouble()
+          })
+        }
+        movie.addEventListener('error', trouble)
+        movie.addEventListener('playing', () => {
+          fallback.hidden = true
+          watch.hidden = true
+          movie.controls = true
+        })
+        for (const name of ['seeked', 'timeupdate', 'ended', 'loadedmetadata']) movie.addEventListener(name, setChapter)
+        if (movie.error || !movie.canPlayType('video/mp4')) {
+          trouble()
+          return
+        }
+        movie.controls = false
+        watch.hidden = false
+        watch.addEventListener('click', () => play(0, true))
+        movie.addEventListener('click', () => {
+          if (!watch.hidden) play(0, false)
+        })
+        for (const link of document.querySelectorAll('[data-seek]')) {
+          link.addEventListener('click', (e) => {
+            if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || movie.error) return
+            e.preventDefault()
+            play(Number(link.dataset.seek), link.classList.contains('line'))
+          })
+        }
+        window.addEventListener('pagehide', () => movie.pause())
+      })()
+    </script>
+  </body>
+</html>

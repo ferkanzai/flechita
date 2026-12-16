@@ -1,6 +1,6 @@
 # Using Easel
 
-[Quick start](../README.md) · [Connect an agent](#connect-an-agent) · [Viewer](#review-a-design) · [Files](#document-format) · [Import](#import-from-pendev) · [CLI](#command-line) · [MCP tools](#agent-tools)
+[Quick start](../README.md) · [Video tour](tour/) · [Connect an agent](#connect-an-agent) · [Viewer](#review-a-design) · [Files](#document-format) · [Import](#import-from-pendev) · [CLI](#command-line) · [MCP tools](#agent-tools)
 
 ## Install and update
 
@@ -91,6 +91,12 @@ checkout. All paths refer to that computer.
 Field notes.” After playing the sample, it should find **Share a sighting** and **From the website**.
 **Settings → Usage** shows recent sessions, tool calls, errors and timings.
 
+For a new project, try this request.
+
+> Ask me how inviting a teammate should work. Use my design tokens to prototype the invite
+> flow in Easel. Make the success and expired-link paths clickable. Check each screen for
+> layout issues and play the flow for me. Wait for my review before implementing it.
+
 ## Review a design
 
 Open a repository containing `design/<name>.easel`, open the package itself, or ask your
@@ -112,11 +118,57 @@ and **Esc** returns to the canvas. A flow can cross pages and change frame sizes
 The [Field notes manifest](../examples/sample.easel/manifest.json) names two starting points
 that share the same ending screens.
 
+### What the agent sees
+
+In the app, choose **Play sample → Done**. Click **Share sighting** on the
+[kingfisher screen](../examples/sample.easel/screens/app/note-detail-402.html) and open the
+inspector with **I**. In Play mode the same click follows the link. On the canvas it selects
+the button. Ask your agent to call `get_selection` and read back the element before editing.
+
+![The Easel canvas with Share sighting selected and its HTML in the inspector.](screenshot.png)
+
+The response includes the document path, screen, file and selection time. When a button
+is selected, it also includes the element’s name path, selector, text and markup. These
+are the identifiers from the [recorded example](tour/).
+
+| Value | Meaning | Use it to |
+| --- | --- | --- |
+| `ntd402` | Screen ID in the HTML header | Find the kingfisher entry even after a screen rename. |
+| `data-id="share-note"` | Button ID in the markup | Locate the exact element even when other buttons have the same text. |
+| `data-goto="shr402"` | Destination screen ID | Verify that the button still opens the [location choice](../examples/sample.easel/screens/app/share-402.html). |
+
+Ask for “Preview sharing options” as the new label and keep the link. Have the agent
+use the document returned by `get_selection`, especially when the checkout and your
+editable sample both contain the same IDs. The [comparison](compare.png) should show one
+changed area. Check `list_flows` and play the screen to verify the destination too.
+
+An element without a `data-id` can still have a selector. A whole-screen selection has
+no element markup. If an edit removes the selected element, select the replacement on
+the canvas before asking for another change.
+
+### Check a phone layout
+
+The sample uses the `iphone-17` frame at 402 × 874 points. Easel draws the status bar,
+Dynamic Island and home indicator. The **44-point navigation bar belongs to the HTML**
+and sits below the 62-point top inset. The 34-point bottom inset keeps controls clear
+of the home indicator. Use `pt-safe-top` and `pb-safe-bottom` or the CSS variables
+`--safe-top` and `--safe-bottom` so the layout follows the selected device.
+
+![Easel’s iPhone 17 frame with the Dynamic Island and the sample’s 44-point navigation bar labeled.](tour/iphone.webp)
+
+Ask for a `screenshot` of `ntd402` in light and dark mode. The report flags controls
+and text under the system areas and tap targets smaller than 44 × 44 points on iPhone
+or 48 × 48 dp on Pixel 9. In the film, a 32-point test button triggers a warning.
+The [sample](../examples/sample.easel) uses a 56-point button. These are HTML layout
+checks in a device frame. To try the prototype on a physical phone, use the web viewer.
+
 ### Review on a phone
 
 The phone web viewer lives at `/m`. It lists documents, screens, changes and flows.
 Swipe between screens, pinch or double-tap to zoom, and flip between **Before** and **Now**.
-For the sample alone, the [offline demo](index.html) needs no connection to your computer.
+For the sample alone, the [offline demo](index.html?raw=true) needs no connection to your computer.
+Choose **Done → Try the new label** to replay the edit locally. The offline file works
+without an MCP server and keeps no edits after you close it.
 
 The live server binds to loopback. **Anyone who can reach it can control the viewer and
 settings.** Only forward it to devices you trust. Never expose it publicly. For example,
@@ -222,6 +274,10 @@ Use `-d` with a package or its parent to select another one. The screenshot comm
 also accepts a path to an HTML screen or an element ID.
 
 ## Agent tools
+
+Easel exposes **31 MCP tools** over standard input and output. For the edit in the
+[walkthrough](tour/), the client reads `get_selection`, changes the label with
+`update_screen` and calls `compare_screen` to check the result.
 
 | Task | Tools |
 | --- | --- |

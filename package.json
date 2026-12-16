@@ -1,7 +1,7 @@
 {
   "name": "easel",
   "version": "0.1.0",
-  "description": "Review your coding agent’s HTML designs on a live canvas and click through the paths before you build.",
+  "description": "Review HTML prototypes on a live canvas. Show your coding agent the exact element over MCP, try the flow and review the edit in Git.",
   "author": "Fernando Carmona (https://github.com/ferkanzai)",
   "repository": "github:ferkanzai/easel",
   "homepage": "https://github.com/ferkanzai/easel#readme",

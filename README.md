@@ -1,16 +1,16 @@
 # Easel
 
-**Click through a feature before your coding agent builds it.**
+**Show your coding agent exactly what you mean.**
 
-Ask Claude Code, Codex or Cursor for a working mockup. Easel shows the screens on a live canvas.
-Try both paths, point at the button that feels wrong, then see exactly what your agent changed.
+Easel is a live canvas for HTML prototypes you keep in Git. Select a button and Claude Code,
+Codex or Cursor can read its screen ID, element ID and HTML through the Model Context
+Protocol (MCP). Ask for a change, try it in an iPhone frame and review the diff.
 
-The designs are HTML files in your repo. You can read the diff, switch branches and review a
-prototype before anyone touches the app.
+[Watch the 64-second tour (MP4)](docs/tour/Easel-walkthrough.mp4?raw=true) · [Try the offline demo](docs/index.html?raw=true) · [Get Easel](#get-easel) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md)
 
-[Try the offline demo](docs/index.html) · [Get Easel](#get-easel) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md)
+[![The selected Share sighting button and the HTML returned by get_selection. Screen ntd402 contains button share-note, which links to shr402.](docs/tour/selection.webp)](docs/tour/Easel-walkthrough.mp4?raw=true)
 
-![Easel showing three screens from a birding journal. The Share sighting button is selected and its HTML and ID appear in the inspector.](docs/screenshot.png)
+[27-second vertical cut (MP4)](docs/tour/Easel-portrait.mp4?raw=true) · [Chapters, captions and transcript](docs/tour/)
 
 ## Why I built it
 
@@ -23,23 +23,52 @@ I recognized the loop I’d built Easel for.
 
 Already have a `.pen` file? [Import it](docs/reference.md#import-from-pendev) and keep the original.
 
-## Try both paths
+## Try one edit
 
-In **Field notes**, you’ve spotted a kingfisher. Should a shared link reveal where it nests?
+In **Field notes**, you’ve spotted a kingfisher. Does **Share sighting** immediately tell
+people where it nests? The next screen lets you choose.
 
-1. Open **Common kingfisher** and click **Share sighting**.
-2. Choose **Hide location**. Check the preview for a place name or map.
-3. Click **Change choice** and **Include location**. Now readers can see North Pond.
+1. [Download the demo](docs/index.html?raw=true) and open the HTML file in a browser. If GitHub shows the source, choose **Download raw file**. It works offline without an account or agent.
+2. Open **Common kingfisher → Share sighting**. Choose **Hide location**, then **Change choice → Include location**. Only the second preview shows North Pond.
+3. Choose **Done** and **Try the new label**. Does **Preview sharing options** make the next step clearer? Both choices still work.
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/screenshot.png">
-  <img src="docs/flow.gif" alt="The Field notes prototype follows the same Share sighting button to two previews. One hides the location. The other shows North Pond and a map.">
+  <img src="docs/flow.gif" alt="The same Share sighting button leads to two previews. One hides the location. The other shows North Pond and a map.">
 </picture>
 
-Open the [demo file](docs/index.html) on GitHub, choose **Download raw file** and open the
-saved HTML in a browser. It works offline, with no account, agent or server.
-Press **H** to see clickable areas, **←** to go back and **R** to restart. Try **From the website**
-in the flow menu for a different starting point.
+In the demo, **H** shows clickable areas, **←** goes back and **R** restarts. The second
+label is a local preview. To make the edit with your own agent, [open the canvas](#try-it-with-your-agent).
+
+## Try it with your agent
+
+In the [desktop or browser app](#get-easel), open **Settings → Agents**, enable
+[your MCP client](docs/reference.md#connect-an-agent) and restart it. Choose **Play sample**,
+then **Done**. Select **Share sighting** on the kingfisher screen.
+
+![The live canvas with three journal screens. The inspector shows the selected button’s ID, selector and HTML.](docs/screenshot.png)
+
+Ask your agent for the edit from the tour.
+
+> Read my Easel selection. In that document, change just the button text to
+> “Preview sharing options”. Keep the link and show me what changed.
+
+[`get_selection`](docs/reference.md#what-the-agent-sees) identifies screen `ntd402` and
+the button `share-note`. The button links to screen `shr402`. Here’s the relevant markup
+before the edit.
+
+```html
+<button data-id="share-note" data-goto="shr402" data-transition="slide-up">Share sighting</button>
+```
+
+Open **Changes** to [compare both versions](docs/compare.png). Check that only the label
+changed. Close the comparison and press **P** on the selected screen to test the link again.
+
+## What else can you check?
+
+- **Phone layouts.** The [iPhone 17 example](docs/reference.md#check-a-phone-layout) places its navigation bar below the Dynamic Island. Easel checks safe areas, text clipping and tap targets. Pixel 9 frames are available too.
+- **Agent access.** Easel’s [31 MCP tools](docs/reference.md#agent-tools) let your agent read design tokens, reuse components, create screens, render screenshots, play flows and compare revisions.
+- **Changes across branches.** A [`.easel` document](examples/sample.easel) is a folder of HTML screens, CSS tokens, assets and a manifest. Commit it beside the feature. Compare local history, Git commits or worktree copies and restore an earlier screen.
 
 ## Get Easel
 
@@ -70,35 +99,6 @@ This plays a writable copy at `~/.easel/examples/field-notes.easel`. Changes sur
 Choose **Done** to explore the canvas. For the desktop window, run `bun src/cli.ts app` from
 the checkout. It installs or replaces the local app and uses this checkout. Windows builds
 need the .NET 10 SDK. [More install options and CLI commands](docs/reference.md)
-
-## Try it with your agent
-
-Open **Settings → Agents**, enable your client and restart it. Easel uses the Model Context
-Protocol (MCP) to share the screens, screenshots and your selection with the agent.
-[Manual setup and tool reference](docs/reference.md#connect-an-agent)
-
-In your project, try this prompt.
-
-> Ask me how inviting a teammate should work. Then use Easel to prototype the invite flow
-> with our design tokens. Make the success and expired-link paths clickable. Check each
-> screen for layout issues and play the flow for me. Wait for my review before implementing it.
-
-On the canvas, select a button and give the agent a precise edit.
-
-> Read my Easel selection. Change just that button to “Send invitation”. Keep its link
-> and show me the before and after.
-
-Open **Changes** to [compare both versions](docs/compare.png), highlight the changed area or
-restore the previous screen. Easel can compare local edits, Git commits and worktree copies.
-
-## What lives in Git
-
-A [`.easel` document](examples/sample.easel) is a folder with a manifest, shared CSS tokens
-and one HTML file per screen. A flow names its first screen. The links live in the markup.
-
-```html
-<button data-id="share-note" data-goto="shr402" data-transition="slide-up">Share sighting</button>
-```
 
 Read the [file format](docs/reference.md#document-format) or the [guide agents receive](GUIDE.md).
 Only open designs you trust. Screens can load external assets, and the local server has no

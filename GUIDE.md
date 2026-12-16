@@ -37,9 +37,11 @@ design/app.easel/
 4. **Show.** `open_viewer` with the screen to bring it up for the user, and say which file it is.
    Keep pages coherent: one flow or area per page (Onboarding, Checkout, Settings), so a big
    document stays easy to navigate.
-5. **"This" and "the selected one".** When the user points at something, call `get_selection`:
-   it returns the screen and the element they clicked in the viewer, with its markup and a
-   selector.
+5. **"This" and "the selected one".** When the user points at something, call `get_selection`.
+   Check the document, screen ID, element selector and markup. A screen can be selected
+   without an element. If the user asked for a label change, preserve the element’s
+   `data-id`, its `data-goto` destination and transition. Use `compare_screen` to check the
+   visible change. If the screen belongs to a flow, check the path with `list_flows`.
 
 ## Organising a document
 

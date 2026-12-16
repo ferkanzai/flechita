@@ -30,13 +30,17 @@ async function call(name: string, args = {}) {
   return (result.content as { text?: string }[]).map((part) => part.text).join('\n')
 }
 
-async function play(page: Page, website = false) {
+async function play(page: Page, start: 'journal' | 'website' | 'revised' = 'journal') {
   // A transition keeps the previous frame visible until the next one is ready.
   const current = page.frameLocator('.play-layer:only-child iframe')
   const click = async (button: string) => current.getByRole('button', { name: button }).click()
-  if (website) await click('Read the journal')
-  await click('Common kingfisher')
-  await click('Share sighting')
+  if (start === 'website') await click('Read the journal')
+  if (start !== 'revised') await click('Common kingfisher')
+  const label = start === 'revised' ? 'Preview sharing options' : 'Share sighting'
+  const share = current.getByRole('button', { name: label })
+  assert.equal(await share.getAttribute('data-id'), 'share-note')
+  assert.equal(await share.getAttribute('data-goto'), 'shr402')
+  await share.click()
   await click('Hide location')
   await current.getByRole('heading', { name: 'Location hidden' }).waitFor()
   assert.equal(await current.getByText(/North Pond/).count(), 0)
@@ -45,7 +49,8 @@ async function play(page: Page, website = false) {
   await current.getByRole('heading', { name: 'Location included' }).waitFor()
   await current.getByText(/North Pond/).waitFor()
   await page.getByRole('button', { name: 'Restart' }).click()
-  if (website) await current.getByRole('button', { name: 'Read the journal' }).waitFor()
+  if (start === 'website') await current.getByRole('button', { name: 'Read the journal' }).waitFor()
+  else if (start === 'revised') await share.waitFor()
   else await current.getByRole('heading', { name: 'Field notes' }).waitFor()
   await page.getByRole('button', { name: 'Done' }).click()
 }
@@ -72,7 +77,7 @@ try {
   await page.getByRole('button', { name: 'Play sample' }).click()
   await play(page)
   await page.getByRole('button', { name: 'From the website' }).click()
-  await play(page, true)
+  await play(page, 'website')
   console.log('Both flows reach both previews and restart from the right screen.')
 
   const dir = join(home, 'examples', 'field-notes.easel')
@@ -87,7 +92,10 @@ try {
   // Pick the Share sighting button on the zoomed-out canvas, as a reviewer would.
   await page.mouse.click(box.x + box.width / 2, box.y + box.height * 797 / 874)
   await page.locator('[data-act="copy-element-id"]').filter({ hasText: 'share-note' }).waitFor()
-  assert.match(await call('get_selection'), /id share-note/)
+  const before = await call('get_selection')
+  assert.match(before, /\(id ntd402\)/)
+  assert.match(before, /Element: <button> id share-note/)
+  assert.match(before, /data-goto="shr402"/)
   await page.mouse.move(0, 0)
   await picture(page, 'canvas')
   const source = await Bun.file(join(dir, 'screens/app/note-detail-402.html')).text()
@@ -100,7 +108,9 @@ try {
   await card.frameLocator('iframe').getByRole('button', { name: 'Preview sharing options' }).waitFor()
   await page.locator('.snippet').filter({ hasText: '>Preview sharing options</button>' }).waitFor()
   const selection = await (await refreshed).json()
-  assert.match(await call('get_selection'), /Text: Preview sharing options\b/)
+  const afterEdit = await call('get_selection')
+  assert.match(afterEdit, /Text: Preview sharing options\b/)
+  assert.equal(afterEdit.split('Markup:\n')[1], before.split('Markup:\n')[1]!.replace('>Share sighting<', '>Preview sharing options<'))
   // A delayed reload from a different selection must not override this one.
   const late = await fetch(origin + '/api/selection', {
     method: 'POST', body: JSON.stringify({ ...selection, refreshSelector: '[data-id="previous"]', element: null })
@@ -183,20 +193,38 @@ try {
   await offline.getByRole('button', { name: 'Hotspots' }).click()
   await frame.locator('[data-easel-overlay]').first().waitFor()
   await frame.getByRole('button', { name: 'Common kingfisher' }).press('Space')
-  await frame.getByRole('button', { name: 'Share sighting' }).waitFor()
+  const share = frame.getByRole('button', { name: 'Share sighting' })
+  await frame.locator('html[data-easel-ready]').waitFor()
+  // Measure inside the iframe, before Play mode scales the frame to fit the viewport.
+  const layout = await share.evaluate((button) => {
+    const nav = document.querySelector('main header')!.getBoundingClientRect()
+    const bounds = button.getBoundingClientRect()
+    return { top: nav.top, height: nav.height, target: bounds.height, below: innerHeight - bounds.bottom }
+  })
+  assert.equal(layout.top, 62)
+  assert.equal(layout.height, 44)
+  assert.equal(layout.target, 56)
+  assert(layout.below >= 34, 'Share button overlaps the bottom inset')
   await offline.getByRole('button', { name: /Back/ }).click()
   await frame.getByRole('heading', { name: 'Field notes' }).waitFor()
   assert(await frame.getByRole('img').evaluate((img) => (img as HTMLImageElement).naturalWidth > 0))
   await play(offline)
+  assert.deepEqual(await offline.locator('#review dd').allTextContents(), ['ntd402', 'share-note', 'shr402'])
+  await picture(offline, 'review')
+  await offline.getByRole('button', { name: 'Try the new label' }).press('Enter')
+  await play(offline, 'revised')
   await offline.getByRole('button', { name: 'Play again' }).click()
   await offline.getByRole('combobox', { name: 'Flow' }).selectOption({ label: 'From the website' })
-  await play(offline, true)
+  await play(offline, 'website')
   await offline.setViewportSize({ width: 375, height: 812 })
+  await picture(offline, 'review-phone')
+  await offline.getByRole('button', { name: 'Try the new label' }).click()
+  await play(offline, 'revised')
   await offline.getByRole('button', { name: 'Play again' }).click()
   await play(offline)
   await offline.close()
   assert.deepEqual(errors, [])
-  console.log('Verified both flows, selection, MCP editing, version comparison, reopening and phone playback.')
+  console.log('Verified both flows, MCP selection and edit, comparison, iPhone layout and offline replay with both labels.')
 } finally {
   await client.close()
   await browser.close()

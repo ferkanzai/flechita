@@ -1,0 +1,73 @@
+WEBVTT
+
+00:00:00.200 --> 00:00:03.210
+How do you tell your coding agent which button you mean?
+
+00:00:03.390 --> 00:00:05.250
+In Easel, you just point.
+
+00:00:05.480 --> 00:00:08.360
+Your agent gets the screen ID, the button ID,
+
+00:00:08.400 --> 00:00:10.380
+and the exact HTML.
+
+00:00:10.730 --> 00:00:14.610
+That’s one of 31 tools in Easel’s MCP server.
+
+00:00:14.850 --> 00:00:17.130
+Claude Code, Codex and Cursor
+
+00:00:17.140 --> 00:00:18.990
+can read your design tokens
+
+00:00:19.000 --> 00:00:21.100
+and build screens on a live canvas.
+
+00:00:21.370 --> 00:00:23.010
+Here’s an iPhone layout.
+
+00:00:23.070 --> 00:00:26.650
+The navigation bar sits just below the Dynamic Island.
+
+00:00:26.950 --> 00:00:28.590
+Easel checks the safe areas
+
+00:00:28.600 --> 00:00:31.610
+and flags buttons that are too small to tap.
+
+00:00:32.060 --> 00:00:34.600
+Now, what happens when you tap “Share sighting”?
+
+00:00:34.720 --> 00:00:36.520
+Did you just reveal the nest?
+
+00:00:36.720 --> 00:00:39.990
+You can leave the location out, or show it on a map.
+
+00:00:40.250 --> 00:00:43.040
+Let’s make that choice clear before anyone taps.
+
+00:00:43.350 --> 00:00:46.130
+Rename this button to “Preview sharing options.”
+
+00:00:46.160 --> 00:00:47.670
+Keep the link.
+
+00:00:47.890 --> 00:00:49.410
+Compare the two versions.
+
+00:00:49.450 --> 00:00:51.150
+Just the label changed.
+
+00:00:51.340 --> 00:00:53.790
+The button still takes you to the same screen.
+
+00:00:54.040 --> 00:00:56.480
+It’s all HTML and CSS.
+
+00:00:56.620 --> 00:00:59.430
+Commit the design right alongside your code.
+
+00:01:00.070 --> 00:01:02.940
+Easel. Built by Fernando Carmona.

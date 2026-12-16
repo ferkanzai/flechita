@@ -254,7 +254,7 @@ function renderHome() {
       <div class="home-head">
         <div>
           <h1>${recents.length ? 'Recent' : 'Welcome to Easel'}</h1>
-          <p>Your agent writes HTML screens. Review them on the canvas and click through the flow.</p>
+          <p>Select an element on the canvas to show your coding agent exactly what to change.</p>
         </div>
         <div class="home-actions">
           ${recents.length ? '<button class="btn" data-act="sample">Play sample</button>' : ''}
@@ -269,8 +269,8 @@ function renderHome() {
               <img src="/_easel/kingfisher.webp" alt="Illustration of the kingfisher from Field notes">
               <div>
                 <h2>Try Field notes</h2>
-                <p>Open the kingfisher entry, choose <strong>Share sighting</strong> and see what changes when you hide the location.</p>
-                <p>Easel saves a local copy for you to explore. Nothing is shared.</p>
+                <p>Does <strong>Share sighting</strong> reveal the bird’s location? Play the sample to try both choices.</p>
+                <p>On the canvas, select that button to see the ID and HTML your agent can read. Edits stay in your local copy.</p>
                 <div class="home-actions">
                   <button class="btn primary" data-act="sample">Play sample</button>
                   <button class="btn" data-act="canvas">Open on canvas</button>

@@ -1,18 +1,19 @@
 # Easel roadmap
 
-Easel helps people decide how a feature should work before they ask an agent to implement it.
+Easel lets a reviewer point at an HTML element, show a coding agent exactly what to
+change and test the result. The [video tour](docs/tour/) follows one button through an edit.
 The next priorities are easier installation and better feedback while reviewing a path.
 The order below is a proposal. Dates depend on testing and contributor interest.
 
 ## Available in the current source
 
-- [x] Review HTML screens on a live canvas, select an element and share it with an MCP agent.
+- [x] Select an element on the canvas and let an agent read its screen ID, selector and HTML through [MCP](docs/reference.md#what-the-agent-sees).
 - [x] Play named flows, follow alternate paths, go back, restart and highlight clickable elements.
 - [x] Compare revisions from local history, Git and worktrees. Restore an earlier screen.
-- [x] Render web and phone designs with shared tokens, themes, icons and layout checks.
+- [x] Render web, iPhone and Pixel designs with shared tokens, themes and icons. [Check safe areas and tap targets](docs/reference.md#check-a-phone-layout).
 - [x] Import a Pen.dev design and keep the original file.
 - [x] Build standalone macOS and Windows previews. Review from a phone using the [web viewer](docs/reference.md#review-on-a-phone).
-- [x] Try [Field notes](docs/index.html) in a single HTML file without an agent.
+- [x] Try both sharing paths and a revised button label in [one offline HTML file](docs/index.html?raw=true) without an agent.
 
 The [release list](https://github.com/ferkanzai/easel/releases) shows which builds are already packaged for download.
 

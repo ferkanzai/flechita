@@ -12,28 +12,38 @@ const notes: Record<string, [number, string, string]> = {
   nts402: [1, 'Open the journal entry.', 'Click the kingfisher to see the sighting. You’re trying a real HTML prototype in Easel.'],
   ntd402: [2, 'Share the sighting.', 'Click “Share sighting” at the bottom of the entry. What should the link reveal?'],
   shr402: [3, 'One choice, two paths.', 'Hide the location or include it. Try both to check what a reader would see.'],
-  hid402: [4, 'The map stays private.', 'Only the illustration and notes appear in the preview. Click “Change choice” and try including the location.'],
-  loc402: [4, 'The map is visible.', 'Readers can see North Pond. Click “Change choice” to see how the private preview differs.']
+  hid402: [4, 'The map stays private.', 'Choose “Change choice” to include the map, or “Done” to try a clearer label for the share button.'],
+  loc402: [4, 'The map is visible.', 'Readers can see North Pond. Choose “Change choice” to hide it, or “Done” to try a clearer button label.']
 }
+const entry = detail.screens.find((s) => s.id === 'ntd402')!
+const revisedNote: [number, string, string] = [
+  2, 'New label, same link.', 'Choose “Preview sharing options”. You still get to decide whether to include a map.'
+]
 const step = document.getElementById('step')!
 const title = document.querySelector('h1')!
 const guide = document.getElementById('guide')!
-const again = document.getElementById('again')!
+const review = document.getElementById('review')!
 const start = [step.textContent, title.textContent, guide.textContent] as const
 
-function play() {
-  again.hidden = true
+function play(revised = false) {
+  review.hidden = true
   document.body.classList.add('running')
   openPlay({
     doc: detail.id, detail, theme: {},
+    file: revised ? entry.file : undefined,
     srcdoc(file) {
       const current = detail.screens.find((screen) => screen.file === file)!
-      const [n, heading, hint] = notes[current.id]!
+      const showEdit = revised && file === entry.file
+      const [n, heading, hint] = showEdit ? revisedNote : notes[current.id]!
       step.textContent = `Field notes  /  0${n} of 04`
       title.textContent = heading
       guide.textContent = hint
       document.querySelectorAll('#steps i').forEach((el, i) => el.classList.toggle('filled', i < n))
-      return html[file]!.replace(/src="([^"]+)"/g, (_, key) => {
+      // Preview the same one-line edit as the tour. Keep the original available for replay.
+      const source = showEdit
+        ? html[file]!.replace('>Share sighting</button>', '>Preview sharing options</button>')
+        : html[file]!
+      return source.replace(/src="([^"]+)"/g, (_, key) => {
         if (!files[key]) throw new Error(`Missing demo asset: ${key}`)
         return `src="${files[key]}"`
       })
@@ -43,10 +53,11 @@ function play() {
       step.textContent = start[0]
       title.textContent = start[1]
       guide.textContent = start[2]
-      again.hidden = false
-      again.focus()
+      review.hidden = false
+      title.focus()
     }
   })
 }
-again.addEventListener('click', play)
+document.getElementById('again')!.addEventListener('click', () => play())
+document.getElementById('revised')!.addEventListener('click', () => play(true))
 play()

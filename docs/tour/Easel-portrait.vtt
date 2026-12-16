@@ -1,0 +1,41 @@
+WEBVTT
+
+00:00:00.210 --> 00:00:01.910
+How do you tell your coding agent
+
+00:00:01.920 --> 00:00:03.310
+which button you mean?
+
+00:00:03.430 --> 00:00:05.230
+In Easel, you just point.
+
+00:00:05.510 --> 00:00:07.270
+Your agent gets the screen ID,
+
+00:00:07.310 --> 00:00:08.480
+the button ID,
+
+00:00:08.510 --> 00:00:10.430
+and the exact HTML.
+
+00:00:10.740 --> 00:00:12.410
+That’s one of 31 tools
+
+00:00:12.420 --> 00:00:14.610
+in Easel’s MCP server.
+
+00:00:14.860 --> 00:00:17.640
+Rename this button to
+“Preview sharing options.”
+
+00:00:17.700 --> 00:00:18.820
+Keep the link.
+
+00:00:18.900 --> 00:00:20.420
+Compare the two versions.
+
+00:00:20.480 --> 00:00:22.140
+Just the label changed.
+
+00:00:22.420 --> 00:00:25.390
+Easel. Built by Fernando Carmona.

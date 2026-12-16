@@ -5,7 +5,8 @@ import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 import '../build-demo'
 
-const output = join(import.meta.dir, '../../build/launch')
+// Keep silent captures separate from the scored and narrated launch exports.
+const output = join(import.meta.dir, '../../build/demo')
 mkdirSync(output, { recursive: true })
 const frames = mkdtempSync(join(output, 'frames-'))
 const browser = await chromium.launch()

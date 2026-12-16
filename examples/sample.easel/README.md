@@ -1,11 +1,16 @@
 # Field notes
 
-A six-screen birding journal for trying Easel. Run `bun run demo` from the repository root
-to play an editable copy. You can also [download the standalone HTML](../../docs/index.html)
-and open it in your browser.
+Field notes is a six-screen birding journal. Try the same edit as the [video tour](../../docs/tour/).
+Does **Share sighting** send the location immediately, or let you choose first?
 
-Try sharing the same entry twice. A reader should see the pond only when you explicitly
-include the location. The entire interaction is a prototype. No link is sent.
+- **Without an agent**, [download the standalone HTML](../../docs/index.html?raw=true) and
+  open it in a browser. Try both paths. Choose **Done → Try the new label** for a local
+  preview of the same button with clearer wording.
+- **With an agent**, run `bun run demo` from the repository root or choose **Play sample**
+  in Easel. Choose **Done** to return to the canvas. The app keeps a writable copy at
+  `~/.easel/examples/field-notes.easel`.
+
+The shared preview shows North Pond only when you include the location. Nothing is sent.
 
 | Screen | Click | Where it goes |
 | --- | --- | --- |
@@ -16,15 +21,26 @@ include the location. The entire interaction is a prototype. No link is sent.
 | [Location choice](screens/app/share-402.html) | Include location | [Preview with a map](screens/previews/included-402.html) |
 | Either preview | Change choice | The previous screen |
 
-## How to change it
+## Make the edit from the film
 
-The [manifest](manifest.json) names the starting points and the [tokens](tokens.css) define
-the light and dark themes. Search for `data-id="share-note"` to find the journal's share
-button. Its `data-goto="shr402"` links to the ID in the header of the choice screen.
-Both previews use `data-goto="back"`, so the reader can try the other path.
+On the canvas, select **Share sighting** on the kingfisher entry. Ask your agent to
+read `get_selection`, change only the label to **Preview sharing options** and show
+the comparison. Check the document path first if you have multiple copies open.
+
+1. The [entry](screens/app/note-detail-402.html) has screen ID `ntd402`. Its button has
+   `data-id="share-note"` and links to `shr402` with `data-goto`.
+2. The [comparison](../../docs/compare.png) should show one changed area. Both the old
+   and new labels open the [location choice](screens/app/share-402.html).
+3. Use `screenshot` to check both [themes](tokens.css) in the [iPhone frame](../../docs/reference.md#check-a-phone-layout).
+   The HTML supplies the navigation bar. Easel draws the system areas.
+
+The [manifest](manifest.json) names two starting points. Both previews use
+`data-goto="back"` so you can change your choice.
 
 Try asking your agent to add a third choice that shows the region without a precise pin.
 Ask it to run `list_flows`, check both starting points and play the result.
+
+## Artwork
 
 The [kingfisher illustration](assets/kingfisher.webp) was generated for this example with
 OpenAI's image generation tool. [North Pond](assets/pond.svg) is a fictional map drawn in SVG.

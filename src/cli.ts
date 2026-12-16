@@ -6,12 +6,12 @@ import { parseArgs } from 'node:util'
 
 import { DEFAULT_PORT, EXTENSION, findDocuments, findElement, findScreen, initProject, isDocument, listPages, listScreens, registerProject, type Project, type Screen } from './project'
 
-const HELP = `easel: designs your agents make, as files, on a canvas you review.
+const HELP = `Easel — Review HTML prototypes and show your coding agent exactly what to change.
 
 Usage:
-  easel demo                    Play the Field notes sample and keep a local copy
+  easel demo                    Play a local copy of Field notes. Choose Done for the canvas
   easel open [path | screen]    Open a .easel document (or the one in this repository) in the viewer
-  easel import <file.pen>       Convert a pen.dev file into <name>.easel next to it (--name <name>)
+  easel import <file.pen>       Convert a Pen.dev file into <name>.easel next to it (--name <name>)
   easel init                    Create design/<name>.easel here (--name <name>)
   easel list                    List the pages and screens of this repository's document
   easel screenshot <screen>     Save a PNG (-o <file>, --theme mode:dark, --scale 2). <screen> is a file,
