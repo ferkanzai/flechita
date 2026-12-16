@@ -17,9 +17,9 @@ const html: Record<string, string> = {}
 // Only the checked-in sample has this deliberately small set of dependencies.
 for (const screen of screens) {
   html[screen.file] = renderScreenHtml(project, screen, { tokensCss })
-    .replace('<html ', '<html data-easel-play ')
+    .replace('<html ', '<html data-flechita-play ')
     .replace(/<base [^>]+>\s*<link [^>]+fonts\.css">/, '')
-    .replace(/src="\/_easel\/(tailwind|runtime)\.js\?v=[^"]+"/g, 'src="$1.js"')
+    .replace(/src="\/_flechita\/(tailwind|runtime)\.js\?v=[^"]+"/g, 'src="$1.js"')
 }
 
 const model = {
@@ -42,7 +42,7 @@ const player = await Bun.build({
 })
 if (!player.success) throw new AggregateError(player.logs, 'Could not bundle Play mode')
 const notices = await Promise.all(['LICENSE', 'node_modules/@tailwindcss/browser/LICENSE', 'node_modules/lucide-static/LICENSE'].map(text))
-const icon = (await text('src/viewer/index.html')).match(/<link rel="icon" href="([^"]+)"/)![1]!
+const icon = await data(join(root, 'src/viewer/flechita.svg'), 'image/svg+xml')
 const styles = await text('src/viewer/play.css') + '\n' + await text('scripts/demo/style.css')
 const playerCode = (await player.outputs[0]!.text()).replaceAll('</script', '<\\/script')
 const source = (await text('scripts/demo/index.html'))
@@ -50,8 +50,8 @@ const source = (await text('scripts/demo/index.html'))
   .replace('{{styles}}', () => styles)
   .replace('{{model}}', () => JSON.stringify(model).replaceAll('<', '\\u003c'))
   .replace('{{player}}', () => playerCode)
-  + '\n<!-- Easel, Tailwind CSS and Lucide licenses\n' + notices.join('\n') + '-->\n'
-const dest = join(root, 'build/release/Easel-demo.html')
+  + '\n<!-- Flechita, Tailwind CSS and Lucide licenses\n' + notices.join('\n') + '-->\n'
+const dest = join(root, 'build/release/Flechita-demo.html')
 await Bun.write(dest, source)
-await Bun.write(dest + '.sha256', createHash('sha256').update(source).digest('hex') + '  Easel-demo.html\n')
+await Bun.write(dest + '.sha256', createHash('sha256').update(source).digest('hex') + '  Flechita-demo.html\n')
 console.log(`Built ${dest} (${Math.round(Buffer.byteLength(source) / 1024)} KiB)`)

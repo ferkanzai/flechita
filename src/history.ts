@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { join } from 'node:path'
 
 import { recordDocument } from './cache'
-import { EASEL_HOME, listScreens, parseScreen, screensDir, writeScreen, type Project, type Screen } from './project'
+import { FLECHITA_HOME, listScreens, parseScreen, screensDir, writeScreen, type Project, type Screen } from './project'
 
 export interface Version {
   /** `local:<ms>` (a snapshot), `git:<rev>` (a revision, e.g. `HEAD` or `<sha>^`). */
@@ -102,7 +102,7 @@ function gitLog(project: Project, root: string, count = 40): Commit[] {
 // Local history
 
 function historyDir(project: Project, file: string) {
-  return join(EASEL_HOME, 'cache', project.id, 'history', encodeURIComponent(file))
+  return join(FLECHITA_HOME, 'cache', project.id, 'history', encodeURIComponent(file))
 }
 
 /** Keeps `content` as the version of `file` that was current until now. */

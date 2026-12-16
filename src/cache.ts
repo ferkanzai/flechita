@@ -1,5 +1,5 @@
 /**
- * easel's cache (~/.easel/cache): one folder per document, named by its id, plus shared folders
+ * Flechita's cache (~/.flechita/cache): one folder per document, named by its id, plus shared folders
  * (fonts, SF Symbols, the compiled helper). A document's folder holds
  *   thumbs/       screen thumbnails: regenerated on demand, safe to clear
  *   sizes.json    measured sizes of screens that fit their content: cheap to rebuild
@@ -16,13 +16,13 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statfsS
 import { lstat, readdir, readlink, rmdir, unlink } from 'node:fs/promises'
 import { basename, dirname, join, resolve, sep } from 'node:path'
 
-import { EASEL_HOME, isDocument, loadProject, projectId, recentEntries, type Project } from './project'
+import { documentName, FLECHITA_HOME, isDocument, loadProject, projectId, recentEntries, type Project } from './project'
 import { documentActivity } from './usage'
 
-export const CACHE_DIR = join(EASEL_HOME, 'cache')
+export const CACHE_DIR = join(FLECHITA_HOME, 'cache')
 const DOC_FOLDER = /^[0-9a-f]{10}$/
 const DOC_INFO = 'document.json'
-const SETTINGS = join(EASEL_HOME, 'settings.json')
+const SETTINGS = join(FLECHITA_HOME, 'settings.json')
 const DAY = 86_400_000
 
 export const DEFAULT_LIMIT = 2_000_000_000
@@ -66,7 +66,7 @@ export function setCacheLimit(bytes: number | null) {
     settings = JSON.parse(readFileSync(SETTINGS, 'utf8'))
   } catch {}
   settings.cacheLimit = bytes && bytes > 0 ? Math.round(bytes) : null
-  mkdirSync(EASEL_HOME, { recursive: true })
+  mkdirSync(FLECHITA_HOME, { recursive: true })
   writeFileSync(SETTINGS, JSON.stringify(settings, null, 2) + '\n')
 }
 
@@ -139,7 +139,7 @@ export interface DocumentCache {
   exists: boolean | null
   /** Open in a viewer now. */
   open: boolean
-  /** Last opened or used, as far as easel knows. */
+  /** Last opened or used, as far as Flechita knows. */
   lastUsed: number | null
   thumbs: { bytes: number; files: number }
   sizes: number
@@ -177,7 +177,7 @@ interface Known {
   lastUsed: number
 }
 
-/** Every document easel can name: recents (even gone ones), agents' tool calls, and the folders' own notes. */
+/** Every document Flechita can name: recents (even gone ones), agents' tool calls, and the folders' own notes. */
 function knownDocuments(ids: string[]): Map<string, Known> {
   const known = new Map<string, Known>()
   const note = (path: string, at: number, name?: string) => {
@@ -272,7 +272,7 @@ export async function cacheStatus(ctx: CacheContext = NONE): Promise<CacheStatus
       const lastUsed = Math.max(k?.lastUsed ?? 0, touchedAt) || null
       return {
         id,
-        name: name ?? (k ? basename(k.path).replace(/\.easel$/, '') : 'Unknown document'),
+        name: name ?? (k ? documentName(k.path) : 'Unknown document'),
         path: k?.path ?? null,
         exists,
         open: ctx.open.has(id),
@@ -294,7 +294,7 @@ export async function cacheStatus(ctx: CacheContext = NONE): Promise<CacheStatus
   const shared = await Promise.all(sharedNames.map(async (name) => ({ name, bytes: (await measure(join(CACHE_DIR, name))).bytes })))
   let disk: CacheStatus['disk'] = null
   try {
-    const s = statfsSync(existsSync(CACHE_DIR) ? CACHE_DIR : EASEL_HOME)
+    const s = statfsSync(existsSync(CACHE_DIR) ? CACHE_DIR : FLECHITA_HOME)
     disk = { free: s.bavail * s.bsize, size: s.blocks * s.bsize }
   } catch {}
   return {

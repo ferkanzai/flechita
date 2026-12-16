@@ -1,15 +1,16 @@
-// Easel.app: a native window around the easel viewer, using the system WebKit. The standalone app includes
+// Flechita.app: a native window around the flechita viewer, using the system WebKit. The standalone app includes
 // a separate headless browser for screenshots. Its local server can optionally run at login.
 import Cocoa
 import UniformTypeIdentifiers
 import WebKit
 
 let info = Bundle.main.infoDictionary ?? [:]
-let port = Int(ProcessInfo.processInfo.environment["EASEL_PORT"] ?? info["EaselPort"] as? String ?? "") ?? 4777
+let environment = ProcessInfo.processInfo.environment
+let port = Int(environment["FLECHITA_PORT"] ?? environment["EASEL_PORT"] ?? info["FlechitaPort"] as? String ?? "") ?? 4777
 let serverURL = URL(string: "http://127.0.0.1:\(port)")!
 let runtime = Bundle.main.resourceURL!.appendingPathComponent("runtime")
-let bunPath = info["EaselBun"] as? String ?? runtime.appendingPathComponent("bun").path
-let cliPath = info["EaselCLI"] as? String ?? runtime.appendingPathComponent("src/cli.ts").path
+let bunPath = info["FlechitaBun"] as? String ?? runtime.appendingPathComponent("bun").path
+let cliPath = info["FlechitaCLI"] as? String ?? runtime.appendingPathComponent("src/cli.ts").path
 let smoke = CommandLine.arguments.contains("--smoke")
 
 /// A key the page did not use (an arrow with nothing to scroll, a letter outside a text field)
@@ -34,7 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
   func applicationDidFinishLaunching(_ notification: Notification) {
     buildMenu()
     buildWindow()
-    showMessage("Starting easel…")
+    showMessage("Starting Flechita…")
     Task { await connect() }
   }
 
@@ -50,7 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
   func buildWindow() {
     let config = WKWebViewConfiguration()
     config.preferences.setValue(true, forKey: "developerExtrasEnabled")
-    config.userContentController.add(self, name: "easel")
+    config.userContentController.add(self, name: "flechita")
     config.websiteDataStore = .default()
     webView = WKWebView(frame: .zero, configuration: config)
     webView.navigationDelegate = self
@@ -65,12 +66,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
       backing: .buffered,
       defer: false
     )
-    window.title = "Easel"
+    window.title = "Flechita"
     window.minSize = NSSize(width: 720, height: 480)
     window.backgroundColor = NSColor(calibratedRed: 0.925, green: 0.925, blue: 0.918, alpha: 1)
     window.contentView = webView
     window.center()
-    window.setFrameAutosaveName("EaselMain")
+    window.setFrameAutosaveName("FlechitaMain")
     window.tabbingMode = .disallowed
     // Closing only hides it: the Dock icon brings the same window back.
     window.isReleasedWhenClosed = false
@@ -78,7 +79,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     titleObservation = webView.observe(\.title, options: [.new]) { [weak self] view, _ in
       MainActor.assumeIsolated {
         let title = view.title ?? ""
-        self?.window.title = title.isEmpty ? "Easel" : title.replacingOccurrences(of: " · easel", with: "")
+        self?.window.title = title.isEmpty ? "Flechita" : title.replacingOccurrences(of: " · Flechita", with: "")
       }
     }
   }
@@ -103,7 +104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         process.currentDirectoryURL = URL(fileURLWithPath: cliPath).deletingLastPathComponent()
         process.arguments = [cliPath, "start-server"]
         var env = ProcessInfo.processInfo.environment
-        env["EASEL_PORT"] = String(port)
+        env["FLECHITA_PORT"] = String(port)
         process.environment = env
         try process.run()
         process.waitUntilExit()
@@ -116,7 +117,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
       for url in opens { await open(path: url.path) }
     } catch {
       if smoke { exit(1) }
-      showMessage("Easel could not start. Check ~/.easel/server.log and press ⌘R to retry.")
+      showMessage("Flechita could not start. Check ~/.flechita/server.log and press ⌘R to retry.")
     }
   }
 
@@ -126,7 +127,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     request.setValue("application/json", forHTTPHeaderField: "content-type")
     request.httpBody = try? JSONSerialization.data(withJSONObject: body)
     guard let (data, response) = try? await URLSession.shared.data(for: request) else {
-      return (0, ["error": "The easel server is not reachable."])
+      return (0, ["error": "The Flechita server is not reachable."])
     }
     let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
     return ((response as? HTTPURLResponse)?.statusCode ?? 0, json)
@@ -134,7 +135,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
   func show(projectId: String) {
     // The viewer may still be loading; retry until its hook exists.
-    let js = "window.easelShow ? (window.easelShow('\(projectId)'), true) : false"
+    let js = "window.flechitaShow ? (window.flechitaShow('\(projectId)'), true) : false"
     Task { @MainActor in
       for _ in 0..<40 {
         let done = (try? await webView.evaluateJavaScript(js)) as? Bool ?? false
@@ -188,11 +189,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     panel.canChooseFiles = true
     panel.treatsFilePackagesAsDirectories = false
     var types: [UTType] = [.folder]
-    if let easel = UTType("dev.easel.document") { types.insert(easel, at: 0) }
+    if let legacy = UTType("dev.easel.document") { types.insert(legacy, at: 0) }
+    if let flechita = UTType("dev.flechita.document") { types.insert(flechita, at: 0) }
     if let pen = UTType(filenameExtension: "pen") { types.append(pen) }
     panel.allowedContentTypes = types
     panel.prompt = "Open"
-    panel.message = "Choose a .easel document, or a repository that has one."
+    panel.message = "Choose a .flechita document, or a repository that has one."
     panel.beginSheetModal(for: window) { response in
       guard response == .OK, let url = panel.url else { return }
       Task { @MainActor in await self.open(path: url.path) }
@@ -216,12 +218,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
     let pens = json["pens"] as? [String] ?? []
     let a = NSAlert()
-    a.messageText = "No easel document in “\(url.lastPathComponent)”"
+    a.messageText = "No Flechita document in “\(url.lastPathComponent)”"
     if let pen = pens.first {
       a.informativeText = "It has a pen.dev file, \((pen as NSString).lastPathComponent). Import it, or start an empty design folder."
       a.addButton(withTitle: "Import \((pen as NSString).lastPathComponent)")
     } else {
-      a.informativeText = "Create one there (design/\(url.lastPathComponent).easel)? Agents can then design into it."
+      a.informativeText = "Create one there (design/\(url.lastPathComponent).flechita)? Agents can then design into it."
     }
     a.addButton(withTitle: "Create Document")
     a.addButton(withTitle: "Cancel")
@@ -242,7 +244,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     panel.canChooseDirectories = false
     if let pen = UTType(filenameExtension: "pen") { panel.allowedContentTypes = [pen] }
     panel.prompt = "Import"
-    panel.message = "Choose a pen.dev file. It becomes a .easel document next to it."
+    panel.message = "Choose a pen.dev file. It becomes a .flechita document next to it."
     panel.beginSheetModal(for: window) { response in
       guard response == .OK, let url = panel.url else { return }
       Task { @MainActor in await self.importPen(path: url.path) }
@@ -259,7 +261,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
   }
 
   @objc func openSettings(_ sender: Any?) {
-    webView.evaluateJavaScript("window.easelSettings && window.easelSettings()", completionHandler: nil)
+    webView.evaluateJavaScript("window.flechitaSettings && window.flechitaSettings()", completionHandler: nil)
   }
 
   /** ⌘W: closes what is open in the viewer (a dialog, a comparison, a document tab); on the home screen, the window. */
@@ -268,7 +270,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
       NSApp.keyWindow?.performClose(sender)
       return
     }
-    webView.evaluateJavaScript("window.easelClose ? window.easelClose() : false") { [weak self] result, _ in
+    webView.evaluateJavaScript("window.flechitaClose ? window.flechitaClose() : false") { [weak self] result, _ in
       MainActor.assumeIsolated {
         if (result as? Bool) != true { self?.window.performClose(sender) }
       }
@@ -301,7 +303,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
   }
 
   func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor @Sendable () -> Void) {
-    alert("Easel", message)
+    alert("Flechita", message)
     completionHandler()
   }
 
@@ -310,7 +312,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
   }
 
   func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-    showMessage("Lost the easel server. Reconnecting…")
+    showMessage("Lost the Flechita server. Reconnecting…")
     Task {
       try? await Task.sleep(nanoseconds: 1_000_000_000)
       await connect()
@@ -327,17 +329,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     let main = NSMenu()
 
     let app = NSMenu()
-    app.addItem(withTitle: "About Easel", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+    app.addItem(withTitle: "About Flechita", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
     app.addItem(.separator())
     app.addItem(withTitle: "Settings…", action: #selector(openSettings(_:)), keyEquivalent: ",")
     app.addItem(.separator())
-    app.addItem(withTitle: "Hide Easel", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+    app.addItem(withTitle: "Hide Flechita", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
     let others = app.addItem(withTitle: "Hide Others", action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h")
     others.keyEquivalentModifierMask = [.command, .option]
     app.addItem(withTitle: "Show All", action: #selector(NSApplication.unhideAllApplications(_:)), keyEquivalent: "")
     app.addItem(.separator())
-    app.addItem(withTitle: "Quit Easel", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-    main.addItem(submenu: app, title: "Easel")
+    app.addItem(withTitle: "Quit Flechita", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+    main.addItem(submenu: app, title: "Flechita")
 
     let file = NSMenu(title: "File")
     file.addItem(withTitle: "Open…", action: #selector(openDocument(_:)), keyEquivalent: "o")

@@ -4,7 +4,7 @@ WEBVTT
 How do you tell your coding agent which button you mean?
 
 00:00:03.390 --> 00:00:05.250
-In Easel, you just point.
+In Flechita, you just point.
 
 00:00:05.480 --> 00:00:08.360
 Your agent gets the screen ID, the button ID,
@@ -13,7 +13,7 @@ Your agent gets the screen ID, the button ID,
 and the exact HTML.
 
 00:00:10.730 --> 00:00:14.610
-That’s one of 31 tools in Easel’s MCP server.
+That’s one of 31 tools in Flechita’s MCP server.
 
 00:00:14.850 --> 00:00:17.130
 Claude Code, Codex and Cursor
@@ -31,7 +31,7 @@ Here’s an iPhone layout.
 The navigation bar sits just below the Dynamic Island.
 
 00:00:26.950 --> 00:00:28.590
-Easel checks the safe areas
+Flechita checks the safe areas
 
 00:00:28.600 --> 00:00:31.610
 and flags buttons that are too small to tap.
@@ -70,4 +70,4 @@ It’s all HTML and CSS.
 Commit the design right alongside your code.
 
 00:01:00.070 --> 00:01:02.940
-Easel. Built by Fernando Carmona.
+Flechita. Built by Fernando Carmona.

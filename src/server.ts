@@ -1,5 +1,5 @@
 /**
- * The easel server: the viewer, screens rendered as pages, thumbnails kept ready in the
+ * The Flechita server: the viewer, screens rendered as pages, thumbnails kept ready in the
  * background, live updates, change history, and the selection the MCP tools read.
  */
 import { createHash } from 'node:crypto'
@@ -36,7 +36,9 @@ import {
   canonical,
   CODE_VERSION,
   DEFAULT_PORT,
-  EASEL_HOME,
+  FLECHITA_HOME,
+  SERVER_ID,
+  hasDocumentExtension,
   findDocuments,
   elementIn,
   findScreen,
@@ -299,7 +301,7 @@ const warmed = new Map<string, string>()
 
 /** Queues thumbnails of every screen of a document that has none yet. */
 function warm(project: Project, origin: string) {
-  if (process.env.EASEL_WARM === '0') return
+  if ((process.env.FLECHITA_WARM ?? process.env.EASEL_WARM) === '0') return
   const stamp = `${tokensStamp(project)}:${listScreens(project).reduce((a, s) => Math.max(a, s.mtime), 0)}`
   if (warmed.get(project.id) === stamp) return
   warmed.set(project.id, stamp)
@@ -321,7 +323,7 @@ function warm(project: Project, origin: string) {
 
 /**
  * Removes thumbnails of a document's screens that are no longer current (older edits, older
- * tokens, screens that are gone), left by easel versions that kept every one. Versions' thumbnails
+ * tokens, screens that are gone), left by Flechita versions that kept every one. Versions' thumbnails
  * stay: the size limit evicts those when they go unused.
  */
 function sweepStale(project: Project) {
@@ -347,7 +349,7 @@ function sweepStale(project: Project) {
       removed++
     } catch {}
   }
-  if (removed) console.log(`easel: removed ${removed} old thumbnail${removed === 1 ? '' : 's'} of ${project.config.name}`)
+  if (removed) console.log(`flechita: removed ${removed} old thumbnail${removed === 1 ? '' : 's'} of ${project.config.name}`)
 }
 
 // ---------------------------------------------------------------------------
@@ -403,10 +405,10 @@ async function keepUnderLimit() {
     const result = await enforceLimit(cacheContext())
     if (result && result.files) {
       forgetCached()
-      console.log(`easel: cache over its limit: ${describeResult(result)}`)
+      console.log(`flechita: cache over its limit: ${describeResult(result)}`)
     }
   } catch (error) {
-    console.error('easel: keeping the cache under its limit failed', error)
+    console.error('flechita: keeping the cache under its limit failed', error)
   } finally {
     limitRunning = false
   }
@@ -554,7 +556,7 @@ function findPens(dir: string, depth = 2): string[] {
     if (entry.name.startsWith('.') || entry.name === 'node_modules') continue
     const path = join(dir, entry.name)
     if (entry.isFile() && entry.name.endsWith('.pen')) found.push(path)
-    else if (entry.isDirectory() && !entry.name.endsWith('.easel') && depth > 0) found.push(...findPens(path, depth - 1))
+    else if (entry.isDirectory() && !hasDocumentExtension(entry.name) && depth > 0) found.push(...findPens(path, depth - 1))
   }
   return found
 }
@@ -620,25 +622,25 @@ export function startServer(port = DEFAULT_PORT) {
   setScreenCacheTtl(5 * 60_000)
   // A background job failing (a thumbnail of a document that went away) must not take down the
   // server and the captures agents are waiting for.
-  process.on('uncaughtException', (error) => console.error('easel: uncaught', error))
-  process.on('unhandledRejection', (error) => console.error('easel: unhandled rejection', error))
+  process.on('uncaughtException', (error) => console.error('flechita: uncaught', error))
+  process.on('unhandledRejection', (error) => console.error('flechita: unhandled rejection', error))
   const server = Bun.serve({
     port,
     hostname: '127.0.0.1',
     // One server per port: a second one fails to start instead of sharing it.
     reusePort: false,
     idleTimeout: 0,
-    development: process.env.EASEL_DEV ? { hmr: false, console: true } : false,
+    development: (process.env.FLECHITA_DEV ?? process.env.EASEL_DEV) ? { hmr: false, console: true } : false,
     routes: {
       '/': viewer,
       // The viewer for phones: lists and one screen at a time (the viewer sends phones here).
       '/m': phone,
       // Not a use of the server: checking on it doesn't keep it running.
-      '/api/health': () => Response.json({ ok: true, app: 'easel', pid: process.pid, version: CODE_VERSION }),
+      '/api/health': () => Response.json({ ok: true, app: SERVER_ID, pid: process.pid, version: CODE_VERSION }),
 
       '/api/projects': () => json(recentDocuments()),
 
-      '/_easel/kingfisher.webp': () => new Response(Bun.file(join(SAMPLE, 'assets', 'kingfisher.webp'))),
+      '/_flechita/kingfisher.webp': () => new Response(Bun.file(join(SAMPLE, 'assets', 'kingfisher.webp'))),
       '/api/sample': {
         POST: viewerWrite(() => {
           try {
@@ -652,7 +654,7 @@ export function startServer(port = DEFAULT_PORT) {
         })
       },
 
-      // Settings: the agents easel is added to, usage stats, and about.
+      // Settings: the agents Flechita is added to, usage stats, and about.
       '/api/agents': () => json(agentsReport()),
       '/api/agents/:id': {
         POST: viewerWrite(async (req) => {
@@ -702,7 +704,7 @@ export function startServer(port = DEFAULT_PORT) {
             const result = await clearCache(scope, cacheContext(), body.dryRun === true)
             if (!result.dryRun) {
               forgetCached()
-              console.log(`easel: cache ${scope.scope}${'id' in scope && scope.id ? ` ${scope.id}` : ''}: ${describeResult(result)}`)
+              console.log(`flechita: cache ${scope.scope}${'id' in scope && scope.id ? ` ${scope.id}` : ''}: ${describeResult(result)}`)
             }
             return json({ ...result, summary: describeResult(result) })
           } catch (error) {
@@ -725,7 +727,7 @@ export function startServer(port = DEFAULT_PORT) {
           uptime: Math.round(process.uptime()),
           port: new URL(origin).port,
           bun: Bun.version,
-          home: EASEL_HOME,
+          home: FLECHITA_HOME,
           usageDb: USAGE_DB,
           usageBytes: existsSync(USAGE_DB) ? statSync(USAGE_DB).size : 0,
           background: backgroundState(),
@@ -778,7 +780,7 @@ export function startServer(port = DEFAULT_PORT) {
             watchProject(p)
             return json(summary(p))
           }
-          return json({ error: 'No easel document there.', pens: findPens(target), canInit: statSync(target).isDirectory() }, 404)
+          return json({ error: 'No Flechita document there.', pens: findPens(target), canInit: statSync(target).isDirectory() }, 404)
         })
       },
 
@@ -833,22 +835,19 @@ export function startServer(port = DEFAULT_PORT) {
         return json(listChanges(project))
       },
       // What the document's copies in other worktrees changed since they branched off.
-      '/api/projects/:pid/worktrees': (req) => {
+      '/api/projects/:pid/worktrees': async (req) => {
         const project = withProject(req.params.pid)
         if (project instanceof Response) return project
         const copies = worktreeCopies(project)
         const main = copies.find((c) => c.main)
         if (!main) return json([])
-        return json(
-          copies
-            .filter((c) => !c.main && c.id !== project.id)
-            .map((c) => {
-              const copy = projectById(c.id)
-              if (copy) watchProject(copy)
-              return worktreeChanges(c, main.head)
-            })
-            .filter((c) => c.changes.length || c.other.length)
-        )
+        const others = copies.filter((c) => !c.main && c.id !== project.id)
+        const results = await Promise.all(others.map((c) => {
+          const copy = projectById(c.id)
+          if (copy) watchProject(copy)
+          return worktreeChanges(c, main.head)
+        }))
+        return json(results.filter((c) => c.changes.length || c.other.length))
       },
       '/api/projects/:pid/sizes': {
         POST: viewerWrite(async (req) => {
@@ -998,8 +997,8 @@ export function startServer(port = DEFAULT_PORT) {
         })
       },
 
-      '/_easel/tailwind.js': () => new Response(Bun.file(TAILWIND_JS), { headers: { 'cache-control': 'max-age=86400' } }),
-      '/_easel/runtime.js': () =>
+      '/_flechita/tailwind.js': () => new Response(Bun.file(TAILWIND_JS), { headers: { 'cache-control': 'max-age=86400' } }),
+      '/_flechita/runtime.js': () =>
         new Response(Bun.file(RUNTIME_JS), { headers: { 'content-type': 'text/javascript', 'cache-control': 'no-store' } })
     },
     fetch(req) {
@@ -1035,5 +1034,5 @@ export function startServer(port = DEFAULT_PORT) {
 
 if (import.meta.main) {
   const server = startServer()
-  console.log(`easel: http://${server.hostname}:${server.port}`)
+  console.log(`flechita: http://${server.hostname}:${server.port}`)
 }

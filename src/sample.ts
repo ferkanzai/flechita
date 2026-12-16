@@ -1,13 +1,13 @@
 import { cpSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { EASEL_HOME, isDocument, registerProject } from './project'
+import { documentPath, FLECHITA_HOME, isDocument, registerProject } from './project'
 
-export const SAMPLE = join(import.meta.dir, '..', 'examples', 'sample.easel')
+export const SAMPLE = join(import.meta.dir, '..', 'examples', 'sample.flechita')
 
 /** Give the user a writable copy. Never edit the checkout or a signed application bundle. */
 export function openSample() {
-  const parent = join(EASEL_HOME, 'examples')
-  const dir = join(parent, 'field-notes.easel')
+  const parent = join(FLECHITA_HOME, 'examples')
+  const dir = documentPath(parent, 'field-notes')
   if (!existsSync(dir)) {
     mkdirSync(parent, { recursive: true })
     const staging = mkdtempSync(join(parent, '.sample-'))

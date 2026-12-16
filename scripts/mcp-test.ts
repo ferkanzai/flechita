@@ -3,12 +3,12 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-// Calls easel's MCP tools the way an agent does: bun scripts/mcp-test.ts <repo> '[["tool", {args}], …]'
+// Calls Flechita's MCP tools the way an agent does: bun scripts/mcp-test.ts <repo> '[["tool", {args}], …]'
 const cwd = process.argv[2]!
-const shots = join(tmpdir(), 'easel-shots')
+const shots = join(tmpdir(), 'flechita-shots')
 mkdirSync(shots, { recursive: true })
 const env: Record<string, string> = {}
-for (const key of ['EASEL_HOME', 'EASEL_PORT', 'EASEL_WARM']) {
+for (const key of ['FLECHITA_HOME', 'FLECHITA_PORT', 'FLECHITA_WARM', 'EASEL_HOME', 'EASEL_PORT', 'EASEL_WARM']) {
   if (process.env[key] !== undefined) env[key] = process.env[key]!
 }
 const transport = new StdioClientTransport({ command: process.execPath, args: [join(import.meta.dir, '..', 'src', 'cli.ts'), 'mcp'], cwd, env })

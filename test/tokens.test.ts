@@ -3,13 +3,13 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-process.env.EASEL_HOME = mkdtempSync(join(tmpdir(), 'easel-home-'))
+process.env.FLECHITA_HOME = mkdtempSync(join(tmpdir(), 'flechita-home-'))
 
 const { createPage, initProject, listPages, listScreens, loadProject, tokenSetsFor, updatePage, writeScreen, checkTokenSets } = await import('../src/project')
 const { renderScreenHtml, tailwindTheme } = await import('../src/render')
 
 test('token sets: pages opt in, screens override, renders link them after tokens.css', () => {
-  let project = initProject(mkdtempSync(join(tmpdir(), 'easel-tokens-')), 'Sets')
+  let project = initProject(mkdtempSync(join(tmpdir(), 'flechita-tokens-')), 'Sets')
   mkdirSync(join(project.dir, 'tokens'))
   writeFileSync(join(project.dir, 'tokens', 'campo.css'), ':root { --primary: #4a6b3a; --campo-sage: #8fa58a; }\n')
   writeFileSync(join(project.dir, 'tokens', 'costa.css'), ':root { --primary: #1e5a7a; }\n')

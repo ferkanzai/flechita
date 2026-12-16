@@ -78,7 +78,7 @@ export const SHORTCUTS: { group: string; note?: string; items: Shortcut[] }[] = 
     ]
   },
   {
-    group: 'Easel app',
+    group: 'Flechita app',
     note: windows ? 'In the Windows app only' : 'In the macOS app only',
     items: [
       { keys: [['⌘', 'O']], label: 'Open a document' },

@@ -2,7 +2,7 @@
  * The platforms' own icon sets, beside Lucide:
  *
  * - `sf:<name>`: SF Symbols, iOS's. Read from this Mac's system catalogue by a small helper
- *   (src/native/sf-symbols.m, compiled on first use), cached as SVG in ~/.easel/cache/sf.
+ *   (src/native/sf-symbols.m, compiled on first use), cached as SVG in ~/.flechita/cache/sf.
  *   Weight from `data-weight` on the icon (ultralight … black, default regular).
  * - `material:<name>`: Material Symbols, Android's (Apache 2.0, from @material-symbols/svg-400).
  *   `material:` is the Outlined style, Android's default; `material-rounded:` and
@@ -12,7 +12,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { EASEL_HOME } from './project'
+import { FLECHITA_HOME } from './project'
 
 const ROOT = join(import.meta.dir, '..')
 
@@ -40,9 +40,9 @@ function sfHelper(): string | null {
     return (helper = null)
   }
   const hash = createHash('sha1').update(readFileSync(SF_SOURCE)).digest('hex').slice(0, 8)
-  const bin = join(EASEL_HOME, 'cache', 'bin', `sf-symbols-${hash}`)
+  const bin = join(FLECHITA_HOME, 'cache', 'bin', `sf-symbols-${hash}`)
   if (!existsSync(bin)) {
-    mkdirSync(join(EASEL_HOME, 'cache', 'bin'), { recursive: true })
+    mkdirSync(join(FLECHITA_HOME, 'cache', 'bin'), { recursive: true })
     const built = Bun.spawnSync(['clang', '-O2', '-fobjc-arc', '-framework', 'Foundation', '-framework', 'CoreGraphics', SF_SOURCE, '-o', bin], { stderr: 'pipe' })
     if (built.exitCode !== 0) {
       helperError = `SF Symbols need the Xcode command line tools (xcode-select --install): ${built.stderr.toString().trim().split('\n')[0]}`
@@ -53,7 +53,7 @@ function sfHelper(): string | null {
 }
 
 function sfCacheFile(weight: string, name: string) {
-  return join(EASEL_HOME, 'cache', 'sf', weight, `${name}.svg`)
+  return join(FLECHITA_HOME, 'cache', 'sf', weight, `${name}.svg`)
 }
 
 /** Fetches every uncached symbol in one helper run. */
@@ -87,7 +87,7 @@ export function loadSfSymbols(refs: { name: string; weight: string }[]): void {
       const svg = found[name] ?? null
       sfMemory.set(`${weight}/${name}`, svg)
       if (svg) {
-        mkdirSync(join(EASEL_HOME, 'cache', 'sf', weight), { recursive: true })
+        mkdirSync(join(FLECHITA_HOME, 'cache', 'sf', weight), { recursive: true })
         writeFileSync(sfCacheFile(weight, name), svg)
       }
     }

@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-process.env.EASEL_HOME = mkdtempSync(join(tmpdir(), 'easel-home-'))
+process.env.FLECHITA_HOME = mkdtempSync(join(tmpdir(), 'flechita-home-'))
 
 const { convertPen, packageFor } = await import('../src/pen/convert')
 const { elementAt } = await import('../src/components')
@@ -69,7 +69,7 @@ let dir: string
 let screen: string
 
 beforeAll(() => {
-  dir = mkdtempSync(join(tmpdir(), 'easel-test-'))
+  dir = mkdtempSync(join(tmpdir(), 'flechita-test-'))
   writeFileSync(join(dir, 'test.pen'), JSON.stringify(doc))
   const result = convertPen(join(dir, 'test.pen'), dir, { name: 'test' })
   expect(result.screens).toBe(2)
@@ -89,11 +89,11 @@ describe('convertPen', () => {
     writeFileSync(edited, 'edited after import')
     expect(() => convertPen(file, first)).toThrow('already exists')
     const next = packageFor(file)
-    expect(next).toBe(join(dir, 'test-2.easel'))
+    expect(next).toBe(join(dir, 'test-2.flechita'))
     convertPen(file, next)
     expect(readFileSync(edited, 'utf8')).toBe('edited after import')
     expect(readFileSync(file, 'utf8')).toBe(original)
-    expect(packageFor(file)).toBe(join(dir, 'test-3.easel'))
+    expect(packageFor(file)).toBe(join(dir, 'test-3.flechita'))
   })
 
   test('writes the frame header', () => {
@@ -161,7 +161,7 @@ describe('pages', () => {
       frame('t2', 'Checkout — title', 20000, -200),
       ...Array.from({ length: 35 }, (_, i) => frame(`b${i}`, `Checkout — Step ${i} · 390`, 20000 + (i % 7) * 480, Math.floor(i / 7) * 900))
     ]
-    const out = mkdtempSync(join(tmpdir(), 'easel-pages-')) + '/big.easel'
+    const out = mkdtempSync(join(tmpdir(), 'flechita-pages-')) + '/big.flechita'
     const pen = join(out, '..', 'big.pen')
     writeFileSync(pen, JSON.stringify({ version: '2.21', children }))
     const result = convertPen(pen, out)
@@ -179,11 +179,11 @@ describe('pages', () => {
 })
 
 describe('findDocuments', () => {
-  test('finds design/<name>.easel from anywhere in the repository', async () => {
+  test('finds design/<name>.flechita from anywhere in the repository', async () => {
     const { findDocuments, initProject } = await import('../src/project')
-    const repo = mkdtempSync(join(tmpdir(), 'easel-repo-'))
+    const repo = mkdtempSync(join(tmpdir(), 'flechita-repo-'))
     const doc = initProject(join(repo, 'design'), 'My App')
-    expect(doc.dir.endsWith(join('design', 'my-app.easel'))).toBe(true)
+    expect(doc.dir.endsWith(join('design', 'my-app.flechita'))).toBe(true)
     writeFileSync(join(repo, 'README.md'), '')
     expect(findDocuments(repo)).toEqual([doc.dir])
     expect(findDocuments(join(doc.dir, 'screens'))).toEqual([doc.dir])
@@ -193,7 +193,7 @@ describe('findDocuments', () => {
 describe('organising', () => {
   test('creates, renames, reorders and deletes pages, moving screens between them', async () => {
     const p = await import('../src/project')
-    const doc = p.initProject(mkdtempSync(join(tmpdir(), 'easel-org-')), 'Org')
+    const doc = p.initProject(mkdtempSync(join(tmpdir(), 'flechita-org-')), 'Org')
     p.createPage(doc, 'Onboarding')
     p.createPage(doc, 'Checkout')
     const meta = (name: string, x = 0) => ({ id: name, name, x, y: 0, width: 402, height: 874 })

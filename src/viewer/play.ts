@@ -171,8 +171,8 @@ function back() {
 
 function hotspots() {
   const frame = layer?.querySelector('iframe')
-  const easel = (frame?.contentWindow as any)?.__easel
-  if (!easel?.hotspots?.()) toast('Nothing on this screen links anywhere yet')
+  const flechita = (frame?.contentWindow as any)?.__flechita
+  if (!flechita?.hotspots?.()) toast('Nothing on this screen links anywhere yet')
 }
 
 /** → : the one way on, when a screen has exactly one. */
@@ -195,9 +195,9 @@ function follow(target: string, transition: string | undefined) {
 function onMessage(e: MessageEvent) {
   if (!layer || e.source !== layer.querySelector('iframe')?.contentWindow) return
   const msg = e.data as { type?: string; target?: string; transition?: string; key?: string; hotspots?: number }
-  if (msg.type === 'easel:goto' && msg.target) follow(msg.target, msg.transition)
-  else if (msg.type === 'easel:miss' && msg.hotspots === 0) toast('Nothing on this screen links anywhere yet')
-  else if (msg.type === 'easel:key' && msg.key) handleKey(msg.key)
+  if (msg.type === 'flechita:goto' && msg.target) follow(msg.target, msg.transition)
+  else if (msg.type === 'flechita:miss' && msg.hotspots === 0) toast('Nothing on this screen links anywhere yet')
+  else if (msg.type === 'flechita:key' && msg.key) handleKey(msg.key)
 }
 
 function onKey(e: KeyboardEvent) {

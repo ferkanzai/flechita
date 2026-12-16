@@ -1,6 +1,6 @@
 /**
- * The coding agents easel can be added to as an MCP server: where each keeps its MCP
- * configuration, whether easel is in it, and adding or removing it there.
+ * The coding agents Flechita can be added to as an MCP server: where each keeps its MCP
+ * configuration, whether Flechita is in it, and adding or removing it there.
  */
 import { spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -9,7 +9,7 @@ import { delimiter, dirname, isAbsolute, join } from 'node:path'
 
 const HOME = homedir()
 const CLI = join(import.meta.dir, 'cli.ts')
-const SERVER_NAME = 'easel'
+const SERVER_NAME = 'flechita'
 
 type Format = 'claude-code' | 'mcpServers' | 'vscode' | 'opencode' | 'codex'
 
@@ -40,11 +40,11 @@ export const AGENTS: AgentDef[] = [
   { id: 'kiro', name: 'Kiro', kind: 'Editor', config: join(HOME, '.kiro', 'settings', 'mcp.json'), format: 'mcpServers', detect: [join(HOME, '.kiro'), '/Applications/Kiro.app'] }
 ]
 
-/** The command that runs easel's MCP server, tagged with the agent so usage knows who called. */
+/** The command that runs Flechita's MCP server, tagged with the agent so usage knows who called. */
 export function mcpCommand(agent?: string): { command: string; args: string[] } {
   const args = ['mcp', ...(agent ? ['--agent', agent] : [])]
   // Point agents at the portable executable, not a version-specific extraction folder.
-  const exe = process.platform === 'win32' && process.env.EASEL_WINDOWS_APP
+  const exe = process.platform === 'win32' && (process.env.FLECHITA_WINDOWS_APP || process.env.EASEL_WINDOWS_APP)
   return exe ? { command: exe, args } : { command: process.execPath, args: [CLI, ...args] }
 }
 
@@ -74,11 +74,11 @@ export interface AgentStatus {
   name: string
   kind: string
   installed: boolean
-  /** easel is in its configuration. */
+  /** Flechita is in its configuration. */
   configured: boolean
   /** It is, but the command it runs no longer exists. */
   broken: boolean
-  /** easel can change this configuration (false for files it can't parse, e.g. JSON with comments). */
+  /** Flechita can change this configuration (false for files it can't parse, e.g. JSON with comments). */
   editable: boolean
   config: string
   problem?: string
@@ -102,14 +102,18 @@ function configPath(def: AgentDef) {
   return def.config
 }
 
-const CODEX_HEADER = /^\[mcp_servers\.(?:easel|"easel")(?:\.[^\]]+)?\]\s*$/
+type ServerKey = 'flechita' | 'easel'
 
-function readEntry(def: AgentDef): { entry: Entry; ok: boolean } {
+function codexKey(header: string): string | undefined {
+  return /^\[mcp_servers\.("?)(flechita|easel)\1(?:\.[^\]]+)?\]$/.exec(header.trim())?.[2]
+}
+
+function readEntry(def: AgentDef, key: ServerKey): { entry: Entry; ok: boolean } {
   const path = configPath(def)
   if (def.format === 'codex') {
     if (!existsSync(path)) return { entry: undefined, ok: true }
     const lines = readFileSync(path, 'utf8').split(/\r?\n/)
-    const start = lines.findIndex((l) => /^\[mcp_servers\.(?:easel|"easel")\]\s*$/.test(l))
+    const start = lines.findIndex((line) => [`[mcp_servers.${key}]`, `[mcp_servers."${key}"]`].includes(line.trim()))
     if (start < 0) return { entry: undefined, ok: true }
     const entry: { command?: string; args?: string[] } = {}
     for (const line of lines.slice(start + 1)) {
@@ -124,7 +128,7 @@ function readEntry(def: AgentDef): { entry: Entry; ok: boolean } {
   }
   const { data, ok } = readJson(path)
   const servers = def.format === 'vscode' ? data.servers : def.format === 'opencode' ? data.mcp : data.mcpServers
-  return { entry: servers?.[SERVER_NAME], ok }
+  return { entry: servers?.[key], ok }
 }
 
 function entryCommand(entry: Entry): string | undefined {
@@ -132,9 +136,25 @@ function entryCommand(entry: Entry): string | undefined {
   return Array.isArray(entry.command) ? entry.command[0] : entry.command
 }
 
+// Only claim an old registration if it actually starts our CLI. Other projects also use that name.
+function registration(def: AgentDef) {
+  const current = readEntry(def, SERVER_NAME)
+  if (current.ok && !current.entry) {
+    const { entry } = readEntry(def, 'easel')
+    const command = entryCommand(entry)
+    const args = Array.isArray(entry?.command) ? entry.command.slice(1) : entry?.args
+    if (command && Array.isArray(args) && args.includes('mcp')) {
+      const mac = args.some((arg) => typeof arg === 'string' && arg.endsWith('/Easel.app/Contents/Resources/runtime/src/cli.ts'))
+      const windows = /[\\/]Easel\.exe$/i.test(command)
+      if (args.includes(CLI) || mac || windows) return { key: 'easel', entry, ok: true }
+    }
+  }
+  return { key: SERVER_NAME, ...current }
+}
+
 export function agentStatuses(): AgentStatus[] {
   return AGENTS.map((def) => {
-    const { entry, ok } = readEntry(def)
+    const { entry, ok } = registration(def)
     const command = entryCommand(entry)
     const installed = def.detect.some(existsSync) || existsSync(configPath(def)) || (def.bin ? !!which(def.bin) : false)
     const editable = ok && (def.format !== 'claude-code' || (def.bin ? !!which(def.bin) : false))
@@ -147,13 +167,13 @@ export function agentStatuses(): AgentStatus[] {
       broken: !!command && isAbsolute(command) && !existsSync(command),
       editable,
       config: configPath(def),
-      problem: ok ? undefined : `${configPath(def)} isn't plain JSON (comments?), so easel won't rewrite it. Add easel by hand.`
+      problem: ok ? undefined : `${configPath(def)} isn't plain JSON (comments?), so Flechita won't rewrite it. Add Flechita by hand.`
     }
   })
 }
 
 function backup(path: string) {
-  if (existsSync(path)) copyFileSync(path, `${path}.easel-backup`)
+  if (existsSync(path)) copyFileSync(path, `${path}.flechita-backup`)
 }
 
 function writeJson(path: string, data: unknown) {
@@ -162,18 +182,19 @@ function writeJson(path: string, data: unknown) {
   writeFileSync(path, `${JSON.stringify(data, null, 2)}\n`)
 }
 
-/** Adds easel to an agent's MCP configuration, or removes it. */
+/** Adds Flechita to an agent's MCP configuration, or removes it. */
 export function setAgent(id: string, enabled: boolean): void {
   const def = AGENTS.find((a) => a.id === id)
   if (!def) throw new Error(`Unknown agent ${id}`)
   const { command, args } = mcpCommand(def.id)
+  const previous = registration(def).key
   const path = configPath(def)
 
   if (def.format === 'claude-code') {
     const claude = which('claude')
     if (!claude) throw new Error('The `claude` command is not installed.')
     // Changing ~/.claude.json directly races a running Claude Code; its CLI does it safely.
-    spawnSync(claude, ['mcp', 'remove', '--scope', 'user', SERVER_NAME], { encoding: 'utf8', env: childEnv() })
+    spawnSync(claude, ['mcp', 'remove', '--scope', 'user', previous], { encoding: 'utf8', env: childEnv() })
     if (enabled) {
       const r = spawnSync(claude, ['mcp', 'add', '--scope', 'user', SERVER_NAME, '--', command, ...args], { encoding: 'utf8', env: childEnv() })
       if (r.status !== 0) throw new Error(r.stderr.trim() || 'claude mcp add failed')
@@ -186,7 +207,7 @@ export function setAgent(id: string, enabled: boolean): void {
     const kept: string[] = []
     let skipping = false
     for (const line of lines) {
-      if (line.startsWith('[')) skipping = CODEX_HEADER.test(line)
+      if (line.trimStart().startsWith('[')) skipping = codexKey(line) === previous
       if (!skipping) kept.push(line)
     }
     while (kept.length && !kept[kept.length - 1]!.trim()) kept.pop()
@@ -198,10 +219,10 @@ export function setAgent(id: string, enabled: boolean): void {
   }
 
   const { data, ok } = readJson(path)
-  if (!ok) throw new Error(`${path} isn't plain JSON, so easel won't rewrite it.`)
+  if (!ok) throw new Error(`${path} isn't plain JSON, so Flechita won't rewrite it.`)
   const key = def.format === 'vscode' ? 'servers' : def.format === 'opencode' ? 'mcp' : 'mcpServers'
   const servers = { ...(data[key] ?? {}) }
-  delete servers[SERVER_NAME]
+  delete servers[previous]
   if (enabled) {
     servers[SERVER_NAME] =
       def.format === 'opencode'

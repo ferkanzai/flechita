@@ -1,4 +1,4 @@
-# Contributing to Easel
+# Contributing to Flechita
 
 Try the [Field notes demo](docs/index.html?raw=true) and tell us where the next step felt
 unclear. Choose **Done → Try the new label** to compare the wording. The [video tour](docs/tour/)
@@ -35,23 +35,23 @@ bun run demo
 Open **Common kingfisher → Share sighting → Hide location**. Choose **Change choice** and
 try **Include location**. Exit with **Done**, select the share button and inspect its
 `share-note` ID on screen `ntd402`. After changing the label, confirm the link still opens
-`shr402`. The app copies the sample to your Easel home, so it is safe to experiment there.
-Edit [the source example](examples/sample.easel) only when changing what ships.
+`shr402`. The app copies the sample to your Flechita home, so it is safe to experiment there.
+Edit [the source example](examples/sample.flechita) only when changing what ships.
 
-For live viewer work, use `bun run dev`. If you already use Easel, isolate the server,
+For live viewer work, use `bun run dev`. If you already use Flechita, isolate the server,
 history and sample copy. In a POSIX shell you can run the following from the repo root.
 
 ```sh
-export EASEL_HOME="$PWD/build/dev-home"
-export EASEL_PORT=14777
+export FLECHITA_HOME="$PWD/build/dev-home"
+export FLECHITA_PORT=14777
 bun run dev
 ```
 
 In PowerShell use these equivalents.
 
 ```powershell
-$env:EASEL_HOME = "$PWD\build\dev-home"
-$env:EASEL_PORT = "14777"
+$env:FLECHITA_HOME = "$PWD\build\dev-home"
+$env:FLECHITA_PORT = "14777"
 bun run dev
 ```
 
@@ -65,11 +65,11 @@ account. Leave those switches alone during normal development.
 | --- | --- |
 | Reading and writing designs | [Project model](src/project.ts), [sample](src/sample.ts), [Pen.dev importer](src/pen/convert.ts) |
 | Agent behavior | [MCP tools](src/mcp.ts), [guide](GUIDE.md), [CLI](src/cli.ts) |
-| First run and walkthrough | [Sample](examples/sample.easel), [offline player](scripts/demo/player.ts), [tour](docs/tour/), [demo check](scripts/check-demo.ts) |
+| First run and walkthrough | [Sample](examples/sample.flechita), [offline player](scripts/demo/player.ts), [tour](docs/tour/), [demo check](scripts/check-demo.ts) |
 | Canvas and click paths | [Viewer](src/viewer/main.ts), [canvas](src/viewer/canvas.ts), [player](src/viewer/play.ts), [screen runtime](src/runtime/screen.js) |
 | Rendering and checks | [Renderer](src/render.ts), [browser](src/browser.ts), [device frames](src/devices.ts) |
 | Local API and versions | [Server](src/server.ts), [history](src/history.ts), [worktrees](src/worktrees.ts) |
-| Desktop shells | [Swift](macos/Easel.swift), [Windows Forms](windows/Program.cs), [package builds](docs/releasing.md) |
+| Desktop shells | [Swift](macos/Flechita.swift), [Windows Forms](windows/Program.cs), [package builds](docs/releasing.md) |
 
 ## What makes a good change
 
@@ -99,8 +99,8 @@ For a rendering or agent change, inspect a real screenshot and call the affected
 Run the following examples from the root with an isolated home and port.
 
 ```sh
-bun src/cli.ts screenshot ntd402 -d examples/sample.easel -o build/kingfisher.png
-bun scripts/mcp-test.ts examples/sample.easel '[["list_flows",{}]]'
+bun src/cli.ts screenshot ntd402 -d examples/sample.flechita -o build/kingfisher.png
+bun scripts/mcp-test.ts examples/sample.flechita '[["list_flows",{}]]'
 ```
 
 For a native change, [build a local desktop app](docs/build.md#build-a-local-desktop-app)

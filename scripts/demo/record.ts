@@ -13,7 +13,7 @@ const browser = await chromium.launch()
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1.2 })
 page.setDefaultTimeout(7500)
 await page.context().setOffline(true)
-await page.setContent(await Bun.file(join(output, '../release/Easel-demo.html')).text())
+await page.setContent(await Bun.file(join(output, '../release/Flechita-demo.html')).text())
 
 // Show the pointer in the recording and advance the player's real transitions one frame at a time.
 await page.evaluate(() => {
@@ -70,7 +70,7 @@ async function click(name: string, hold = 25) {
   await point(x, y)
   await page.mouse.click(x, y)
   await page.waitForFunction(() => document.getAnimations().length > 0)
-  await page.frameLocator('.play-layer:last-child iframe').locator('html[data-easel-ready]').waitFor()
+  await page.frameLocator('.play-layer:last-child iframe').locator('html[data-flechita-ready]').waitFor()
   for (let i = 1; i <= 8; i++) {
     await page.evaluate((i) => {
       for (const anim of document.getAnimations()) {
@@ -80,11 +80,11 @@ async function click(name: string, hold = 25) {
     }, i)
     await snapshot()
   }
-  await current.locator('html[data-easel-ready]').waitFor()
+  await current.locator('html[data-flechita-ready]').waitFor()
 }
 
 try {
-  await current.locator('html[data-easel-ready]').waitFor()
+  await current.locator('html[data-flechita-ready]').waitFor()
   await point(x, y)
   await click('Common kingfisher', 36)
   await click('Share sighting')
@@ -95,8 +95,8 @@ try {
   await snapshot(60)
   await browser.close()
   const input = join(frames, '%04d.png')
-  const gif = join(output, 'Easel-flow.gif')
-  const movie = join(output, 'Easel-flow.mp4')
+  const gif = join(output, 'Flechita-flow.gif')
+  const movie = join(output, 'Flechita-flow.mp4')
   const filter = 'fps=12,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=3:diff_mode=rectangle'
   await $`ffmpeg -loglevel error -y -framerate 24 -i ${input} -c:v libx264 -crf 16 -pix_fmt yuv420p -movflags +faststart ${movie}`
   await $`ffmpeg -loglevel error -y -framerate 24 -i ${input} -filter_complex ${filter} -loop 0 ${gif}`

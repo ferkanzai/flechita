@@ -7,7 +7,7 @@ export function viewerWrite<R extends Request>(handle: (req: R) => Response | Pr
     const site = req.headers.get('sec-fetch-site')
     const origin = req.headers.get('origin')
     if ((site && site !== 'same-origin') || (origin !== null && origin !== new URL(req.url).origin)) {
-      return new Response('Open Easel directly to make changes.', { status: 403 })
+      return new Response('Open Flechita directly to make changes.', { status: 403 })
     }
     return handle(req)
   }

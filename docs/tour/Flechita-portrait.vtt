@@ -7,7 +7,7 @@ How do you tell your coding agent
 which button you mean?
 
 00:00:03.430 --> 00:00:05.230
-In Easel, you just point.
+In Flechita, you just point.
 
 00:00:05.510 --> 00:00:07.270
 Your agent gets the screen ID,
@@ -22,7 +22,7 @@ and the exact HTML.
 That’s one of 31 tools
 
 00:00:12.420 --> 00:00:14.610
-in Easel’s MCP server.
+in Flechita’s MCP server.
 
 00:00:14.860 --> 00:00:17.640
 Rename this button to
@@ -38,4 +38,4 @@ Compare the two versions.
 Just the label changed.
 
 00:00:22.420 --> 00:00:25.390
-Easel. Built by Fernando Carmona.
+Flechita. Built by Fernando Carmona.

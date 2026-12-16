@@ -1,9 +1,9 @@
 /**
  * One document across git worktrees. An agent working in a worktree edits that checkout's copy of
- * the .easel package, so the copies are grouped as one document, and what each worktree changed
+ * the .flechita package, so the copies are grouped as one document, and what each worktree changed
  * since it branched off is listed with the document's own changes.
  */
-import { spawnSync } from 'node:child_process'
+import { execFile, spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 
@@ -12,6 +12,25 @@ import { canonical, discoverProject, isDocument, parseScreen, type Project } fro
 function git(cwd: string, args: string[]): string | null {
   const result = spawnSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
   return result.status === 0 ? result.stdout : null
+}
+
+// A scan can run several Git commands per checkout. Keep the viewer and MCP responsive
+// and share the process limit across simultaneous reviews from different tabs.
+const waiting: (() => void)[] = []
+let available = 4
+async function scanGit(cwd: string, args: string[]): Promise<string | null> {
+  if (available) available--
+  else await new Promise<void>((ready) => waiting.push(ready))
+  try {
+    return await new Promise<string | null>((resolve) => {
+      execFile('git', args, { cwd, encoding: 'utf8', windowsHide: true, maxBuffer: 64 * 1024 * 1024 },
+        (error, stdout) => resolve(error ? null : stdout))
+    })
+  } finally {
+    const next = waiting.shift()
+    if (next) next()
+    else available++
+  }
 }
 
 interface Repo {
@@ -110,17 +129,21 @@ export interface WorktreeChanges extends Worktree {
 }
 
 /** What a worktree changed in its copy since it branched off `mainHead`, committed or not. */
-export function worktreeChanges(copy: Worktree, mainHead: string): WorktreeChanges {
-  const base = git(copy.root, ['merge-base', 'HEAD', mainHead])?.trim() || null
+export async function worktreeChanges(copy: Worktree, mainHead: string): Promise<WorktreeChanges> {
+  const base = (await scanGit(copy.root, ['merge-base', 'HEAD', mainHead]))?.trim() || null
   const result: WorktreeChanges = { ...copy, base, changes: [], other: [] }
   if (!base) return result
   const rel = gitRepo(copy.dir)?.rel
   if (!rel) return result
   const prefix = `${rel}/screens/`
   const entries: [string, string][] = []
-  const diff = git(copy.root, ['diff', '--name-status', '--no-renames', '-z', base, '--', rel])?.split('\0') ?? []
+  const [tracked, untracked] = await Promise.all([
+    scanGit(copy.root, ['diff', '--name-status', '--no-renames', '-z', base, '--', rel]),
+    scanGit(copy.root, ['ls-files', '--others', '--exclude-standard', '-z', '--', rel])
+  ])
+  const diff = tracked?.split('\0') ?? []
   for (let i = 0; i + 1 < diff.length; i += 2) entries.push([diff[i]!, diff[i + 1]!])
-  for (const path of git(copy.root, ['ls-files', '--others', '--exclude-standard', '-z', '--', rel])?.split('\0') ?? []) {
+  for (const path of untracked?.split('\0') ?? []) {
     if (path) entries.push(['A', path])
   }
   for (const [code, path] of entries) {
@@ -132,7 +155,7 @@ export function worktreeChanges(copy: Worktree, mainHead: string): WorktreeChang
     const page = file.includes('/') ? file.slice(0, file.indexOf('/')) : ''
     const status = code.startsWith('D') ? 'deleted' : code.startsWith('A') ? 'new' : 'modified'
     const abs = join(copy.root, path)
-    const source = status === 'deleted' ? git(copy.root, ['show', `${base}:${path}`]) : existsSync(abs) ? readFileSync(abs, 'utf8') : null
+    const source = status === 'deleted' ? await scanGit(copy.root, ['show', `${base}:${path}`]) : existsSync(abs) ? readFileSync(abs, 'utf8') : null
     const name = (source && parseScreen(source).meta.name) || basename(file, '.html')
     const mtime = status !== 'deleted' && existsSync(abs) ? statSync(abs).mtimeMs : 0
     result.changes.push({ file, name, page, status, mtime })

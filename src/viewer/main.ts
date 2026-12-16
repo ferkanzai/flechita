@@ -1,4 +1,4 @@
-// The easel viewer: a home with recent documents, a tab per open document, and for each a
+// The Flechita viewer: a home with recent documents, a tab per open document, and for each a
 // sidebar (pages, screens, changes), the canvas, an inspector, and before/after comparison.
 // It only shows: designs are made by agents through the MCP tools.
 import {
@@ -6,6 +6,7 @@ import {
   api,
   escapeHtml,
   post,
+  preference,
   renderUrl,
   sectionOf,
   shortName,
@@ -45,7 +46,9 @@ const themesBox = $<HTMLDivElement>('themes')
 if (matchMedia('(pointer: coarse) and (max-width: 700px)').matches) location.replace(`/m${location.search}${location.hash}`)
 
 /** The native app passes Open/Import to its own dialogs. */
-const bridge = (window as any).webkit?.messageHandlers?.easel as { postMessage(m: unknown): void } | undefined
+// A checkout-backed window can outlive an upgrade of the local server.
+const handlers = (window as any).webkit?.messageHandlers
+const bridge = (handlers?.flechita ?? handlers?.easel) as { postMessage(m: unknown): void } | undefined
 
 const webview = (window as any).chrome?.webview as {
   postMessage(action: string): void
@@ -78,7 +81,7 @@ interface DocState {
 
 let recents: DocSummary[] = []
 const docs = new Map<string, DocState>()
-let tabs: string[] = JSON.parse(localStorage.getItem('easel:tabs') ?? '[]')
+let tabs: string[] = JSON.parse(preference('tabs') ?? '[]')
 let active: string | 'home' = 'home'
 let docEvents: EventSource | null = null
 
@@ -120,7 +123,7 @@ async function start() {
     await openDoc(hashDoc, hashFile)
     if (play !== null) startPlay({ flow: play || undefined, file: play ? undefined : hashFile })
   } else {
-    const last = localStorage.getItem('easel:active')
+    const last = preference('active')
     if (last && tabs.includes(last)) await openDoc(last)
     else showHome()
   }
@@ -159,14 +162,14 @@ function connectGlobal() {
   }
 }
 
-;(window as any).easelShow = (id: string, file?: string) => void loadRecents().then(() => openDoc(id, file))
+;(window as any).flechitaShow = (id: string, file?: string) => void loadRecents().then(() => openDoc(id, file))
 
 // ---------------------------------------------------------------------------
 // Tabs
 
 function saveTabs() {
-  localStorage.setItem('easel:tabs', JSON.stringify(tabs))
-  localStorage.setItem('easel:active', active)
+  localStorage.setItem('flechita:tabs', JSON.stringify(tabs))
+  localStorage.setItem('flechita:active', active)
 }
 
 function renderTabs() {
@@ -222,7 +225,7 @@ function showHome() {
   docEvents?.close()
   docEvents = null
   history.replaceState(null, '', '#')
-  document.title = 'easel'
+  document.title = 'Flechita'
   homeEl.hidden = false
   docview.hidden = true
   docTools.hidden = true
@@ -253,8 +256,8 @@ function renderHome() {
     <div class="home-inner">
       <div class="home-head">
         <div>
-          <h1>${recents.length ? 'Recent' : 'Welcome to Easel'}</h1>
-          <p>Select an element on the canvas to show your coding agent exactly what to change.</p>
+          <h1>${recents.length ? 'Recent' : 'Welcome to Flechita'}</h1>
+          <p>Point at a button. Your agent knows which one.</p>
         </div>
         <div class="home-actions">
           ${recents.length ? '<button class="btn" data-act="sample">Play sample</button>' : ''}
@@ -266,7 +269,7 @@ function renderHome() {
         recents.length
           ? `<div class="doc-grid">${cards}</div>`
           : `<section class="home-empty">
-              <img src="/_easel/kingfisher.webp" alt="Illustration of the kingfisher from Field notes">
+              <img src="/_flechita/kingfisher.webp" alt="Illustration of the kingfisher from Field notes">
               <div>
                 <h2>Try Field notes</h2>
                 <p>Does <strong>Share sighting</strong> reveal the bird’s location? Play the sample to try both choices.</p>
@@ -280,7 +283,7 @@ function renderHome() {
             <p class="home-start">Ready to design your own screens? <button class="link" data-act="agents">Connect an agent</button></p>`
       }
       <div id="open-path" class="open-path" hidden>
-        <input id="open-input" type="text" placeholder="/path/to/repo, a .easel document, or a .pen file" spellcheck="false">
+        <input id="open-input" type="text" placeholder="/path/to/repo, a .flechita document, or a .pen file" spellcheck="false">
         <button class="btn primary" data-act="open-path">Open</button>
       </div>
     </div>`
@@ -369,26 +372,26 @@ async function openDoc(id: string, file?: string) {
       showHome()
       return
     }
-    const savedTheme = JSON.parse(localStorage.getItem(`easel:theme:${id}`) ?? '{}') as Record<string, string>
+    const savedTheme = JSON.parse(preference(`theme:${id}`) ?? '{}') as Record<string, string>
     const theme = Object.fromEntries(
       Object.entries(detail.themes).map(([axis, values]) => [axis, savedTheme[axis] && values.includes(savedTheme[axis]) ? savedTheme[axis] : values[0]!])
     )
     const pages = detail.pages.map((p) => p.dir)
-    const savedPage = localStorage.getItem(`easel:page:${id}`)
+    const savedPage = preference(`page:${id}`)
     state = {
       detail,
       page: savedPage !== null && pages.includes(savedPage) ? savedPage : (pages[0] ?? ''),
       theme,
       changes: null,
       worktrees: null,
-      seenAt: Number(localStorage.getItem(`easel:seen:${id}`) ?? Date.now()),
-      seen: JSON.parse(localStorage.getItem(`easel:seen-each:${id}`) ?? '{}') as Record<string, number>,
+      seenAt: Number(preference(`seen:${id}`) ?? Date.now()),
+      seen: JSON.parse(preference(`seen-each:${id}`) ?? '{}') as Record<string, number>,
       selected: null,
       sideTab: 'screens',
       filter: '',
       collapsed: new Set()
     }
-    if (!localStorage.getItem(`easel:seen:${id}`)) localStorage.setItem(`easel:seen:${id}`, String(state.seenAt))
+    if (!preference(`seen:${id}`)) localStorage.setItem(`flechita:seen:${id}`, String(state.seenAt))
     docs.set(id, state)
   }
   if (!tabs.includes(id)) tabs.push(id)
@@ -398,7 +401,7 @@ async function openDoc(id: string, file?: string) {
   homeEl.hidden = true
   docview.hidden = false
   docTools.hidden = false
-  document.title = `${state.detail.name} · easel`
+  document.title = `${state.detail.name} · Flechita`
   if (file) {
     const screen = state.detail.screens.find((s) => s.file === file)
     if (screen) state.page = screen.page
@@ -420,7 +423,7 @@ function pageScreens(state: DocState) {
 }
 
 function showPage(state: DocState, focus?: string) {
-  localStorage.setItem(`easel:page:${active}`, state.page)
+  localStorage.setItem(`flechita:page:${active}`, state.page)
   const screens = pageScreens(state)
   canvas.setScreens(active, `${active}:${state.page}`, screens, state.theme, focus)
   emptyEl.hidden = state.detail.screens.length > 0
@@ -452,7 +455,7 @@ function renderThemes() {
     sel.value = state.theme[axis] ?? values[0]!
     sel.onchange = () => {
       state.theme[axis] = sel.value
-      localStorage.setItem(`easel:theme:${active}`, JSON.stringify(state.theme))
+      localStorage.setItem(`flechita:theme:${active}`, JSON.stringify(state.theme))
       canvas.setTheme(state.theme)
     }
     themesBox.append(sel)
@@ -561,8 +564,8 @@ function unseenCount(state: DocState) {
 function markSeen(state: DocState) {
   state.seenAt = Date.now()
   state.seen = {}
-  localStorage.setItem(`easel:seen:${state.detail.id}`, String(state.seenAt))
-  localStorage.removeItem(`easel:seen-each:${state.detail.id}`)
+  localStorage.setItem(`flechita:seen:${state.detail.id}`, String(state.seenAt))
+  localStorage.setItem(`flechita:seen-each:${state.detail.id}`, '{}')
   renderSidebar()
   renderTabs()
 }
@@ -574,7 +577,7 @@ function markOneSeen(state: DocState, key: string) {
     : state.changes?.find((c) => c.file === key)
   if (!change || !isUnseen(state, key, change.mtime)) return
   state.seen[key] = Date.now()
-  localStorage.setItem(`easel:seen-each:${state.detail.id}`, JSON.stringify(state.seen))
+  localStorage.setItem(`flechita:seen-each:${state.detail.id}`, JSON.stringify(state.seen))
   renderSidebar()
   renderTabs()
 }
@@ -853,7 +856,7 @@ function renderPanel() {
       </div>
       <div class="section">
         <h3>Review</h3>
-        <p class="hint">Click a screen, and the element under the pointer, then ask your agent to change “the selected element”: it reads the selection through the easel MCP tools. The Changes tab shows what was edited, newest first.</p>
+        <p class="hint">Click a screen, and the element under the pointer, then ask your agent to change “the selected element”: it reads the selection through the Flechita MCP tools. The Changes tab shows what was edited, newest first.</p>
       </div>
       <div class="section">
         <h3>Keys</h3>
@@ -904,7 +907,7 @@ function renderPanel() {
               .slice(0, 6)
               .map((v) => `<li><span>${escapeHtml(v.label)}<br><span class="muted">${v.at ? ago(v.at) : ''}</span></span><button class="btn small" data-compare-version="${escapeHtml(v.id)}">Compare</button></li>`)
               .join('')}</ul>`
-          : '<p class="hint">No earlier versions yet. easel keeps the previous version each time a screen changes, and reads git history.</p>'
+          : '<p class="hint">No earlier versions yet. Flechita keeps the previous version each time a screen changes, and reads git history.</p>'
       }
     </div>
     ${
@@ -956,7 +959,7 @@ function copy(text: string, message: string) {
 // Compare: a screen next to an earlier version, with the changed areas marked.
 
 type CompareMode = 'side' | 'swipe' | 'diff'
-let compareMode: CompareMode = (localStorage.getItem('easel:compare') as CompareMode) ?? 'side'
+let compareMode: CompareMode = (preference('compare') as CompareMode) ?? 'side'
 
 async function openCompare(file: string, version?: string) {
   const state = current()
@@ -1186,7 +1189,7 @@ compareEl.addEventListener('click', (e) => {
   const mode = (target.closest('[data-mode]') as HTMLElement | null)?.dataset.mode as CompareMode | undefined
   if (mode) {
     compareMode = mode
-    localStorage.setItem('easel:compare', mode)
+    localStorage.setItem('flechita:compare', mode)
     compareEl.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-selected', String((b as HTMLElement).dataset.mode === mode)))
     const body = compareEl.querySelector('.compare-body')!
     body.className = `compare-body mode-${mode}`
@@ -1431,7 +1434,7 @@ window.addEventListener('keydown', (e) => {
     const action = key === 'f11' ? 'fullscreen' : e.ctrlKey ? windowsActions[key] : undefined
     if (action) {
       e.preventDefault()
-      if (action !== 'close' || e.shiftKey || !(window as any).easelClose()) webview.postMessage(action)
+      if (action !== 'close' || e.shiftKey || !(window as any).flechitaClose()) webview.postMessage(action)
       return
     }
   }
@@ -1523,15 +1526,15 @@ $('play').addEventListener('click', playDefault)
 function togglePanel() {
   panel.hidden = !panel.hidden
   $('toggle-panel').setAttribute('aria-pressed', String(!panel.hidden))
-  localStorage.setItem('easel:panel', panel.hidden ? 'hidden' : 'shown')
+  localStorage.setItem('flechita:panel', panel.hidden ? 'hidden' : 'shown')
   window.dispatchEvent(new Event('resize'))
 }
 $('toggle-panel').addEventListener('click', togglePanel)
 $('open-settings').addEventListener('click', () => openSettings())
 // The app's Settings… menu item (⌘,) calls this.
-;(window as any).easelSettings = () => openSettings()
+;(window as any).flechitaSettings = () => openSettings()
 // The app's ⌘W: closes the innermost open thing; false when there is none, so the app closes the window.
-;(window as any).easelClose = (): boolean => {
+;(window as any).flechitaClose = (): boolean => {
   if (playing()) {
     closePlay()
     return true
@@ -1550,7 +1553,14 @@ $('open-settings').addEventListener('click', () => openSettings())
   }
   return false
 }
-if (localStorage.getItem('easel:panel') === 'hidden') panel.hidden = true
+if (handlers?.easel && !handlers.flechita) {
+  const view = window as any
+  view.easelShow = view.flechitaShow
+  view.easelSettings = view.flechitaSettings
+  view.easelClose = view.flechitaClose
+}
+
+if (preference('panel') === 'hidden') panel.hidden = true
 $('toggle-panel').setAttribute('aria-pressed', String(!panel.hidden))
 zoomButton.addEventListener('click', () => (compareView ? compareView.set(1) : canvas.fitAll()))
 

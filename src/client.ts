@@ -1,9 +1,9 @@
-/** Talking to the easel server from the CLI and the MCP server: start it when it is not running. */
+/** Talking to the Flechita server from the CLI and the MCP server: start it when it is not running. */
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, openSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { codeVersion, DEFAULT_PORT, EASEL_HOME } from './project'
+import { codeVersion, DEFAULT_PORT, SERVER_ID, FLECHITA_HOME } from './project'
 import { windowsApp } from './windows'
 import { kickService, serviceInstalled } from './service'
 
@@ -20,7 +20,7 @@ async function health(): Promise<{ app?: string; pid?: number; version?: string 
 
 async function healthy(version: string): Promise<boolean> {
   const h = await health()
-  return h?.app === 'easel' && h.version === version
+  return h?.app === SERVER_ID && h.version === version
 }
 
 async function stopServer(pid: number) {
@@ -31,7 +31,7 @@ async function stopServer(pid: number) {
 }
 
 /**
- * An easel server that holds the port but does not answer (wedged, e.g. after the Mac slept): the
+ * A Flechita server that holds the port but does not answer (wedged, e.g. after the Mac slept): the
  * pid of its process, so it can be replaced. Never another program that happens to use the port.
  */
 function unresponsiveServer(): number | undefined {
@@ -61,7 +61,7 @@ export async function killUnresponsiveServer(): Promise<boolean> {
 }
 
 /**
- * Makes sure the server runs easel's current code, starting (or replacing) it in the background.
+ * Makes sure the server runs Flechita's current code, starting (or replacing) it in the background.
  * "Current" is the code on disk, not the code this process started with: an agent session started
  * before an update keeps working with the updated server instead of restarting it on every call.
  */
@@ -76,13 +76,13 @@ let starting: Promise<string> | undefined
 async function startServerIfNeeded(): Promise<string> {
   const running = await health()
   const version = codeVersion()
-  if (running?.app === 'easel' && running.version === version) return ORIGIN
+  if (running?.app === SERVER_ID && running.version === version) return ORIGIN
   // A server that holds the port without answering would keep the new one from listening.
-  if (!running && (await killUnresponsiveServer())) console.error(`easel: the server on port ${DEFAULT_PORT} did not answer; replacing it`)
+  if (!running && (await killUnresponsiveServer())) console.error(`flechita: the server on port ${DEFAULT_PORT} did not answer; replacing it`)
   if (process.platform === 'darwin' && DEFAULT_PORT === 4777 && serviceInstalled()) {
     // The login service runs the server. A stale server holding the port (the service's own or one
     // started by hand) goes first, or the new one could not listen and launchd would keep retrying.
-    if (running?.app === 'easel' && running.pid) await stopServer(running.pid)
+    if (running?.app === SERVER_ID && running.pid) await stopServer(running.pid)
     if (kickService(true)) {
       for (let i = 0; i < 120; i++) {
         await Bun.sleep(150)
@@ -90,15 +90,15 @@ async function startServerIfNeeded(): Promise<string> {
       }
       const now = await health()
       throw new Error(
-        now?.app === 'easel'
-          ? `The easel service runs other code (${now.version}, expected ${version}); see ${join(EASEL_HOME, 'server.log')}`
-          : `The easel service did not come back; see ${join(EASEL_HOME, 'server.log')}`
+        now?.app === SERVER_ID
+          ? `The flechita service runs other code (${now.version}, expected ${version}); see ${join(FLECHITA_HOME, 'server.log')}`
+          : `The flechita service did not come back; see ${join(FLECHITA_HOME, 'server.log')}`
       )
     }
   }
-  if (running?.app === 'easel' && running.pid) await stopServer(running.pid)
-  mkdirSync(EASEL_HOME, { recursive: true })
-  const log = openSync(join(EASEL_HOME, 'server.log'), 'a')
+  if (running?.app === SERVER_ID && running.pid) await stopServer(running.pid)
+  mkdirSync(FLECHITA_HOME, { recursive: true })
+  const log = openSync(join(FLECHITA_HOME, 'server.log'), 'a')
   const child = spawn(process.execPath, [join(import.meta.dir, 'cli.ts'), 'serve'], {
     windowsHide: true,
     detached: true,
@@ -110,7 +110,7 @@ async function startServerIfNeeded(): Promise<string> {
     await Bun.sleep(150)
     if (await healthy(version)) return ORIGIN
   }
-  throw new Error(`The easel server did not start; see ${join(EASEL_HOME, 'server.log')}`)
+  throw new Error(`The Flechita server did not start; see ${join(FLECHITA_HOME, 'server.log')}`)
 }
 
 export async function serverJson<T>(path: string, init?: RequestInit): Promise<T> {
@@ -122,11 +122,11 @@ export async function serverJson<T>(path: string, init?: RequestInit): Promise<T
 
 // The standalone app can live anywhere, including ~/Applications.
 const bundle = join(import.meta.dir, '../../../..')
-const APP = bundle.endsWith('.app') ? bundle : '/Applications/Easel.app'
+const APP = bundle.endsWith('.app') ? bundle : '/Applications/Flechita.app'
 
 /**
  * Shows a document (and a screen of it) in the viewer: in an open window when there is one,
- * else in Easel.app when installed, else in the browser.
+ * else in Flechita.app when installed, else in the browser.
  */
 export async function showInViewer(projectId: string, file?: string, play?: { flow?: string }): Promise<'focused' | 'opened'> {
   const origin = await ensureServer()

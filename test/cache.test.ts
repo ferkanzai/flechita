@@ -4,15 +4,15 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-process.env.EASEL_HOME = mkdtempSync(join(tmpdir(), 'easel-home-'))
-process.env.EASEL_WARM = '0'
+process.env.FLECHITA_HOME = mkdtempSync(join(tmpdir(), 'flechita-home-'))
+process.env.FLECHITA_WARM = '0'
 
 const { CACHE_DIR, cacheStatus, clearCache, pruneScreenThumbs, recordDocument, shortStamp, staleThumbs, thumbPrefix } = await import('../src/cache')
 const { findScreen, initProject, invalidateScreens, readScreen, registerProject, tokensStamp, writeScreen } = await import('../src/project')
 const { restoreVersion, snapshot } = await import('../src/history')
 
 function doc(name: string) {
-  const project = registerProject(initProject(mkdtempSync(join(tmpdir(), 'easel-cache-')), name).dir)
+  const project = registerProject(initProject(mkdtempSync(join(tmpdir(), 'flechita-cache-')), name).dir)
   recordDocument(project)
   return project
 }
@@ -119,7 +119,7 @@ test('missing-document cleanup removes only folders whose document is gone', asy
 
 test('a symlink in the cache that points out of it is not followed', async () => {
   const project = doc('Links')
-  const outside = mkdtempSync(join(tmpdir(), 'easel-outside-'))
+  const outside = mkdtempSync(join(tmpdir(), 'flechita-outside-'))
   put(join(outside, 'precious.txt'), 'keep me')
   put(join(outside, 'dir', 'also.txt'), 'keep me too')
   const thumbs = join(CACHE_DIR, project.id, 'thumbs')
@@ -136,7 +136,7 @@ test('a symlink in the cache that points out of it is not followed', async () =>
 
   // A whole document folder that is a link out of the cache is left alone too.
   const gone = doc('Linked folder')
-  const target = mkdtempSync(join(tmpdir(), 'easel-outside-'))
+  const target = mkdtempSync(join(tmpdir(), 'flechita-outside-'))
   put(join(target, 'thumbs', 'keep.jpg'))
   rmSync(join(CACHE_DIR, gone.id), { recursive: true })
   symlinkSync(target, join(CACHE_DIR, gone.id), 'dir')

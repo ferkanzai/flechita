@@ -1,3 +1,8 @@
+/** Read old preferences in place. The offline player shares this module but never uses storage. */
+export function preference(key: string) {
+  return localStorage.getItem('flechita:' + key) ?? localStorage.getItem('easel:' + key)
+}
+
 export interface DocSummary {
   id: string
   name: string

@@ -3,13 +3,13 @@ import { copyFileSync, mkdtempSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-process.env.EASEL_HOME = mkdtempSync(join(tmpdir(), 'easel-home-'))
+process.env.FLECHITA_HOME = mkdtempSync(join(tmpdir(), 'flechita-home-'))
 
 const project = await import('../src/project')
 const { elementIn, ensureScreenIds, findScreen, initProject, invalidateScreens, listScreens, ownElementIds, readScreen, writeScreen } = project
 
 test('copied and header-less screens get ids of their own; # prefixes still find screens', () => {
-  const project = initProject(mkdtempSync(join(tmpdir(), 'easel-ids-')), 'Ids')
+  const project = initProject(mkdtempSync(join(tmpdir(), 'flechita-ids-')), 'Ids')
   writeScreen(project, 'app/a.html', { id: 'abc123', name: 'A', x: 0, y: 0, width: 402, height: 874 }, '<div>a</div>\n')
   const dir = join(project.dir, 'screens', 'app')
   copyFileSync(join(dir, 'a.html'), join(dir, 'a-copy.html'))
@@ -30,7 +30,7 @@ test('copied and header-less screens get ids of their own; # prefixes still find
 const elementIds = (html: string) => Array.from(html.matchAll(/data-id="([^"]+)"/g), (m) => m[1]!)
 
 test('an element id stays in one screen: copies get their own, and references inside the copy follow', () => {
-  const project = initProject(mkdtempSync(join(tmpdir(), 'easel-ids-')), 'Elements')
+  const project = initProject(mkdtempSync(join(tmpdir(), 'flechita-ids-')), 'Elements')
   const body = '<style>[data-id="card"] { color: red }</style><div data-id="root" data-other-id="root"><p data-id="card">Root</p></div>\n'
   writeScreen(project, 'app/a.html', { id: 'abc123', name: 'A', x: 0, y: 0, width: 402, height: 874 }, body)
 
@@ -51,7 +51,7 @@ test('an element id stays in one screen: copies get their own, and references in
 })
 
 test('a copied file gets its own element ids; the original keeps its', () => {
-  const project = initProject(mkdtempSync(join(tmpdir(), 'easel-ids-')), 'Copies')
+  const project = initProject(mkdtempSync(join(tmpdir(), 'flechita-ids-')), 'Copies')
   writeScreen(project, 'app/a.html', { id: 'abc123', name: 'A', x: 0, y: 0, width: 402, height: 874 }, '<div data-id="root">a</div>\n')
   const dir = join(project.dir, 'screens', 'app')
   copyFileSync(join(dir, 'a.html'), join(dir, 'b.html'))
@@ -81,7 +81,7 @@ test("a screen's root keeps its id and name in step with the header, when it was
 })
 
 test('a new screen lands at the gap its page uses', () => {
-  const doc = project.initProject(mkdtempSync(join(tmpdir(), 'easel-ids-')), 'Gaps')
+  const doc = project.initProject(mkdtempSync(join(tmpdir(), 'flechita-ids-')), 'Gaps')
   const add = (name: string, x: number, y = 0) => project.writeScreen(doc, `app/${name}.html`, { id: `id${name}`, name, x, y, width: 100, height: 100 }, '<div></div>\n')
   add('a', 0)
   expect(project.placeScreen(doc, 100, 100, project.findScreen(doc, 'a'))).toEqual({ x: 180, y: 0 })

@@ -3,14 +3,14 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-process.env.EASEL_HOME = mkdtempSync(join(tmpdir(), 'easel-home-'))
+process.env.FLECHITA_HOME = mkdtempSync(join(tmpdir(), 'flechita-home-'))
 
 const { initProject, listScreens, readScreen, writeScreen } = await import('../src/project')
 const { renderScreenHtml, inlineIcons } = await import('../src/render')
 const { statusBarStyle } = await import('../src/devices')
 
 test("a screen's device is kept in its header and renders the chrome and safe areas", () => {
-  const project = initProject(mkdtempSync(join(tmpdir(), 'easel-devices-')), 'Phones')
+  const project = initProject(mkdtempSync(join(tmpdir(), 'flechita-devices-')), 'Phones')
   writeScreen(project, 'app/home.html', { id: 'ph0ne1', name: 'Home', x: 0, y: 0, width: 402, height: 874, device: 'iphone-17-pro' }, '<div class="pt-safe-top">Hi</div>\n')
   writeScreen(project, 'app/web.html', { id: 'web001', name: 'Web', x: 500, y: 0, width: 1440, height: null }, '<div>Web</div>\n')
   const [home, web] = ['ph0ne1', 'web001'].map((id) => listScreens(project).find((s) => s.id === id)!)
@@ -18,14 +18,14 @@ test("a screen's device is kept in its header and renders the chrome and safe ar
   expect(readScreen(project, home!).meta.device).toBe('iphone-17-pro')
 
   const html = renderScreenHtml(project, home!)
-  expect(html).toContain('data-easel-platform="ios"')
-  expect(html).toContain('data-easel-chrome="iphone-17-pro"')
+  expect(html).toContain('data-flechita-platform="ios"')
+  expect(html).toContain('data-flechita-chrome="iphone-17-pro"')
   expect(html).toContain('--safe-top:62px')
   expect(html).toContain('--spacing-safe-top: 62px')
   expect(html).toContain('9:41')
 
   const plain = renderScreenHtml(project, web!)
-  expect(plain).not.toContain('data-easel-chrome')
+  expect(plain).not.toContain('data-flechita-chrome')
   expect(plain).not.toContain('--safe-top')
 })
 

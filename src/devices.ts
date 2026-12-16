@@ -2,7 +2,7 @@
  * Phones a screen can be designed for. A screen whose header names a `device` gets that device's
  * frame size, safe areas (as CSS variables and Tailwind spacing) and the system chrome the
  * screen's app does not draw itself: status bar, Dynamic Island or camera, home indicator or
- * gesture bar. easel draws the chrome over the screen; the screen's markup is only the app.
+ * gesture bar. Flechita draws the chrome over the screen; the screen's markup is only the app.
  *
  * Sizes are in points (iOS) and dp (Android). iPhones from Apple's iOS 26 safe areas; the Pixel
  * measured on the Android 15 emulator (1080×2424 at 420 dpi: status bar 142px, gesture bar 63px).
@@ -76,8 +76,8 @@ export function systemFont(device: Device): string {
 export function deviceCss(device: Device): string {
   return `:root{--safe-top:${device.safeTop}px;--safe-bottom:${device.safeBottom}px;--status-bar:${device.statusBar}px;--font-system:${systemFont(device)}}
 body{position:relative}
-[data-easel-chrome]{position:absolute;inset:0;pointer-events:none;z-index:2147483647;overflow:hidden}
-[data-easel-chrome]>*{position:absolute}`
+[data-flechita-chrome]{position:absolute;inset:0;pointer-events:none;z-index:2147483647;overflow:hidden}
+[data-flechita-chrome]>*{position:absolute}`
 }
 
 /** Tailwind theme keys for the safe areas (`pt-safe-top`, `pb-safe-bottom`, `h-safe-top`…) and `font-system`. */
@@ -103,7 +103,7 @@ export function statusBarStyle(body: string, theme: Record<string, string>): Sta
 export function deviceChrome(device: Device, style: StatusBarStyle): string {
   const color = style === 'light' ? '#fff' : '#000'
   const parts = device.platform === 'ios' ? iosChrome(device, style, color) : androidChrome(device, style, style === 'light' ? '#fff' : '#1d1b20')
-  return `<div data-easel-chrome="${device.id}" aria-hidden="true" style="color:${color}">${parts}</div>`
+  return `<div data-flechita-chrome="${device.id}" aria-hidden="true" style="color:${color}">${parts}</div>`
 }
 
 function iosChrome(device: Device, style: StatusBarStyle, color: string): string {

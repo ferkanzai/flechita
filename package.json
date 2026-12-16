@@ -1,7 +1,7 @@
 {
-  "name": "easel",
+  "name": "flechita",
   "version": "0.1.0",
-  "description": "Review HTML prototypes on a live canvas. Show your coding agent the exact element over MCP, try the flow and review the edit in Git.",
+  "description": "Point at a button. Your agent knows which one. Review HTML prototypes, try clickable flows and compare designs across Git worktrees with Flechita and MCP.",
   "author": "Fernando Carmona (https://github.com/ferkanzai)",
   "repository": "github:ferkanzai/easel",
   "homepage": "https://github.com/ferkanzai/easel#readme",
@@ -9,7 +9,7 @@
   "license": "MIT",
   "type": "module",
   "bin": {
-    "easel": "src/cli.ts"
+    "flechita": "src/cli.ts"
   },
   "engines": {
     "bun": ">=1.4"
@@ -21,6 +21,7 @@
     "canvas",
     "prototyping",
     "design-review",
+    "git-worktrees",
     "html",
     "pen.dev"
   ],
@@ -29,7 +30,7 @@
     "build:demo": "bun scripts/build-demo.ts",
     "check:demo": "bun scripts/check-demo.ts",
     "serve": "bun src/cli.ts serve",
-    "dev": "EASEL_DEV=1 bun src/cli.ts serve",
+    "dev": "FLECHITA_DEV=1 bun src/cli.ts serve",
     "typecheck": "tsc --noEmit -p .",
     "test": "bun test",
     "postinstall": "playwright-core install chromium-headless-shell",

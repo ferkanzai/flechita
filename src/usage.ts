@@ -4,17 +4,17 @@
  */
 import { Database } from 'bun:sqlite'
 import { mkdirSync } from 'node:fs'
-import { basename, join } from 'node:path'
+import { join } from 'node:path'
 
-import { EASEL_HOME, isDocument, loadProject } from './project'
+import { documentName, FLECHITA_HOME, isDocument, loadProject } from './project'
 
-export const USAGE_DB = join(EASEL_HOME, 'usage.db')
+export const USAGE_DB = join(FLECHITA_HOME, 'usage.db')
 
 let db: Database | undefined
 
 function open(): Database {
   if (db) return db
-  mkdirSync(EASEL_HOME, { recursive: true })
+  mkdirSync(FLECHITA_HOME, { recursive: true })
   db = new Database(USAGE_DB, { create: true })
   db.exec('PRAGMA journal_mode = WAL')
   db.exec('PRAGMA busy_timeout = 2000')
@@ -157,7 +157,7 @@ function projectName(dir: string | null): string {
   try {
     if (isDocument(dir)) return loadProject(dir).config.name
   } catch {}
-  return basename(dir).replace(/\.easel$/, '')
+  return documentName(dir)
 }
 
 function percentile(sorted: number[], p: number) {

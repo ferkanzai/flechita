@@ -37,7 +37,7 @@ def check_mcp(command, env, cwd):
             hello = send(id=1, method='initialize', params={
                 'protocolVersion': '2025-03-26', 'capabilities': {}, 'clientInfo': {'name': 'smoke', 'version': '1'}
             })
-            assert hello['serverInfo']['name'] == 'easel'
+            assert hello['serverInfo']['name'] == 'flechita'
             send(method='notifications/initialized')
             flows = send(id=2, method='tools/call', params={'name': 'list_flows', 'arguments': {}})
             assert 'Share a sighting' in flows['content'][0]['text']
@@ -52,21 +52,21 @@ def check_mcp(command, env, cwd):
 
 
 def check(folder, arch):
-    artifact = release / (f'Easel-macos-{arch}.zip' if mac else 'Easel-windows-x64.exe')
+    artifact = release / (f'Flechita-macos-{arch}.zip' if mac else 'Flechita-windows-x64.exe')
     assert hashlib.sha256(artifact.read_bytes()).hexdigest() == Path(str(artifact) + '.sha256').read_text().split()[0]
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 0))
         port = str(sock.getsockname()[1])
     origin = 'http://127.0.0.1:' + port
     home = folder / 'profile'
-    env = dict(os.environ, EASEL_HOME=str(home), EASEL_PORT=port, EASEL_WARM='0',
+    env = dict(os.environ, FLECHITA_HOME=str(home), FLECHITA_PORT=port, FLECHITA_WARM='0',
                PLAYWRIGHT_BROWSERS_PATH=str(folder / 'no-browser-cache'))
     if mac:
         env.update(HOME=str(folder), CFFIXED_USER_HOME=str(folder), PATH='/usr/bin:/bin:/usr/sbin:/sbin')
         subprocess.run(['ditto', '-x', '-k', artifact, folder], check=True)
-        app = folder / 'Easel.app'
+        app = folder / 'Flechita.app'
         subprocess.run(['codesign', '--verify', '--deep', '--strict', app], check=True)
-        exe = app / 'Contents/MacOS/Easel'
+        exe = app / 'Contents/MacOS/Flechita'
     else:
         exe = folder / artifact.name
         shutil.copyfile(artifact, exe)
@@ -80,7 +80,7 @@ def check(folder, arch):
         # --smoke exits only when the embedded web view has loaded the viewer.
         subprocess.run([exe, '--smoke'], cwd=folder, env=env, check=True, timeout=150)
         health = api('health')
-        assert health['app'] == 'easel'
+        assert health['app'] == 'flechita'
         pid = health['pid']
         assert api('projects') == []
         sample = api('sample', b'{}')
@@ -106,5 +106,5 @@ parser.add_argument('--arch', choices=['arm64', 'x64'], default='arm64' if mac a
 args = parser.parse_args()
 if not mac and args.arch != 'x64':
     parser.error('The standalone Windows build targets x64.')
-with tempfile.TemporaryDirectory(prefix="Easel's standalone test ") as temp:
+with tempfile.TemporaryDirectory(prefix="Flechita's standalone test ") as temp:
     check(Path(temp), args.arch)

@@ -1,12 +1,12 @@
-# Designing with easel
+# Designing with Flechita
 
-easel keeps a product's designs in its repository, as a `.easel` document: a folder of plain
-files, one HTML file per screen, grouped into pages. The user reviews them in the easel viewer,
+Flechita keeps a product's designs in its repository, as a `.flechita` document: a folder of plain
+files, one HTML file per screen, grouped into pages. The user reviews them in the Flechita viewer,
 an infinite canvas that updates live as you write. You design by writing those files and
 checking them with screenshots. There is no hidden state: what is in the files is the design.
 
 ```
-design/app.easel/
+design/app.flechita/
   manifest.json        name, fonts, theme axes, page order
   tokens.css           design tokens (CSS custom properties), with theme values
   tokens/campo.css     optional token sets: other design systems pages opt into
@@ -24,7 +24,7 @@ design/app.easel/
    font; components for every repeated piece.
 2. **Write.** `create_screen` for a new screen (on a `page`; a new page name creates it), or
    `duplicate_screen` for a variant or a state of an existing one, placed `near` it. Edit
-   existing screens directly in their files (`<document>.easel/screens/<page>/*.html`) with your
+   existing screens directly in their files (`<document>.flechita/screens/<page>/*.html`) with your
    normal file tools. The user sees every edit in the viewer's Changes list, and can compare it
    with the version before.
 3. **Look.** Call `screenshot` after every change and actually look at the image. It also reports
@@ -83,16 +83,24 @@ task: the viewer's Play mode shows screens full screen and follows links between
 
 ## What changed
 
-The user reviews your work in the viewer's Changes list. You can see the same:
+**Check the worktree first.** Screen and element IDs repeat across checkouts. Use
+`get_selection` to confirm the document path when the user points to something. If
+it belongs to a different worktree than the one the user asked for, resolve that
+before editing. Pass the intended document's absolute path as `document`. Existing
+`.easel` packages work in place. Keep their folder name and header format.
 
-- `list_changes`: screens edited, newest first (uncommitted git edits, and every edit the easel
-  server saw), with the versions each can be compared with.
-- `compare_screen`: the earlier version next to the current one with the changed areas boxed. Use
-  it to check that an edit changed only what was intended.
-- `restore_version`: put a screen back to an earlier version, only when the user asks. The
-  replaced version is kept, so it can be undone.
+- Use `list_changes` in that document for uncommitted edits and local versions
+  Flechita observed. Pass `all: true` to include screens with only Git history.
+- Pass a version from that list to `compare_screen`. It returns an image with
+  changed areas boxed. Check `data-goto` and transitions separately.
+- Use `restore_version` only when asked. It preserves the version it replaces.
 
-The earlier versions live in easel's cache (~/.easel/cache). When the user asks to free disk space,
+The user can compare a branch with the merge base or their own copy under
+**Changes → Other worktrees**. The desktop and full browser viewer offer
+**Side by side**, **Swipe** and **Highlight**. Name the branch and the version
+you checked so the user can reproduce the comparison.
+
+Local versions live in Flechita's cache. When the user asks to free disk space,
 use `cache_status` and `clear_cache` (try `dry_run` first) rather than deleting files: clearing
 thumbnails or unused documents never removes the version history of a document that exists.
 
@@ -102,7 +110,7 @@ changed, on which pages.
 ## Screen files
 
 ```html
-<!-- easel {"id":"k3f9a2","name":"Checkout · 402","x":1200,"y":0,"width":402,"height":874} -->
+<!-- flechita {"id":"k3f9a2","name":"Checkout · 402","x":1200,"y":0,"width":402,"height":874} -->
 <div data-name="Checkout" class="flex flex-col bg-background text-foreground font-sans" style="height:874px">
   ...
 </div>
@@ -154,7 +162,7 @@ changed, on which pages.
   Symbols) on Android, see "Phone apps".
 - Images: files in the document (`assets/hero.jpg`) or next to it (`../assets/hero.jpg`), or
   `https://` URLs. Paths start at the document's folder wherever the screen's file sits, so
-  `../assets/hero.jpg` in `design/x.easel/screens/app/a.html` is `design/assets/hero.jpg`. Use `<img class="object-cover">` or a `background-image`. Never invent
+  `../assets/hero.jpg` in `design/x.flechita/screens/app/a.html` is `design/assets/hero.jpg`. Use `<img class="object-cover">` or a `background-image`. Never invent
   image URLs you have not seen work; a missing image shows up in the screenshot report. When no
   real image is available, use a tasteful neutral block with an icon, not a broken image.
 - Fonts: families listed in `manifest.json` under `fonts` load from Google Fonts in every
@@ -216,7 +224,7 @@ Give every screen of a native app a **device**: `create_screen({ device: "iphone
 `update_screen({ device })`. It is saved in the header (`"device":"iphone-17-pro"`) and does
 three things:
 
-- **easel draws the system chrome** over the screen: on iPhone the status bar (9:41, signal,
+- **Flechita draws the system chrome** over the screen: on iPhone the status bar (9:41, signal,
   Wi-Fi, battery), the Dynamic Island and the home indicator; on Android the status bar, the
   camera punch hole and the gesture bar. Never draw these yourself: your markup is only what the
   app draws. The status bar's content is black on light screens and white in dark mode; set

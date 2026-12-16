@@ -1,4 +1,4 @@
-"""Build a relocatable Easel client. Usage: python3 scripts/desktop-release.py macos|windows [--arch arm64|x64]"""
+"""Build a relocatable Flechita client. Usage: python3 scripts/desktop-release.py macos|windows [--arch arm64|x64]"""
 import argparse
 import hashlib
 import json
@@ -65,7 +65,7 @@ def prepare(runtime, mac, arch):
                 shutil.rmtree(path)
             else:
                 path.unlink()
-    for folder in ['src', 'examples/sample.easel']:
+    for folder in ['src', 'examples/sample.flechita']:
         shutil.copytree(root / folder, runtime / folder, ignore=shutil.ignore_patterns('.DS_Store', '.env*', '*.log'))
 
     platform = ('darwin-aarch64' if arch == 'arm64' else 'darwin-x64') if mac else 'windows-x64'
@@ -94,7 +94,7 @@ def prepare(runtime, mac, arch):
 
 
 def windows(runtime):
-    project = root / 'windows/Easel.csproj'
+    project = root / 'windows/Flechita.csproj'
     run('dotnet', 'restore', project, '-r', 'win-x64')
     assets = json.loads((root / 'windows/obj/project.assets.json').read_text(encoding='utf-8-sig'))
     with zipfile.ZipFile(work / 'runtime.zip', 'w', zipfile.ZIP_DEFLATED, compresslevel=5) as out:
@@ -108,19 +108,19 @@ def windows(runtime):
                         out.write(path, 'licenses/' + path.relative_to(cache).as_posix())
     output = work / 'publish'
     run('dotnet', 'publish', project, '-c', 'Release', '-r', 'win-x64', '--self-contained',
-        '-p:PortableEasel=true', '-o', output)
-    dest = release / 'Easel-windows-x64.exe'
-    shutil.copyfile(output / 'Easel.exe', dest)
+        '-p:PortableFlechita=true', '-o', output)
+    dest = release / 'Flechita-windows-x64.exe'
+    shutil.copyfile(output / 'Flechita.exe', dest)
     return dest
 
 
 def macos(runtime, arch):
     run('bun', 'scripts/build-app.ts', '--portable', f'--arch={arch}')
-    app = root / f'build/macos-{arch}/Easel.app'
+    app = root / f'build/macos-{arch}/Flechita.app'
     runtime.rename(app / 'Contents/Resources/runtime')
     run('codesign', '--force', '--sign', '-', app)
     run('codesign', '--verify', '--deep', '--strict', app)
-    dest = release / f'Easel-macos-{arch}.zip'
+    dest = release / f'Flechita-macos-{arch}.zip'
     run('ditto', '-c', '-k', '--keepParent', '--norsrc', app, dest)
     return dest
 

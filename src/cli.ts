@@ -4,33 +4,33 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { parseArgs } from 'node:util'
 
-import { DEFAULT_PORT, EXTENSION, findDocuments, findElement, findScreen, initProject, isDocument, listPages, listScreens, registerProject, type Project, type Screen } from './project'
+import { DEFAULT_PORT, SERVER_ID, findDocuments, findElement, findScreen, initProject, isDocument, listPages, listScreens, registerProject, type Project, type Screen } from './project'
 
-const HELP = `Easel — Review HTML prototypes and show your coding agent exactly what to change.
+const HELP = `Flechita — Point at a button. Your agent knows which one.
 
 Usage:
-  easel demo                    Play a local copy of Field notes. Choose Done for the canvas
-  easel open [path | screen]    Open a .easel document (or the one in this repository) in the viewer
-  easel import <file.pen>       Convert a Pen.dev file into <name>.easel next to it (--name <name>)
-  easel init                    Create design/<name>.easel here (--name <name>)
-  easel list                    List the pages and screens of this repository's document
-  easel screenshot <screen>     Save a PNG (-o <file>, --theme mode:dark, --scale 2). <screen> is a file,
+  flechita demo                    Play a local copy of Field notes. Choose Done for the canvas
+  flechita open [path | screen]    Open a .flechita document (or the one in this repository) in the viewer
+  flechita import <file.pen>       Convert a Pen.dev file into <name>.flechita next to it (--name <name>)
+  flechita init                    Create design/<name>.flechita here (--name <name>)
+  flechita list                    List the pages and screens of this repository's document
+  flechita screenshot <screen>     Save a PNG (-o <file>, --theme mode:dark, --scale 2). <screen> is a file,
                                 id or name, a screen file's path, or an element's data-id; --element <id>
                                 or --selector <css> captures one element of the screen
 
-  open, list and screenshot use the document in this repository; -d <path to .easel> names another.
-  easel app                     Install the desktop app (macOS or Windows)
-  easel service install|uninstall  Run the server in the background, from login (macOS or Windows)
-  easel serve                   Run the server in this terminal
-  easel stop                    Stop the server
-  easel mcp                     Run the MCP server on stdio (for agents)
-  easel setup                   Register the MCP server with Claude Code (user scope)
+  open, list and screenshot use the document in this repository; -d <path to .flechita> names another.
+  flechita app                     Install the desktop app (macOS or Windows)
+  flechita service install|uninstall  Run the server in the background, from login (macOS or Windows)
+  flechita serve                   Run the server in this terminal
+  flechita stop                    Stop the server
+  flechita mcp                     Run the MCP server on stdio (for agents)
+  flechita setup                   Register the MCP server with Claude Code (user scope)
 
 Viewer: http://127.0.0.1:${DEFAULT_PORT}`
 
 const [command, ...rest] = process.argv.slice(2)
 
-/** The document `-d` names (a .easel path, or a folder holding one), else the one here. */
+/** The document `-d` names (a .flechita path, or a folder holding one), else the one here. */
 function project(doc?: string): Project {
   const start = doc ? resolve(doc) : process.cwd()
   if (doc && !existsSync(start)) {
@@ -39,21 +39,21 @@ function project(doc?: string): Project {
   }
   const docs = findDocuments(start)
   if (docs.length === 0) {
-    console.error(`No .easel document ${doc ? `in ${start}` : 'here'}. Run \`easel init\` or \`easel import <file.pen>\`, or pass -d <path to .easel>.`)
+    console.error(`No .flechita document ${doc ? `in ${start}` : 'here'}. Run \`flechita init\` or \`flechita import <file.pen>\`, or pass -d <path to .flechita>.`)
     process.exit(1)
   }
   if (docs.length > 1) console.warn(`Several documents here; using ${docs[0]} (pass -d to pick one)`)
   return registerProject(docs[0]!)
 }
 
-/** A screen file given as a path (e.g. design/app.easel/screens/home/a.html): its document and screen. */
+/** A screen file given as a path (e.g. design/app.flechita/screens/home/a.html): its document and screen. */
 function screenFromPath(ref: string): { project: Project; screen: Screen } | undefined {
   const path = resolve(ref)
   if (!ref.endsWith('.html') || !existsSync(path)) return undefined
-  const marker = `${EXTENSION}${sep}screens${sep}`
+  const marker = `${sep}screens${sep}`
   const at = path.lastIndexOf(marker)
-  if (at < 0) return undefined
-  const p = project(path.slice(0, at + EXTENSION.length))
+  if (at < 0 || !isDocument(path.slice(0, at))) return undefined
+  const p = project(path.slice(0, at))
   const screen = findScreen(p, relative(join(p.dir, 'screens'), path).split(sep).join('/'))
   return screen ? { project: p, screen } : undefined
 }
@@ -65,11 +65,11 @@ switch (command) {
     const { startServer } = await import('./server')
     try {
       const server = startServer()
-      console.log(`easel: http://${server.hostname}:${server.port}`)
+      console.log(`flechita: http://${server.hostname}:${server.port}`)
       const { replaceWhenCodeChanges } = await import('./service')
       replaceWhenCodeChanges(() => server.stop(true))
     } catch (error) {
-      console.error(`easel: could not listen on port ${DEFAULT_PORT} (${(error as Error).message}). Is another server running? \`easel stop\``)
+      console.error(`flechita: could not listen on port ${DEFAULT_PORT} (${(error as Error).message}). Is another server running? \`flechita stop\``)
       process.exit(1)
     }
     break
@@ -107,7 +107,7 @@ switch (command) {
     const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options: { name: { type: 'string' } } })
     const file = positionals[0]
     if (!file || !file.endsWith('.pen')) {
-      console.error('Usage: easel import <file.pen> [--name <name>]')
+      console.error('Usage: flechita import <file.pen> [--name <name>]')
       process.exit(1)
     }
     const { convertPen, packageFor } = await import('./pen/convert')
@@ -171,7 +171,7 @@ switch (command) {
       if (holder) target = { project: p, screen: holder }
     }
     if (!target) {
-      console.error(ref ? `No screen or element "${ref}"` : 'Usage: easel screenshot <screen> [-d <document>] [--element <data-id>] [-o <file>]')
+      console.error(ref ? `No screen or element "${ref}"` : 'Usage: flechita screenshot <screen> [-d <document>] [--element <data-id>] [-o <file>]')
       process.exit(1)
     }
     const { project: p, screen } = target
@@ -211,12 +211,12 @@ switch (command) {
       break
     }
     if (process.platform !== 'darwin') {
-      console.error('The desktop app requires macOS or Windows. Use `easel open` in a browser.')
+      console.error('The desktop app requires macOS or Windows. Use `flechita open` in a browser.')
       process.exit(1)
     }
     const build = spawnSync(process.execPath, [join(import.meta.dir, '..', 'scripts', 'build-app.ts')], { stdio: 'inherit' })
     if (build.status !== 0) process.exit(build.status ?? 1)
-    if (!rest.includes('--no-launch')) spawnSync('open', ['/Applications/Easel.app'])
+    if (!rest.includes('--no-launch')) spawnSync('open', ['/Applications/Flechita.app'])
     break
   }
   case 'service': {
@@ -225,43 +225,47 @@ switch (command) {
       installService()
       markBackgroundAsked()
       if (process.platform === 'win32') await (await import('./client')).ensureServer()
-      console.log('The easel server now starts at login.')
+      console.log('The Flechita server now starts at login.')
     } else if (rest[0] === 'uninstall') {
       uninstallService()
       markBackgroundAsked()
       console.log('Removed the login service. The server now runs only while the app or an agent uses it.')
     } else {
-      console.log(serviceInstalled() ? 'The login service is installed.' : 'No login service. Install it with `easel service install`.')
+      console.log(serviceInstalled() ? 'The login service is installed.' : 'No login service. Install it with `flechita service install`.')
     }
     break
   }
   case 'stop': {
     const { serviceInstalled } = await import('./service')
     if (process.platform === 'darwin' && DEFAULT_PORT === 4777 && serviceInstalled()) {
-      console.log('The server runs as a login service and would come straight back. Use `easel service uninstall` to stop it for good.')
+      console.log('The server runs as a login service and would come straight back. Use `flechita service uninstall` to stop it for good.')
       break
     }
     try {
       const res = await fetch(`http://127.0.0.1:${DEFAULT_PORT}/api/health`, { signal: AbortSignal.timeout(2000) })
       const { app, pid } = (await res.json()) as { app?: string; pid?: number }
-      if (!res.ok || app !== 'easel' || !pid || !Number.isInteger(pid) || pid <= 1) {
-        console.error(`No Easel server identified on port ${DEFAULT_PORT}.`)
+      if (!res.ok || app !== SERVER_ID || !pid || !Number.isInteger(pid) || pid <= 1) {
+        console.error(`No Flechita server identified on port ${DEFAULT_PORT}.`)
         process.exit(1)
       }
       process.kill(pid)
-      console.log('Stopped the easel server.')
+      console.log('Stopped the Flechita server.')
     } catch {
       const { killUnresponsiveServer } = await import('./client')
-      console.log((await killUnresponsiveServer()) ? 'Stopped the easel server (it was not answering).' : 'The easel server is not running.')
+      console.log((await killUnresponsiveServer()) ? 'Stopped the Flechita server (it was not answering).' : 'The Flechita server is not running.')
     }
     break
   }
   case 'setup': {
     const cli = resolve(import.meta.path)
-    spawnSync('claude', ['mcp', 'remove', '--scope', 'user', 'easel'], { stdio: 'ignore' })
-    const claude = spawnSync('claude', ['mcp', 'add', '--scope', 'user', 'easel', '--', process.execPath, cli, 'mcp', '--agent', 'claude-code'], { stdio: 'inherit' })
-    if (claude.status === 0) console.log('Registered the easel MCP server with Claude Code for every project.')
-    else console.log(`Could not run \`claude\`. Register it by hand:\n  claude mcp add --scope user easel -- ${process.execPath} ${cli} mcp --agent claude-code`)
+    const { setAgent } = await import('./agents')
+    try {
+      setAgent('claude-code', true)
+      console.log('Registered the Flechita MCP server with Claude Code for every project.')
+    } catch (error) {
+      console.error(`${(error as Error).message}\nRegister manually with claude mcp add --scope user flechita -- ${process.execPath} ${cli} mcp --agent claude-code`)
+      process.exitCode = 1
+    }
     console.log(`\nOther agents (Codex, Cursor, OpenCode, …): turn them on in the viewer's Settings (⌘,), or use an MCP server on stdio with command\n  ${process.execPath} ${cli} mcp`)
     break
   }

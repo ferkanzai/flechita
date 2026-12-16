@@ -1,6 +1,6 @@
 # Security and privacy
 
-Easel is a local development tool for designs and repositories you trust. Use the latest
+Flechita is a local development tool for designs and repositories you trust. Use the latest
 source or preview when reporting a problem. There are no maintained long-term release branches.
 
 ## Report a problem
@@ -32,14 +32,14 @@ reproduction publicly.
   edit or delete screens, and access other recent documents. Your client may send this
   information to a model provider. Check its permissions and data handling before connecting.
 - **Settings.** Enabling an agent updates that client's user configuration. Direct edits
-  to an existing config create a `.easel-backup` file that can also contain secrets.
+  to an existing config create a `.flechita-backup` file that can also contain secrets.
   Starting the server at login is optional. Disable it in **Settings → About** before
   removing an installation.
 
 ## Data on this computer
 
-The design is a directory in your project. Git can retain earlier revisions. Easel also
-keeps local state in `~/.easel` by default, including recent paths, a working sample,
+The design is a directory in your project. Git can retain earlier revisions. Flechita also
+keeps local state in `~/.flechita` by default, including recent paths, a working sample,
 logs, rendered thumbnails, snapshots and `usage.db`. Usage records include client and
 project identifiers, working directories, tool names, time, duration and errors. The
 viewer also stores preferences in its web view or browser profile.

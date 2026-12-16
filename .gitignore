@@ -4,7 +4,7 @@ node_modules/
 build/
 windows/bin/
 windows/obj/
-windows/Easel.exe
+windows/Flechita.exe
 .env
 .env.*
 !.env.example

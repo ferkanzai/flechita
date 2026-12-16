@@ -8,11 +8,11 @@ record Installation(string Bun, string Cli)
 {
     public static Installation Load()
     {
-#if PORTABLE_EASEL
+#if PORTABLE_FLECHITA
         // A new build has a new module ID. Publish the entire runtime atomically so
         // simultaneous launches (including MCP) never see a partially extracted tree.
         var assembly = typeof(Installation).Assembly;
-        var parent = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Easel", "runtime");
+        var parent = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Flechita", "runtime");
         var target = Path.Combine(parent, assembly.ManifestModule.ModuleVersionId.ToString("N"));
         if (!Directory.Exists(target))
         {
@@ -29,7 +29,7 @@ record Installation(string Bun, string Cli)
                 if (Directory.Exists(staging)) Directory.Delete(staging, true);
             }
         }
-        Environment.SetEnvironmentVariable("EASEL_WINDOWS_APP", Environment.ProcessPath);
+        Environment.SetEnvironmentVariable("FLECHITA_WINDOWS_APP", Environment.ProcessPath);
         return new(Path.Combine(target, "bun.exe"), Path.Combine(target, "src", "cli.ts"));
 #else
         var json = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "installation.json"));
@@ -54,7 +54,7 @@ record Installation(string Bun, string Cli)
         if (child.ExitCode != 0) throw new Exception(await error);
         var origin = new Uri((await output).Trim());
         if (origin.Scheme != "http" || origin.Host != "127.0.0.1")
-            throw new Exception("Expected a local Easel server.");
+            throw new Exception("Expected a local Flechita server.");
         return origin;
     }
 }
@@ -70,7 +70,7 @@ class Viewer : Form
     public Viewer(Installation installation, bool smoke)
     {
         this.smoke = smoke;
-        Text = "Easel";
+        Text = "Flechita";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         StartPosition = FormStartPosition.CenterScreen;
         Size = new Size(1440, 960);
@@ -81,7 +81,10 @@ class Viewer : Form
             try
             {
                 origin = await installation.StartServer();
-                var profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Easel", "WebView2");
+                var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                var profile = Path.Combine(local, "Flechita", "WebView2");
+                var previous = Path.Combine(local, "Easel", "WebView2");
+                if (!Directory.Exists(profile) && Directory.Exists(previous)) profile = previous;
                 await web.EnsureCoreWebView2Async(await CoreWebView2Environment.CreateAsync(null, profile));
                 web.AllowExternalDrop = false;
                 var core = web.CoreWebView2;
@@ -103,7 +106,7 @@ class Viewer : Form
                 core.NavigationCompleted += (_, e) =>
                 {
                     if (!e.IsSuccess && e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled)
-                        Fail($"Could not load Easel ({e.WebErrorStatus}).");
+                        Fail($"Could not load Flechita ({e.WebErrorStatus}).");
                 };
                 web.Source = origin;
             }
@@ -116,7 +119,7 @@ class Viewer : Form
     void Fail(string message)
     {
         Environment.ExitCode = 1;
-        if (!smoke) MessageBox.Show(this, message, "Easel", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        if (!smoke) MessageBox.Show(this, message, "Flechita", MessageBoxButtons.OK, MessageBoxIcon.Error);
         Close();
     }
 
@@ -129,7 +132,7 @@ class Viewer : Form
                 Close();
                 break;
             case "open":
-                using (var folder = new FolderBrowserDialog { Description = "Open a .easel folder or repository", UseDescriptionForTitle = true })
+                using (var folder = new FolderBrowserDialog { Description = "Open a .flechita folder or repository", UseDescriptionForTitle = true })
                     if (folder.ShowDialog(this) == DialogResult.OK) Open(folder.SelectedPath);
                 break;
             case "import":
@@ -212,7 +215,7 @@ static class Program
         catch (Exception ex)
         {
             Environment.ExitCode = 1;
-            if (!smoke && args.FirstOrDefault() != "mcp") MessageBox.Show(ex.Message, "Easel");
+            if (!smoke && args.FirstOrDefault() != "mcp") MessageBox.Show(ex.Message, "Flechita");
         }
     }
 }

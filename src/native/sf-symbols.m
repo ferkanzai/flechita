@@ -1,6 +1,6 @@
 // SF Symbols as SVG, read from the system's own symbol catalogue (CoreGlyphs), so nothing of
-// Apple's is bundled with easel. Apple's licence allows SF Symbols in mock-ups of apps for its
-// platforms, which is what easel's iOS screens are.
+// Apple's is bundled with flechita. Apple's licence allows SF Symbols in mock-ups of apps for its
+// platforms, which is what flechita's iOS screens are.
 //
 //   sf-symbols <weight 1-9> <name>...   →  {"name": "<svg …>" | null, …}
 //

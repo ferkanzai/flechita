@@ -1,7 +1,7 @@
 import type { Change } from './api'
 
 /**
- * What really changed: uncommitted edits, and edits easel saw happen since the screen was last
+ * What really changed: uncommitted edits, and edits Flechita saw happen since the screen was last
  * committed. "New" says nothing when the whole document is new (never committed), so then only
  * seen edits count.
  */

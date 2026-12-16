@@ -25,9 +25,9 @@ bun test
 bun run check:demo
 ```
 
-The last command builds and tests `build/release/Easel-demo.html`. Use `bun run build:demo`
+The last command builds and tests `build/release/Flechita-demo.html`. Use `bun run build:demo`
 if you only need the portable HTML. It contains the six checked-in screens, their assets
-and Easel's Play mode. **Done → Try the new label** previews the change locally.
+and Flechita's Play mode. **Done → Try the new label** previews the change locally.
 The live viewer check makes the same edit through MCP in a temporary copy.
 
 ### macOS on Apple silicon and Intel
@@ -40,7 +40,7 @@ python3 scripts/check-desktop.py
 ```
 
 The default target matches the Mac doing the build. The output is
-`build/release/Easel-macos-arm64.zip` on Apple silicon or `build/release/Easel-macos-x64.zip`
+`build/release/Flechita-macos-arm64.zip` on Apple silicon or `build/release/Flechita-macos-x64.zip`
 on Intel. Both target macOS 13 or later. Pass `--arch x64` or `--arch arm64` to both commands
 to choose an architecture explicitly. Test on a matching runner before release.
 
@@ -59,7 +59,7 @@ python scripts/desktop-release.py windows
 python scripts/check-desktop.py
 ```
 
-The build produces `build/release/Easel-windows-x64.exe`. The output is unsigned.
+The build produces `build/release/Flechita-windows-x64.exe`. The output is unsigned.
 A cross-build still needs a Windows machine for the WebView2 test. If a release is
 code-signed, regenerate the checksum after signing and test that exact file.
 
@@ -72,7 +72,7 @@ alongside the lockfile. Preserve third-party license files.
 
 [The smoke test](../scripts/check-desktop.py) verifies the hash, puts the client in a
 temporary location with spaces and an apostrophe in its name, starts the native viewer
-with a fresh Easel home, opens the sample and uses the advertised MCP command to list
+with a fresh Flechita home, opens the sample and uses the advertised MCP command to list
 flows and render a screenshot. macOS also checks the signature after running the app.
 The Windows CI job separately verifies the checkout-backed app and login shortcuts.
 
@@ -85,23 +85,32 @@ signature is a separate check.
 On macOS, run these commands next to the files. Substitute `x64` for `arm64` on Intel.
 
 ```sh
-shasum -a 256 -c Easel-macos-arm64.zip.sha256
-shasum -a 256 -c Easel-demo.html.sha256
+shasum -a 256 -c Flechita-macos-arm64.zip.sha256
+shasum -a 256 -c Flechita-demo.html.sha256
 ```
 
 On Windows, use PowerShell in the download directory.
 
 ```powershell
-$expected = (Get-Content .\Easel-windows-x64.exe.sha256 -Raw).Split(' ')[0]
-$actual = (Get-FileHash .\Easel-windows-x64.exe -Algorithm SHA256).Hash
-if ($actual -ne $expected) { throw 'Easel checksum mismatch' }
+$expected = (Get-Content .\Flechita-windows-x64.exe.sha256 -Raw).Split(' ')[0]
+$actual = (Get-FileHash .\Flechita-windows-x64.exe -Algorithm SHA256).Hash
+if ($actual -ne $expected) { throw 'Flechita checksum mismatch' }
 ```
+
+## Refresh the icon
+
+Edit [the SVG](../src/viewer/flechita.svg), then run `bun scripts/build-icons.ts`.
+This regenerates the multi-size Windows icon and the icon embedded in the offline
+tour. The Mac build and browser viewer use the SVG directly. Refresh the demo below
+and check the icon at 16 pixels and in the native window.
 
 ## Refresh the demo
 
 Use the checked-in sample and a clean home. The capture script supplies a temporary
 one. It checks the IDs and destination of the share button, measures the iPhone layout,
-then exercises both labels and both endings offline.
+then exercises both labels and both endings offline. It also creates a disposable Git
+repository with two linked worktrees and checks both baselines, all three comparison
+views and opening a branch in its own tab.
 
 ```sh
 bun run check:demo --capture
@@ -114,20 +123,21 @@ comparison. If the demo changed, copy these reviewed files into the repo.
 
 | Generated file | Repository copy |
 | --- | --- |
-| `build/release/Easel-demo.html` | [docs/index.html](index.html) |
+| `build/release/Flechita-demo.html` | [docs/index.html](index.html) |
 | `build/demo/canvas.png` | [docs/screenshot.png](screenshot.png) |
 | `build/demo/compare.png` | [docs/compare.png](compare.png) |
-| `build/demo/Easel-flow.gif` | [docs/flow.gif](flow.gif) |
+| `build/demo/worktrees.png` | [docs/worktrees.webp](worktrees.webp) after WebP conversion |
+| `build/demo/Flechita-flow.gif` | [docs/flow.gif](flow.gif) |
 
-The recording command also creates a silent `build/demo/Easel-flow.mp4`. Keep that
+The recording command also creates a silent `build/demo/Flechita-flow.mp4`. Keep that
 capture separate from the narrated films. Review visible paths, account names and
-metadata before uploading media. The [example artwork](../examples/sample.easel/README.md#artwork)
+metadata before uploading media. The [example artwork](../examples/sample.flechita/README.md#artwork)
 is local, as are the typefaces used in the example.
 
 ### Check the narrated tour
 
-The [tour folder](tour/) contains two compact H.264/AAC cuts, matching WebVTT transcripts,
-three stills and the [chapter player](tour/index.html). Only the portable Field notes
+The [tour folder](tour/) contains three compact H.264/AAC cuts, matching WebVTT transcripts,
+stills and the [chapter player](tour/index.html). Only the portable Field notes
 demo is generated by `bun run build:demo`. The films are edited recordings. Keep project
 files, high-resolution masters, audio stems and draft launch notes outside Git.
 
@@ -137,9 +147,11 @@ files, high-resolution masters, audio stems and draft launch notes outside Git.
    excerpt in the player. Omit local paths and timestamps from any new recording.
 3. If the example, tool list or device frame changes, check the instructions, captions
    and footage together. Update the [tour notes](tour/README.md) and the [README](../README.md)
-   when refreshing a film. Keep the two MP4s and their matching VTTs together.
+   when refreshing a film. Keep each MP4 and its matching VTT together.
 4. Run `bun test test/docs.test.ts` to check local links, the tool inventory and the sample
-   button markup. Confirm both video files decode and that the narration matches the captions.
+   button markup. Confirm all three videos decode and the narration matches the captions.
+5. Replay **Worktrees and Changes** against the screenshots from the capture command.
+   Check **Side by side**, **Swipe**, **Highlight** and the **This copy now** baseline.
 
 ## Release checklist
 

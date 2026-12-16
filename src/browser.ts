@@ -73,7 +73,7 @@ export interface CaptureOptions {
 
 const PAGE_WIDTH = 4000
 
-/** Renders `url` (a screen served by the easel server) and captures its root element. */
+/** Renders `url` (a screen served by the Flechita server) and captures its root element. */
 export async function captureScreen(url: string, options: CaptureOptions = {}): Promise<Capture> {
   busy++
   try {
@@ -104,7 +104,7 @@ async function capture(url: string, options: CaptureOptions): Promise<Capture> {
     const response = await page.goto(url, { waitUntil: 'load', timeout: 60_000 })
     if (response && response.status() >= 400) throw new Error(`${response.status()}: ${(await response.text()).slice(0, 200)}`)
     // The runtime marks the page ready once fonts, images and shaders are in.
-    await page.waitForSelector('html[data-easel-ready]', { timeout: 30_000 }).catch(() => messages.push('screen runtime did not finish'))
+    await page.waitForSelector('html[data-flechita-ready]', { timeout: 30_000 }).catch(() => messages.push('screen runtime did not finish'))
     const target = options.selector ? page.locator(options.selector).first() : page.locator('body > :first-child')
     const box = await target.boundingBox()
     if (!box) throw new Error(options.selector ? `Nothing matches ${options.selector}` : 'The screen is empty')
@@ -248,7 +248,7 @@ async function layoutIssues(page: Page): Promise<string[]> {
     // or 48dp (Android), text no smaller than 11, and the platform's own icons.
     const platformIssues = (root: HTMLElement, rootBox: DOMRect, label: (el: Element) => string, brands: string[]): string[] => {
       const html = document.documentElement
-      const platform = html.dataset.easelPlatform
+      const platform = html.dataset.flechitaPlatform
       if (!platform) return []
       const ios = platform === 'ios'
       const top = Number(html.dataset.safeTop)

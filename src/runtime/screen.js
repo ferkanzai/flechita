@@ -106,7 +106,7 @@
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
         canvas.getContext('2d').drawImage(glCanvas, 0, 0)
       } catch (error) {
-        console.warn('easel: shader', url, error)
+        console.warn('flechita: shader', url, error)
       }
     }
   }
@@ -116,7 +116,7 @@
     const el = root()
     if (!el || window.parent === window) return
     const r = el.getBoundingClientRect()
-    window.parent.postMessage({ type: 'easel:size', width: Math.ceil(r.width), height: Math.ceil(r.height) }, '*')
+    window.parent.postMessage({ type: 'flechita:size', width: Math.ceil(r.width), height: Math.ceil(r.height) }, '*')
   }
 
   // -- Picking: the viewer asks which element sits under a point, and to outline it.
@@ -125,7 +125,7 @@
     if (!el) {
       el = document.createElement('div')
       el.id = id
-      el.setAttribute('data-easel-overlay', '')
+      el.setAttribute('data-flechita-overlay', '')
       el.style.cssText = `position:absolute;pointer-events:none;z-index:2147483647;outline:2px solid ${color};background:${fill};display:none`
       document.documentElement.appendChild(el)
     }
@@ -152,7 +152,7 @@
     const parts = []
     for (let node = el; node && node !== document.body; node = node.parentElement) {
       const parent = node.parentElement
-      const index = parent ? [...parent.children].filter((c) => !c.hasAttribute('data-easel-overlay')).indexOf(node) + 1 : 1
+      const index = parent ? [...parent.children].filter((c) => !c.hasAttribute('data-flechita-overlay')).indexOf(node) + 1 : 1
       parts.unshift(`${node.tagName.toLowerCase()}:nth-child(${index})`)
     }
     return `body > ${parts.join(' > ')}`
@@ -190,18 +190,18 @@
   }
 
   let selected = null
-  window.__easel = {
+  window.__flechita = {
     hover(x, y) {
-      outline('__easel_hover', '#3b82f6', 'transparent', x == null ? null : at(x, y))
+      outline('__flechita_hover', '#3b82f6', 'transparent', x == null ? null : at(x, y))
     },
     pick(x, y) {
       selected = x == null ? null : at(x, y)
-      outline('__easel_pick', '#f97316', 'rgba(249,115,22,.08)', selected)
+      outline('__flechita_pick', '#f97316', 'rgba(249,115,22,.08)', selected)
       return describe(selected)
     },
     select(sel) {
       selected = sel ? document.querySelector(sel) : null
-      outline('__easel_pick', '#f97316', 'rgba(249,115,22,.08)', selected)
+      outline('__flechita_pick', '#f97316', 'rgba(249,115,22,.08)', selected)
       return describe(selected)
     },
     describe
@@ -231,7 +231,7 @@
     // Fonts start loading when text is laid out; wait for those too.
     await document.fonts.ready.catch(() => {})
     reportSize()
-    document.documentElement.setAttribute('data-easel-ready', '')
+    document.documentElement.setAttribute('data-flechita-ready', '')
   }
 
   // -- Play mode (the viewer's click-through prototypes, ?play=1): an element with data-goto
@@ -242,7 +242,7 @@
       const r = spot.getBoundingClientRect()
       if (!r.width || !r.height) continue
       const el = document.createElement('div')
-      el.setAttribute('data-easel-overlay', '')
+      el.setAttribute('data-flechita-overlay', '')
       el.style.cssText = `position:absolute;left:${r.left + scrollX}px;top:${r.top + scrollY}px;width:${r.width}px;height:${r.height}px;pointer-events:none;z-index:2147483647;border-radius:${getComputedStyle(spot).borderRadius || '6px'};background:rgba(59,130,246,.22);outline:2px solid rgba(59,130,246,.85);transition:opacity .45s ease-out .35s`
       document.documentElement.appendChild(el)
       requestAnimationFrame(() => requestAnimationFrame(() => (el.style.opacity = '0')))
@@ -251,9 +251,9 @@
     return spots.length
   }
 
-  window.__easel.hotspots = flashHotspots
+  window.__flechita.hotspots = flashHotspots
 
-  const play = new URLSearchParams(location.search).get('play') === '1' || document.documentElement.hasAttribute('data-easel-play')
+  const play = new URLSearchParams(location.search).get('play') === '1' || document.documentElement.hasAttribute('data-flechita-play')
   if (play && window.parent !== window) {
     const style = document.createElement('style')
     style.textContent = '[data-goto]{cursor:pointer}'
@@ -263,13 +263,13 @@
       (e) => {
         const link = e.target instanceof Element ? e.target.closest('[data-goto]') : null
         if (!link) {
-          window.parent.postMessage({ type: 'easel:miss', hotspots: flashHotspots() }, '*')
+          window.parent.postMessage({ type: 'flechita:miss', hotspots: flashHotspots() }, '*')
           return
         }
         e.preventDefault()
         e.stopPropagation()
         window.parent.postMessage(
-          { type: 'easel:goto', target: link.getAttribute('data-goto'), transition: link.getAttribute('data-transition') || undefined },
+          { type: 'flechita:goto', target: link.getAttribute('data-goto'), transition: link.getAttribute('data-transition') || undefined },
           '*'
         )
       },
@@ -282,7 +282,7 @@
       if (e.key === ' ' && e.target instanceof Element && e.target.closest('button[data-goto]')) return
       if (['Escape', 'ArrowLeft', 'ArrowRight', 'Backspace'].includes(e.key) || (e.key.length === 1 && !e.metaKey && !e.ctrlKey)) {
         e.preventDefault()
-        window.parent.postMessage({ type: 'easel:key', key: e.key }, '*')
+        window.parent.postMessage({ type: 'flechita:key', key: e.key }, '*')
       }
     })
   }

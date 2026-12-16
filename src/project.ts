@@ -3,11 +3,22 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync,
 import { homedir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 
-/** Where easel keeps its own state: the project registry, caches and the server log. */
-export const EASEL_HOME = process.env.EASEL_HOME ?? join(homedir(), '.easel')
-export const DEFAULT_PORT = Number(process.env.EASEL_PORT ?? 4777)
+/** Reuse an existing profile in place. Moving it would invalidate the sample's path-based history. */
+export function profileDir(home: string): string {
+  const current = join(home, '.flechita')
+  const previous = join(home, '.easel')
+  if (existsSync(current)) return current
+  const files = ['recents.json', 'usage.db', 'settings.json', 'background.json', 'examples/field-notes.easel/manifest.json']
+  return files.some((file) => existsSync(join(previous, file))) ? previous : current
+}
 
-/** Changes whenever easel's own code does, so a server left running from older code is replaced. */
+export const FLECHITA_HOME = process.env.FLECHITA_HOME ?? process.env.EASEL_HOME ?? profileDir(homedir())
+// Older agent sessions share a running server with new code after a checkout updates in place.
+// Keep their internal health-check identifier for that profile until the user moves to a fresh one.
+export const SERVER_ID = FLECHITA_HOME === join(homedir(), '.easel') ? 'easel' : 'flechita'
+export const DEFAULT_PORT = Number(process.env.FLECHITA_PORT ?? process.env.EASEL_PORT ?? 4777)
+
+/** Changes whenever Flechita's own code does, so a server left running from older code is replaced. */
 export function codeVersion(): string {
   const hash = createHash('sha1')
   const walk = (dir: string, rel: string) => {
@@ -76,18 +87,34 @@ export interface Screen extends ScreenMeta {
   mtime: number
 }
 
-/** An open design document: a `.easel` package. */
+/** An open design document: a `.flechita` package. */
 export interface Project {
   id: string
-  /** The package directory, `<name>.easel`. */
+  /** The package directory, `<name>.flechita`. */
   dir: string
   config: ProjectConfig
 }
 
-export const EXTENSION = '.easel'
+export const EXTENSION = '.flechita'
+const LEGACY_EXTENSION = '.easel'
 export const MANIFEST = 'manifest.json'
 
-const HEADER = /^<!--\s*easel\s+(\{.*?\})\s*-->\s*\n?/
+const HEADER = /^<!--\s*(?:flechita|easel)\s+(\{.*?\})\s*-->\s*\n?/
+
+export function hasDocumentExtension(path: string): boolean {
+  return path.endsWith(EXTENSION) || path.endsWith(LEGACY_EXTENSION)
+}
+
+export function documentName(path: string): string {
+  return basename(path, path.endsWith(LEGACY_EXTENSION) ? LEGACY_EXTENSION : EXTENSION)
+}
+
+/** New documents use .flechita. Opening or initializing an existing design never renames or forks it. */
+export function documentPath(parent: string, slug: string): string {
+  const current = join(parent, slug + EXTENSION)
+  const previous = join(parent, slug + LEGACY_EXTENSION)
+  return !existsSync(current) && isDocument(previous) ? previous : current
+}
 
 /** An absolute path with symlinks resolved, so one directory always has one id. */
 export function canonical(path: string): string {
@@ -103,14 +130,14 @@ export function projectId(dir: string): string {
 }
 
 export function isDocument(dir: string): boolean {
-  return dir.endsWith(EXTENSION) && existsSync(join(dir, MANIFEST))
+  return hasDocumentExtension(dir) && existsSync(join(dir, MANIFEST))
 }
 
-/** `.easel` packages directly inside `dir`. */
+/** `.flechita` packages directly inside `dir`. */
 function documentsIn(dir: string): string[] {
   try {
     return readdirSync(dir)
-      .filter((name) => name.endsWith(EXTENSION))
+      .filter(hasDocumentExtension)
       .map((name) => join(dir, name))
       .filter(isDocument)
       .sort()
@@ -151,9 +178,9 @@ export function loadProject(dir: string): Project {
   return { id: projectId(abs), dir: abs, config }
 }
 
-/** Creates `<parent>/<name>.easel` with a starter token set, or returns it if it exists. */
+/** Creates `<parent>/<name>.flechita` with a starter token set, or returns it if it exists. */
 export function initProject(parent: string, name: string): Project {
-  const dir = join(parent, `${slugify(name)}${EXTENSION}`)
+  const dir = documentPath(parent, slugify(name))
   mkdirSync(join(dir, 'screens'), { recursive: true })
   if (!existsSync(join(dir, MANIFEST))) {
     const config: ProjectConfig = { name, themes: { mode: ['light', 'dark'] }, fonts: ['Inter'] }
@@ -211,7 +238,7 @@ export function parseScreen(source: string): { meta: Partial<ScreenMeta>; body: 
   }
 }
 
-export function serializeScreen(meta: ScreenMeta, body: string): string {
+export function serializeScreen(meta: ScreenMeta, body: string, format: 'flechita' | 'easel' = 'flechita'): string {
   const header = JSON.stringify({
     id: meta.id,
     name: meta.name,
@@ -222,7 +249,7 @@ export function serializeScreen(meta: ScreenMeta, body: string): string {
     ...(meta.tokens ? { tokens: meta.tokens } : {}),
     ...(meta.device ? { device: meta.device } : {})
   })
-  return `<!-- easel ${header} -->\n${body.replace(/^\s*\n/, '')}${body.endsWith('\n') ? '' : '\n'}`
+  return `<!-- ${format} ${header} -->\n${body.replace(/^\s*\n/, '')}${body.endsWith('\n') ? '' : '\n'}`
 }
 
 function readScreenFile(project: Project, file: string, page: string): Screen | null {
@@ -411,7 +438,8 @@ export function readScreen(project: Project, screen: Screen): { meta: ScreenMeta
 
 export function writeScreen(project: Project, file: string, meta: ScreenMeta, body: string): void {
   mkdirSync(dirname(join(screensDir(project), file)), { recursive: true })
-  writeFileSync(join(screensDir(project), file), serializeScreen(meta, body))
+  const format = project.dir.endsWith(LEGACY_EXTENSION) ? 'easel' : 'flechita'
+  writeFileSync(join(screensDir(project), file), serializeScreen(meta, body, format))
   invalidateScreens(project)
 }
 
@@ -571,7 +599,7 @@ export function placeScreen(project: Project, width: number, height: number, nea
 // ---------------------------------------------------------------------------
 // Recent documents: what the home screen lists and the server keeps an eye on.
 
-const RECENTS = join(EASEL_HOME, 'recents.json')
+const RECENTS = join(FLECHITA_HOME, 'recents.json')
 
 interface Recent {
   path: string
@@ -588,7 +616,7 @@ function readRecents(): Recent[] {
 }
 
 function writeRecents(recents: Recent[]) {
-  mkdirSync(EASEL_HOME, { recursive: true })
+  mkdirSync(FLECHITA_HOME, { recursive: true })
   writeFileSync(RECENTS, JSON.stringify(recents.slice(0, 50), null, 2) + '\n')
 }
 

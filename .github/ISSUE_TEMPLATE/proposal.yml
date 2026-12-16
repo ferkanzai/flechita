@@ -1,5 +1,5 @@
 name: Feature proposal
-description: Describe a design or review task Easel could make easier.
+description: Describe a design or review task Flechita could make easier.
 body:
   - type: markdown
     attributes:

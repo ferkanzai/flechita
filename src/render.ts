@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { basename, join } from 'node:path'
 
 import { deviceChrome, deviceCss, deviceTheme, findDevice, statusBarStyle } from './devices'
-import { EASEL_HOME, listScreens, readScreen, TOKEN_SETS_DIR, tokenSetPath, tokenSetsFor, type Project, type Screen } from './project'
+import { FLECHITA_HOME, listScreens, readScreen, TOKEN_SETS_DIR, tokenSetPath, tokenSetsFor, type Project, type Screen } from './project'
 import { loadSfSymbols, materialSymbol, sfSymbol, SF_WEIGHTS } from './symbols'
 
 const ROOT = join(import.meta.dir, '..')
@@ -80,7 +80,7 @@ const FONT_UA =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36'
 
 async function fontCss(family: string): Promise<string> {
-  const dir = join(EASEL_HOME, 'cache', 'fonts')
+  const dir = join(FLECHITA_HOME, 'cache', 'fonts')
   const file = join(dir, `${family.replace(/[^a-z0-9]+/gi, '_')}.css`)
   if (existsSync(file)) return readFileSync(file, 'utf8')
   const enc = encodeURIComponent(family).replace(/%20/g, '+')
@@ -166,7 +166,7 @@ export function parseTokens(css: string): Tokens {
 // ---------------------------------------------------------------------------
 
 export interface RenderOptions {
-  /** When served live, only the two scripts Easel supplies receive this CSP nonce. */
+  /** When served live, only the two scripts Flechita supplies receive this CSP nonce. */
   scriptNonce?: string
   /** Theme values by axis, e.g. `{ mode: 'dark' }`. */
   theme?: Record<string, string>
@@ -179,7 +179,7 @@ export interface RenderOptions {
 type RenderMeta = { name: string; width: number | null; height: number | null; tokens?: string[]; page?: string; device?: string }
 
 // In the lowest cascade layer, so Tailwind's utilities (layered too) and inline styles win.
-const RESET = `@layer easel-reset{*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;border:0 solid}
+const RESET = `@layer flechita-reset{*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;border:0 solid}
 html,body{background:transparent}
 body{width:max-content;min-width:0;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;font-family:var(--font-sans,system-ui),system-ui,sans-serif}
 img,svg{display:block}
@@ -214,7 +214,7 @@ export function renderHtml(project: Project, meta: RenderMeta, body: string, opt
   const theme = { ...defaults, ...options.theme }
   const chrome = device ? `\n${deviceChrome(device, statusBarStyle(body, theme))}` : ''
   const deviceAttrs = device
-    ? ` data-easel-device="${device.id}" data-easel-platform="${device.platform}" data-safe-top="${device.safeTop}" data-safe-bottom="${device.safeBottom}" data-touch-target="${device.touchTarget}"`
+    ? ` data-flechita-device="${device.id}" data-flechita-platform="${device.platform}" data-safe-top="${device.safeTop}" data-safe-bottom="${device.safeBottom}" data-touch-target="${device.touchTarget}"`
     : ''
   const tokens =
     (options.tokensCss !== undefined
@@ -230,7 +230,7 @@ export function renderHtml(project: Project, meta: RenderMeta, body: string, opt
 <link rel="stylesheet" href="/p/${project.id}/fonts.css">
 ${tokens}
 <style>${RESET}${width}${height}${device ? deviceCss(device) : ''}</style>
-${usesTailwind ? `<script${nonce} src="/_easel/tailwind.js?v=${v}"></script>\n<style type="text/tailwindcss">${tailwindTheme(project, options.tokensCss, sets, device ? deviceTheme(device) : '')}</style>\n` : ''}<script${nonce} src="/_easel/runtime.js?v=${v}"></script>
+${usesTailwind ? `<script${nonce} src="/_flechita/tailwind.js?v=${v}"></script>\n<style type="text/tailwindcss">${tailwindTheme(project, options.tokensCss, sets, device ? deviceTheme(device) : '')}</style>\n` : ''}<script${nonce} src="/_flechita/runtime.js?v=${v}"></script>
 </head>
 <body>
 ${inlineIcons(body)}${chrome}

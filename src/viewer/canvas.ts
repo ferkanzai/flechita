@@ -58,7 +58,7 @@ export function initCanvas(el: HTMLDivElement, h: CanvasHost) {
   bindPointer()
   window.addEventListener('resize', () => scheduleModes())
   window.addEventListener('message', (e) => {
-    if (e.data?.type !== 'easel:size') return
+    if (e.data?.type !== 'flechita:size') return
     for (const card of cards.values()) {
       if (card.iframe?.contentWindow === e.source) {
         if (card.s.width === null || card.s.height === null) resize(card, e.data.width, e.data.height)
@@ -81,7 +81,7 @@ export function setScreens(docId: string, key: string, screens: ScreenInfo[], t:
   selectedFile = null
   selectedElement = null
   for (const s of screens) addCard(s)
-  const saved = localStorage.getItem(`easel:view:${viewKey}`)
+  const saved = localStorage.getItem(`flechita:view:${viewKey}`)
   if (focus && cards.has(focus)) focusCard(focus, false)
   else if (saved) {
     view = JSON.parse(saved)
@@ -452,7 +452,7 @@ function settleView() {
     world.classList.toggle('small', view.z < 0.04)
     layoutLabels()
   }
-  if (viewKey) localStorage.setItem(`easel:view:${viewKey}`, JSON.stringify(view))
+  if (viewKey) localStorage.setItem(`flechita:view:${viewKey}`, JSON.stringify(view))
   updateModes()
 }
 
@@ -574,7 +574,7 @@ function local(card: Card, clientX: number, clientY: number) {
 
 function callIframe(card: Card, method: 'hover' | 'pick' | 'select', a: unknown, b: unknown): any {
   try {
-    return (card.iframe?.contentWindow as any)?.__easel?.[method]?.(a, b)
+    return (card.iframe?.contentWindow as any)?.__flechita?.[method]?.(a, b)
   } catch {
     return undefined
   }

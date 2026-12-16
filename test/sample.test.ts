@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-process.env.EASEL_HOME = mkdtempSync(join(tmpdir(), 'easel-home-'))
+process.env.FLECHITA_HOME = mkdtempSync(join(tmpdir(), 'flechita-home-'))
 
 const { openSample, SAMPLE } = await import('../src/sample')
 const { findScreen, listFlows, listScreens, loadProject, mapFlow, readScreen, writeScreen } = await import('../src/project')

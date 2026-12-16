@@ -7,6 +7,7 @@ import {
   clamp,
   escapeHtml,
   post,
+  preference,
   renderUrl,
   sectionOf,
   shortName,
@@ -139,15 +140,15 @@ function defaultTheme(r: { themes: Record<string, string[]> }) {
 /** Says the server cannot be reached (the Mac sleeps, the phone left the network). */
 function unreachable(retry: () => void) {
   app.innerHTML = `<div class="blank">
-      <h2>Can’t reach easel</h2>
-      <p>It runs on your computer: check that it is awake, that easel is open, and that this phone is on the same network.</p>
+      <h2>Can’t reach Flechita</h2>
+      <p>It runs on your computer: check that it is awake, that Flechita is open, and that this phone is on the same network.</p>
       <button class="btn" data-act="retry">Try again</button>
     </div>`
   app.querySelector('[data-act="retry"]')!.addEventListener('click', retry)
 }
 
 async function showHome() {
-  document.title = 'easel'
+  document.title = 'Flechita'
   if (!recents.length) app.innerHTML = '<p class="loading">Loading…</p>'
   else renderHome()
   try {
@@ -173,7 +174,7 @@ function renderHome() {
     })
     .join('')
   app.innerHTML = `
-    <header class="head"><div class="top"><h1 class="brand">easel</h1></div></header>
+    <header class="head"><div class="top"><h1 class="brand">Flechita</h1></div></header>
     ${
       recents.length
         ? `<ul class="docs">${cards}</ul>`
@@ -196,18 +197,18 @@ async function openDoc(id: string): Promise<boolean> {
     detail = await api<DocDetail>(`/api/projects/${id}`)
   } catch (error) {
     if ((error as { status?: number }).status === 404) {
-      toast('That document is not open in easel any more')
+      toast('That document is not open in Flechita any more')
       history.replaceState(null, '', '#')
       void route()
     } else unreachable(() => void route())
     return false
   }
-  const page = localStorage.getItem(`easel:page:${id}`)
+  const page = preference(`page:${id}`)
   doc = {
     detail,
     page: detail.pages.some((p) => p.dir === page) ? page! : (detail.pages[0]?.dir ?? ''),
-    theme: { ...defaultTheme(detail), ...JSON.parse(localStorage.getItem(`easel:theme:${id}`) ?? '{}') },
-    tab: localStorage.getItem(`easel:tab:${id}`) === 'changes' ? 'changes' : 'screens',
+    theme: { ...defaultTheme(detail), ...JSON.parse(preference(`theme:${id}`) ?? '{}') },
+    tab: preference(`tab:${id}`) === 'changes' ? 'changes' : 'screens',
     filter: '',
     changes: null,
     worktrees: null
@@ -537,7 +538,7 @@ app.addEventListener('click', (e) => {
   const tab = target.closest('[data-tab]') as HTMLElement | null
   if (tab) {
     doc.tab = tab.dataset.tab as Doc['tab']
-    localStorage.setItem(`easel:tab:${doc.detail.id}`, doc.tab)
+    localStorage.setItem(`flechita:tab:${doc.detail.id}`, doc.tab)
     renderTools()
     renderBody()
     return toTop()
@@ -545,7 +546,7 @@ app.addEventListener('click', (e) => {
   const page = target.closest('[data-page]') as HTMLElement | null
   if (page) {
     doc.page = page.dataset.page!
-    localStorage.setItem(`easel:page:${doc.detail.id}`, doc.page)
+    localStorage.setItem(`flechita:page:${doc.detail.id}`, doc.page)
     renderTools()
     renderBody()
     return toTop()
@@ -575,7 +576,7 @@ app.addEventListener('change', (e) => {
   const select = (e.target as HTMLElement).closest('select[data-axis]') as HTMLSelectElement | null
   if (!doc || !select) return
   doc.theme = { ...doc.theme, [select.dataset.axis!]: select.value }
-  localStorage.setItem(`easel:theme:${doc.detail.id}`, JSON.stringify(doc.theme))
+  localStorage.setItem(`flechita:theme:${doc.detail.id}`, JSON.stringify(doc.theme))
   renderBody()
 })
 

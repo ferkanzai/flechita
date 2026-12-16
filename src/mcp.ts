@@ -1,5 +1,5 @@
 /**
- * The easel MCP server: how agents read, write and look at a project's screens. It runs per
+ * The Flechita MCP server: how agents read, write and look at a project's screens. It runs per
  * agent session with the session's working directory as the project.
  */
 import { AsyncLocalStorage } from 'node:async_hooks'
@@ -25,8 +25,9 @@ import {
   deleteFlow,
   deletePage,
   deleteScreen,
-  EASEL_HOME,
-  EXTENSION,
+  FLECHITA_HOME,
+  documentName,
+  hasDocumentExtension,
   findPage,
   checkTokenSets,
   findDocuments,
@@ -34,6 +35,7 @@ import {
   findScreen,
   freeFileName,
   initProject,
+  isDocument,
   listFlows,
   listPages,
   listScreens,
@@ -67,13 +69,14 @@ import { agentFromClient, endSession, recordCall, startSession } from './usage'
 const ROOT = join(import.meta.dir, '..')
 const GUIDE = readFileSync(join(ROOT, 'GUIDE.md'), 'utf8')
 
-const INSTRUCTIONS = `easel is the user's design tool: designs are .easel documents in the repository (usually design/<name>.easel), one HTML file per screen grouped into pages, shown live on a canvas in the easel viewer.
+const INSTRUCTIONS = `Flechita is the user's design tool: designs are .flechita documents in the repository (usually design/<name>.flechita), one HTML file per screen grouped into pages, shown live on a canvas in the Flechita viewer.
 - Before designing, call \`guide\` once per session, then \`get_tokens\`, \`list_screens\` and \`list_components\`; reuse tokens and components.
 - Create screens with \`create_screen\` or \`duplicate_screen\`; edit existing screens directly in their files.
 - After every change call \`screenshot\`, look at it, and fix the problems it reports.
 - When the user refers to "this", "here" or "the selected" element, call \`get_selection\`.
+- In a Git worktree, check the selection's document path. Pass the intended checkout's full document path to tools. IDs can repeat across worktrees.
 - Every screen has a short id (e.g. \`k3f9a2\`, shown and copyable in the viewer, in the file's header line). When the user gives one, pass it as \`screen\` to any tool; it finds the screen in any of their documents. Elements imported from pen.dev keep their ids as \`data-id\`: \`list_screens({ query: id })\` says which screen holds one, and \`screenshot({ screen: id })\` captures it.
-- Phone apps: give each screen a \`device\` (iphone-17-pro, pixel-9, …). easel then draws the status bar, Dynamic Island or camera and home indicator, exposes the safe areas, and checks the screen against Apple's HIG or Material 3. ${process.platform === 'darwin' ? 'Use SF Symbols (sf:) on iOS' : 'Use Lucide (lucide:) on iOS here because SF Symbols require macOS'} and Material Symbols (material:) on Android. See "Phone apps" in the guide.
+- Phone apps: give each screen a \`device\` (iphone-17-pro, pixel-9, …). Flechita then draws the status bar, Dynamic Island or camera and home indicator, exposes the safe areas, and checks the screen against Apple's HIG or Material 3. ${process.platform === 'darwin' ? 'Use SF Symbols (sf:) on iOS' : 'Use Lucide (lucide:) on iOS here because SF Symbols require macOS'} and Material Symbols (material:) on Android. See "Phone apps" in the guide.
 - Keep documents organised: one area or flow per page (\`create_page\`, \`move_screens\`, \`arrange_page\`), screens named "Area — State · width".
 - \`list_changes\` and \`compare_screen\` show what changed; \`restore_version\` reverts when asked.
 - Show work with \`open_viewer\`. Import pen.dev files with \`import_pen\`.
@@ -83,14 +86,18 @@ const INSTRUCTIONS = `easel is the user's design tool: designs are .easel docume
 
 /** The document a tool works on: the one `doc` names, or the only one in this repository. */
 function cwdProject(doc?: string): Project {
-  const start = doc && (doc.includes('/') || doc.endsWith(EXTENSION)) ? resolve(doc) : process.cwd()
+  const path = doc && (/[\\/]/.test(doc) || hasDocumentExtension(doc))
+  const start = path ? resolve(doc) : process.cwd()
+  // An explicit path from another worktree must never fall back to a sibling document.
+  if (path && (!existsSync(start) || (hasDocumentExtension(start) && !isDocument(start)))) {
+    throw new Error(`No Flechita document at ${start}.`)
+  }
   let docs = findDocuments(start)
-  if (doc && !doc.includes('/') && !doc.endsWith(EXTENSION)) {
-    const named = docs.filter((d) => basename(d, EXTENSION) === slugify(doc) || loadProject(d).config.name.toLowerCase() === doc.toLowerCase())
-    if (named.length) docs = named
+  if (doc && !path) {
+    docs = docs.filter((d) => documentName(d) === slugify(doc) || loadProject(d).config.name.toLowerCase() === doc.toLowerCase())
   }
   if (docs.length === 0) {
-    throw new Error(`No .easel document in ${start}. Call init_project to create one, or import_pen to convert a pen.dev file.`)
+    throw new Error(`No .flechita document in ${start}. Call init_project to create one, or import_pen to convert a pen.dev file.`)
   }
   if (docs.length > 1) {
     throw new Error(`This repository has several documents; pass \`document\` with one of: ${docs.map((d) => basename(d)).join(', ')}`)
@@ -174,7 +181,7 @@ function elementIdsNote(renamed: number): string {
 }
 
 function cleanBody(html: string): string {
-  return html.replace(/^\s*<!--\s*easel[\s\S]*?-->\s*/, '').trim() + '\n'
+  return html.replace(/^\s*<!--\s*(?:flechita|easel)\s+[\s\S]*?-->\s*/, '').trim() + '\n'
 }
 
 function themeParam(theme?: Record<string, string>) {
@@ -185,7 +192,7 @@ function themeParam(theme?: Record<string, string>) {
 /** Sizes the server measured for screens that fit their content. */
 function measuredSizes(project: Project): Record<string, { width: number; height: number }> {
   try {
-    return JSON.parse(readFileSync(join(EASEL_HOME, 'cache', project.id, 'sizes.json'), 'utf8'))
+    return JSON.parse(readFileSync(join(FLECHITA_HOME, 'cache', project.id, 'sizes.json'), 'utf8'))
   } catch {
     return {}
   }
@@ -196,11 +203,11 @@ const tokensArg = z
   .optional()
   .describe(`Token sets (${TOKEN_SETS_DIR}/<name>.css) on top of tokens.css, e.g. ["campo"]; [] for none. See get_tokens`)
 
-const projectArg = z.string().optional().describe('The .easel document (path or name); only needed when the repository has several')
+const projectArg = z.string().optional().describe('Document path or name. For Git worktrees, pass the absolute path in the intended checkout.')
 
 // ---------------------------------------------------------------------------
 
-const server = new McpServer({ name: 'easel', version }, { instructions: INSTRUCTIONS })
+const server = new McpServer({ name: 'flechita', version }, { instructions: INSTRUCTIONS })
 
 server.server.oninitialized = () => {
   const client = server.server.getClientVersion()
@@ -229,7 +236,7 @@ server.registerTool = ((name: string, config: any, handler: (...a: any[]) => any
 server.registerTool(
   'guide',
   {
-    description: 'How to design with easel: the workflow, screen files, tokens, icons, components, platform frames and the quality bar. Call once per session before designing.',
+    description: 'How to design with Flechita: the workflow, screen files, tokens, icons, components, platform frames and the quality bar. Call once per session before designing.',
     inputSchema: { document: projectArg }
   },
   async ({ document: path }) => {
@@ -250,7 +257,7 @@ server.registerTool(
 server.registerTool(
   'init_project',
   {
-    description: 'Create an easel document (design/<name>.easel with manifest.json, tokens.css and screens/) in the repository. Only when there is none.',
+    description: 'Create a Flechita document (design/<name>.flechita with manifest.json, tokens.css and screens/) in the repository. Only when there is none.',
     inputSchema: {
       name: z.string().optional().describe('Document name; defaults to the repository folder name'),
       dir: z.string().optional().describe('Folder to create it in; defaults to ./design')
@@ -270,7 +277,7 @@ server.registerTool(
 server.registerTool(
   'import_pen',
   {
-    description: 'Convert a pen.dev .pen file into an easel document next to it (<name>.easel): one screen per top-level frame, split into pages for big canvases, tokens.css from its variables and themes. An existing design is preserved by adding a number to the new folder name.',
+    description: 'Convert a pen.dev .pen file into a Flechita document next to it (<name>.flechita): one screen per top-level frame, split into pages for big canvases, tokens.css from its variables and themes. An existing design is preserved by adding a number to the new folder name.',
     inputSchema: {
       path: z.string().describe('Path to the .pen file'),
       name: z.string().optional()
@@ -323,7 +330,7 @@ server.registerTool(
 server.registerTool(
   'list_documents',
   {
-    description: 'The .easel documents in this repository, and the ones recently opened in the viewer.',
+    description: 'The .flechita documents in this repository, and the ones recently opened in the viewer.',
     inputSchema: {}
   },
   async () => {
@@ -466,7 +473,7 @@ server.registerTool(
 server.registerTool(
   'list_changes',
   {
-    description: 'What changed in the document, newest first: uncommitted edits (git) and every edit the easel server saw, with the versions each can be compared with or restored to. Use to summarise work or answer "what did you change".',
+    description: 'What changed in the document, newest first: uncommitted edits (git) and every edit the Flechita server saw, with the versions each can be compared with or restored to. Use to summarise work or answer "what did you change".',
     inputSchema: {
       all: z.boolean().optional().describe('Also list screens only recently edited (by file time)'),
       limit: z.number().int().positive().max(200).optional(),
@@ -479,7 +486,7 @@ server.registerTool(
     const allNew = changes.length > 0 && changes.every((c) => c.status === 'new')
     const changed = changes.filter((c) => (c.status !== null && !(allNew && c.status === 'new')) || c.versions.some((v) => v.kind === 'local'))
     const shown = (all ? changes : changed).slice(0, limit ?? 40)
-    if (shown.length === 0) return text('No changes yet: nothing uncommitted, and no edits seen by the easel server.')
+    if (shown.length === 0) return text('No changes yet: nothing uncommitted, and no edits seen by the Flechita server.')
     const when = (ms: number) => new Date(ms).toISOString().replace('T', ' ').slice(0, 16)
     const rows = shown.map((c) => {
       const versions = c.versions.slice(0, 4).map((v) => `${v.id} (${v.label})`).join('; ')
@@ -504,7 +511,7 @@ server.registerTool(
     const { project, screen } = screenTarget(path, ref)
     const change = listChanges(project, 1000).find((c) => c.file === screen.file)
     const base = version ?? change?.base
-    if (!base) throw new Error(`${screen.file} has no earlier version yet (none in git, and no edits seen by the easel server).`)
+    if (!base) throw new Error(`${screen.file} has no earlier version yet (none in git, and no edits seen by the Flechita server).`)
     const origin = await ensureServer()
     const query = (v?: string) =>
       `${origin}/p/${project.id}/thumb?file=${encodeURIComponent(screen.file)}&size=l${themeParam(theme)}${v ? `&version=${encodeURIComponent(v)}` : ''}&t=${Math.round(screen.mtime)}`
@@ -545,7 +552,7 @@ server.registerTool(
 server.registerTool(
   'create_screen',
   {
-    description: `Create a screen. \`html\` is the body: one root element, the frame. It is placed right of \`near\` (or of the screen edited last) unless x/y are given. For a phone app pass \`device\` instead of a size: easel draws the system chrome (status bar, Dynamic Island or camera, home indicator or gesture bar) over the screen and checks it against the platform's guidelines. Returns the file path; then call screenshot.\n\nDevices:\n${describeDevices()}`,
+    description: `Create a screen. \`html\` is the body: one root element, the frame. It is placed right of \`near\` (or of the screen edited last) unless x/y are given. For a phone app pass \`device\` instead of a size: Flechita draws the system chrome (status bar, Dynamic Island or camera, home indicator or gesture bar) over the screen and checks it against the platform's guidelines. Returns the file path; then call screenshot.\n\nDevices:\n${describeDevices()}`,
     inputSchema: {
       name: z.string().describe('e.g. "Checkout — Payment failed · 402"'),
       html: z.string().describe('One root element; Tailwind classes and token variables available'),
@@ -688,7 +695,7 @@ server.registerTool(
         { type: 'image' as const, data: shot.png.toString('base64'), mimeType: 'image/png' },
         {
           type: 'text' as const,
-          text: `${element ? `Element ${element} (selector ${selector}) in ` : ''}${screen.name} (${screen.file}), ${shot.width}×${shot.height}${save_to ? `, saved to ${save_to}` : ''}.\n${report}\nRendered page, to measure in a browser while easel runs: ${url}`
+          text: `${element ? `Element ${element} (selector ${selector}) in ` : ''}${screen.name} (${screen.file}), ${shot.width}×${shot.height}${save_to ? `, saved to ${save_to}` : ''}.\n${report}\nRendered page, to measure in a browser while Flechita runs: ${url}`
         }
       ]
     }
@@ -838,7 +845,7 @@ server.registerTool(
 server.registerTool(
   'get_selection',
   {
-    description: 'What the user selected in the easel viewer: the screen, and the element they clicked with its markup, path of names and CSS selector.',
+    description: 'What the user selected in the Flechita viewer: the screen, and the element they clicked with its markup, path of names and CSS selector.',
     inputSchema: {}
   },
   async () => {
@@ -851,7 +858,7 @@ server.registerTool(
       element?: { selector: string; tag: string; id?: string; path: string; text: string; html: string; component?: string } | null
       at: string
     }>('/api/selection')
-    if (!selection?.screen) return text('Nothing is selected in the viewer. Ask the user to click the screen or element in easel.')
+    if (!selection?.screen) return text('Nothing is selected in the viewer. Ask the user to click the screen or element in Flechita.')
     const file = join(selection.projectDir, 'screens', selection.screen)
     const fromCwd = relative(process.cwd(), file)
     const el = selection.element
@@ -867,13 +874,13 @@ server.registerTool(
 server.registerTool(
   'open_viewer',
   {
-    description: 'Show the project, or one screen of it, in the easel viewer (focuses an open viewer tab, or opens one in the browser).',
+    description: 'Show the project, or one screen of it, in the Flechita viewer (focuses an open viewer tab, or opens one in the browser).',
     inputSchema: { screen: z.string().optional(), document: projectArg }
   },
   async ({ screen: ref, document: path }) => {
     const { project, screen } = ref ? screenTarget(path, ref, true) : { project: cwdProject(path), screen: undefined }
     const how = await showInViewer(project.id, screen?.file)
-    return text(`${how === 'focused' ? 'Showing' : 'Opened'} ${screen ? screen.name : project.config.name} in the easel viewer.`)
+    return text(`${how === 'focused' ? 'Showing' : 'Opened'} ${screen ? screen.name : project.config.name} in the Flechita viewer.`)
   }
 )
 
@@ -973,7 +980,7 @@ server.registerTool(
       flowName = flow.name
     }
     const how = await showInViewer(project.id, file, { flow: flowName })
-    return text(`${how === 'focused' ? 'Playing' : 'Opened'} ${flowName ? `flow "${flowName}"` : file} in the easel viewer. The user clicks through it; Esc leaves Play mode.`)
+    return text(`${how === 'focused' ? 'Playing' : 'Opened'} ${flowName ? `flow "${flowName}"` : file} in the Flechita viewer. The user clicks through it; Esc leaves Play mode.`)
   }
 )
 
@@ -1001,7 +1008,7 @@ server.registerTool(
   'cache_status',
   {
     description:
-      "How much disk easel's cache uses (~/.easel/cache), per document: thumbnails and measured sizes (safe to clear, regenerated on demand) and version history (kept; restore_version needs it). Says which documents no longer exist.",
+      "How much disk Flechita's cache uses (~/.flechita/cache), per document: thumbnails and measured sizes (safe to clear, regenerated on demand) and version history (kept; restore_version needs it). Says which documents no longer exist.",
     inputSchema: {}
   },
   async () => {
@@ -1027,7 +1034,7 @@ server.registerTool(
   'clear_cache',
   {
     description:
-      "Frees disk space in easel's cache. thumbnails: a document's thumbnails and measured sizes (or every document's), regenerated when next shown. missing-documents: the whole cache of documents that no longer exist. unused-days: documents not used for `days` (their thumbnails, or everything when the document is gone). Version history is never removed for documents that exist. Thumbnails an open viewer shows are kept. Use dry_run first to see what it frees.",
+      "Frees disk space in Flechita's cache. thumbnails: a document's thumbnails and measured sizes (or every document's), regenerated when next shown. missing-documents: the whole cache of documents that no longer exist. unused-days: documents not used for `days` (their thumbnails, or everything when the document is gone). Version history is never removed for documents that exist. Thumbnails an open viewer shows are kept. Use dry_run first to see what it frees.",
     inputSchema: {
       scope: z.enum(['thumbnails', 'missing-documents', 'unused-days']),
       document: z.string().optional().describe('thumbnails only: a document (path, name, or cache id from cache_status); all documents when left out'),

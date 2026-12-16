@@ -3,7 +3,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-process.env.EASEL_HOME = mkdtempSync(join(tmpdir(), 'easel-home-'))
+process.env.FLECHITA_HOME = mkdtempSync(join(tmpdir(), 'flechita-home-'))
 
 const { deleteFlow, gotoTargets, initProject, invalidateScreens, listFlows, loadProject, mapFlow, saveFlow, findScreen, writeScreen } = await import('../src/project')
 
@@ -16,7 +16,7 @@ test('data-goto targets are read once each, in order', () => {
 })
 
 test('a flow reaches what its links reach, and says what is broken and where it ends', () => {
-  const project = initProject(mkdtempSync(join(tmpdir(), 'easel-flows-')), 'Flows')
+  const project = initProject(mkdtempSync(join(tmpdir(), 'flechita-flows-')), 'Flows')
   screen(project, 'aaa111', 'Welcome', `<div><button data-goto="bbb222">Start</button></div>`)
   screen(project, 'bbb222', 'Question', `<div><button data-goto="back">Back</button><button data-goto="Done">Yes</button><button data-goto="nope">No</button></div>`)
   screen(project, 'ccc333', 'Done', `<div><button data-goto="back">Close</button></div>`)
@@ -29,7 +29,7 @@ test('a flow reaches what its links reach, and says what is broken and where it 
 })
 
 test('flows are saved in the manifest, renamed, and removed', () => {
-  const project = initProject(mkdtempSync(join(tmpdir(), 'easel-flows-')), 'Flows')
+  const project = initProject(mkdtempSync(join(tmpdir(), 'flechita-flows-')), 'Flows')
   saveFlow(project, { name: 'Option A', start: 'aaa111' })
   saveFlow(project, { name: 'Option B', start: 'bbb222', description: 'Try first' })
   expect(() => saveFlow(project, { name: 'option b', start: 'x' }, 'Option A')).toThrow()

@@ -1,6 +1,6 @@
-// Settings (⌘,): which agents have easel as an MCP server and which are connected now, usage stats
-// from the tool calls agents make, the cache on disk (Storage), and about this easel.
-import { ago, api, escapeHtml, post, toast } from './api'
+// Settings (⌘,): which agents have Flechita as an MCP server and which are connected now, usage stats
+// from the tool calls agents make, the cache on disk (Storage), and about this Flechita.
+import { ago, api, escapeHtml, post, preference, toast } from './api'
 import { keysHtml, modifier, SHORTCUTS } from './shortcuts'
 
 type Section = 'agents' | 'usage' | 'storage' | 'shortcuts' | 'about'
@@ -108,7 +108,7 @@ const icon = (paths: string) =>
 
 let root: HTMLDivElement | null = null
 let section: Section = 'agents'
-let range: '7' | '30' | 'all' = (localStorage.getItem('easel:usage-range') as '7' | '30' | 'all') ?? '30'
+let range: '7' | '30' | 'all' = (preference('usage-range') as '7' | '30' | 'all') ?? '30'
 let names: Record<string, string> = {}
 let timer: number | undefined
 let busy = false
@@ -219,9 +219,9 @@ function chip(a: Agent): string {
   if (a.live) return `<span class="chip chip-live" title="An MCP session is running now">Connected${a.live > 1 ? ` · ${a.live}` : ''}</span>`
   if (a.problem) return `<span class="chip chip-warn" title="${escapeHtml(a.problem)}">Edit by hand</span>`
   if (!a.installed && !a.configured) return `<span class="chip chip-off">Not installed</span>`
-  if (a.configured && a.broken) return `<span class="chip chip-warn" title="Its easel command no longer exists; turn it off and on to fix it">Command missing</span>`
+  if (a.configured && a.broken) return `<span class="chip chip-warn" title="Its Flechita command no longer exists; turn it off and on to fix it">Command missing</span>`
   if (a.configured && a.last) return `<span class="chip" title="${n(a.calls)} calls in ${n(a.sessions)} sessions">Used ${ago(a.last)}</span>`
-  if (a.configured) return `<span class="chip" title="In its config. Restart the agent if it doesn't list easel's tools.">Ready</span>`
+  if (a.configured) return `<span class="chip" title="In its config. Restart the agent if it doesn't list Flechita's tools.">Ready</span>`
   return ''
 }
 
@@ -232,7 +232,7 @@ function renderAgents(report: AgentsReport) {
   body().innerHTML = `
     <header class="settings-head">
       <h1>Agents</h1>
-      <p class="lede">Connect a client to Easel’s MCP server so your agent can read the element you select, edit HTML screens and compare versions. Enable your client here, then restart it.</p>
+      <p class="lede">Connect a client to Flechita’s MCP server so your agent can read the element you select, edit HTML screens and compare versions. Enable your client here, then restart it.</p>
     </header>
     ${
       live.length
@@ -250,8 +250,8 @@ function renderAgents(report: AgentsReport) {
               <div class="agent-sub mono" title="${escapeHtml(a.config)}">${escapeHtml(tilde(a.config))}</div>
             </div>
             ${chip(a)}
-            <label class="switch" title="${disabled ? escapeHtml(a.problem ?? `${a.name} isn't installed`) : a.configured ? `Remove easel from ${escapeHtml(a.name)}` : `Add easel to ${escapeHtml(a.name)}`}">
-              <input type="checkbox" data-agent="${a.id}" ${a.configured ? 'checked' : ''} ${disabled ? 'disabled' : ''} aria-label="easel in ${escapeHtml(a.name)}">
+            <label class="switch" title="${disabled ? escapeHtml(a.problem ?? `${a.name} isn't installed`) : a.configured ? `Remove Flechita from ${escapeHtml(a.name)}` : `Add Flechita to ${escapeHtml(a.name)}`}">
+              <input type="checkbox" data-agent="${a.id}" ${a.configured ? 'checked' : ''} ${disabled ? 'disabled' : ''} aria-label="Flechita in ${escapeHtml(a.name)}">
               <span></span>
             </label>
           </li>`
@@ -287,7 +287,7 @@ function renderAgents(report: AgentsReport) {
       input.disabled = true
       try {
         const next = await post<AgentsReport>(`/api/agents/${agent.id}`, { enabled: input.checked })
-        toast(input.checked ? `Added easel to ${agent.name}. Restart it to load easel.` : `Removed easel from ${agent.name}.`)
+        toast(input.checked ? `Added Flechita to ${agent.name}. Restart it to load Flechita.` : `Removed Flechita from ${agent.name}.`)
         busy = false
         if (root && section === 'agents') renderAgents(next)
       } catch (error) {
@@ -372,12 +372,12 @@ function renderUsage(u: Usage) {
     <header class="settings-head row">
       <div>
         <h1>Usage</h1>
-        <p class="lede">What your agents do with easel, from every tool call${u.first ? `, counted since ${new Date(u.first).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}` : ''}.</p>
+        <p class="lede">What your agents do with Flechita, from every tool call${u.first ? `, counted since ${new Date(u.first).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}` : ''}.</p>
       </div>
       ${segmented}
     </header>`
   if (t.calls === 0) {
-    body().innerHTML = `${head}<div class="empty-usage"><p><b>No tool calls ${range === 'all' ? 'yet' : 'in this range'}.</b></p><p class="muted">easel counts from now on: every call an agent makes through its MCP server shows up here.</p></div>`
+    body().innerHTML = `${head}<div class="empty-usage"><p><b>No tool calls ${range === 'all' ? 'yet' : 'in this range'}.</b></p><p class="muted">Flechita counts from now on: every call an agent makes through its MCP server shows up here.</p></div>`
     bindRange()
     return
   }
@@ -451,14 +451,14 @@ function bindRange() {
   body().querySelectorAll<HTMLElement>('[data-range]').forEach((b) =>
     b.addEventListener('click', () => {
       range = b.dataset.range as typeof range
-      localStorage.setItem('easel:usage-range', range)
+      localStorage.setItem('flechita:usage-range', range)
       void refresh()
     })
   )
 }
 
 // ---------------------------------------------------------------------------
-// Storage: easel's cache on disk, what each kind of thing in it is, and freeing space safely.
+// Storage: Flechita's cache on disk, what each kind of thing in it is, and freeing space safely.
 
 interface CacheDoc {
   id: string
@@ -500,7 +500,7 @@ type ClearBody = { scope: 'thumbnails'; id?: string } | { scope: 'missing-docume
 
 const DAY = 86_400_000
 const LIMITS = [null, 1e9, 2e9, 5e9, 10e9, 20e9]
-let unusedDays = Number(localStorage.getItem('easel:unused-days') ?? 30) || 30
+let unusedDays = Number(preference('unused-days') ?? 30) || 30
 let showAllDocs = false
 /** What the last action did, shown where it was asked for until the panel is left. */
 const outcomes = new Map<string, ClearResult>()
@@ -565,7 +565,7 @@ function renderStorage(s: CacheStatus) {
   body().innerHTML = `
     <header class="settings-head">
       <h1>Storage</h1>
-      <p class="lede">easel keeps thumbnails of your screens, their measured sizes and a local version history in <span class="mono">${escapeHtml(tilde(s.root))}</span>.</p>
+      <p class="lede">Flechita keeps thumbnails of your screens, their measured sizes and a local version history in <span class="mono">${escapeHtml(tilde(s.root))}</span>.</p>
     </header>
 
     <section class="stat-card storage-usage">
@@ -589,7 +589,7 @@ function renderStorage(s: CacheStatus) {
       <div class="stat-card-head"><h3>Free up space</h3></div>
       <ul class="storage-actions">
         ${action('all', 'Clear thumbnails', 'Every document’s thumbnails and measured sizes. What an open document shows stays.', p.thumbnails, 'Clear')}
-        ${action('missing', 'Remove cache for missing documents', `${missingCount ? `${missingCount} document${missingCount === 1 ? '' : 's'} no longer exist${missingCount === 1 ? 's' : ''}: their thumbnails and history go.` : 'Every document easel knows of still exists.'}`, p.missing, 'Remove')}
+        ${action('missing', 'Remove cache for missing documents', `${missingCount ? `${missingCount} document${missingCount === 1 ? '' : 's'} no longer exist${missingCount === 1 ? 's' : ''}: their thumbnails and history go.` : 'Every document Flechita knows of still exists.'}`, p.missing, 'Remove')}
         ${action(
           'unused',
           'Clear unused for',
@@ -620,7 +620,7 @@ function renderStorage(s: CacheStatus) {
             const badges = [
               d.open ? '<span class="chip chip-live">Open</span>' : '',
               d.exists === false ? '<span class="chip chip-warn" title="Nothing is at this path any more">Missing</span>' : '',
-              d.exists === null ? `<span class="chip chip-off" title="${d.path ? 'Its disk is not connected' : 'easel has no record of where this document was'}">Unknown</span>` : ''
+              d.exists === null ? `<span class="chip chip-off" title="${d.path ? 'Its disk is not connected' : 'Flechita has no record of where this document was'}">Unknown</span>` : ''
             ].join('')
             const meta = [
               d.lastUsed ? `used ${ago(d.lastUsed)}` : 'never used',
@@ -694,7 +694,7 @@ function renderStorage(s: CacheStatus) {
     .querySelector<HTMLSelectElement>('.storage-days')!
     .addEventListener('change', (e) => {
       unusedDays = Number((e.target as HTMLSelectElement).value)
-      localStorage.setItem('easel:unused-days', String(unusedDays))
+      localStorage.setItem('flechita:unused-days', String(unusedDays))
       renderStorage(s)
     })
   body()
@@ -704,7 +704,7 @@ function renderStorage(s: CacheStatus) {
       const limit = v ? Number(v) : null
       try {
         await post('/api/cache/limit', { bytes: limit })
-        toast(limit ? `easel keeps its cache under ${bytes(limit)}` : 'No size limit: the cache grows until you clear it')
+        toast(limit ? `Flechita keeps its cache under ${bytes(limit)}` : 'No size limit: the cache grows until you clear it')
         s.limit = limit
         renderStorage(s)
       } catch (error) {
@@ -726,7 +726,7 @@ function confirmHistory(doc: CacheDoc, go: () => void) {
   backdrop.innerHTML = `
     <div class="ask" role="alertdialog" aria-modal="true" aria-labelledby="ask-title" aria-describedby="ask-body">
       <h2 id="ask-title">Delete version history for ${escapeHtml(doc.name)}?</h2>
-      <p id="ask-body">The ${n(doc.history.files)} earlier version${doc.history.files === 1 ? '' : 's'} easel kept of its screens (${bytes(doc.history.bytes)}) are deleted. <b>Undo and restore stop working for this document</b>, and Changes can only compare with git.</p>
+      <p id="ask-body">The ${n(doc.history.files)} earlier version${doc.history.files === 1 ? '' : 's'} Flechita kept of its screens (${bytes(doc.history.bytes)}) are deleted. <b>Undo and restore stop working for this document</b>, and Changes can only compare with git.</p>
       <p class="muted">This can’t be undone. Commits in git are not affected.</p>
       <div class="ask-actions">
         <button class="btn primary" data-act="cancel">Keep history</button>
@@ -783,7 +783,7 @@ function renderAbout(a: About) {
   body().innerHTML = `
     <header class="settings-head">
       <h1>About</h1>
-      <p class="lede">Easel runs the viewer on this computer. Each connected agent session starts its own MCP server.</p>
+      <p class="lede">Flechita runs the viewer on this computer. Each connected agent session starts its own MCP server.</p>
     </header>
     <dl class="about">
       <dt>Version</dt><dd class="mono">${escapeHtml(a.version)}</dd>
@@ -791,7 +791,7 @@ function renderAbout(a: About) {
       <dt>Runtime</dt><dd>Bun ${escapeHtml(a.bun)}</dd>
       ${
         a.background.available
-          ? `<dt>In the background</dt><dd class="background-row"><label class="switch" title="Run easel in the background"><input type="checkbox" data-act="background" ${a.background.on ? 'checked' : ''} aria-label="Run easel in the background"><span></span></label><span class="muted">${BACKGROUND_HINT[a.background.on ? 'on' : 'off']}</span></dd>`
+          ? `<dt>In the background</dt><dd class="background-row"><label class="switch" title="Run Flechita in the background"><input type="checkbox" data-act="background" ${a.background.on ? 'checked' : ''} aria-label="Run Flechita in the background"><span></span></label><span class="muted">${BACKGROUND_HINT[a.background.on ? 'on' : 'off']}</span></dd>`
           : ''
       }
       <dt>Documents</dt><dd>${n(a.documents)} recent</dd>
@@ -821,14 +821,14 @@ const BACKGROUND_HINT = {
 async function setBackground(on: boolean) {
   try {
     await post('/api/background', { on })
-    toast(on ? 'easel now runs in the background, from login' : 'easel now runs only while it is in use')
+    toast(on ? 'Flechita now runs in the background, from login' : 'Flechita now runs only while it is in use')
   } catch (error) {
     toast(`Could not change it: ${(error as Error).message}`)
   }
   // The server hands over to one that runs the new way; the viewer reconnects to it.
 }
 
-/** Asks once whether easel may keep running in the background. */
+/** Asks once whether Flechita may keep running in the background. */
 export async function askBackground() {
   const state = await api<Background>('/api/background').catch(() => null)
   if (!state?.available || state.asked || document.querySelector('.ask')) return
@@ -836,9 +836,9 @@ export async function askBackground() {
   backdrop.className = 'settings-backdrop'
   backdrop.innerHTML = `
     <div class="ask" role="dialog" aria-modal="true" aria-labelledby="ask-title">
-      <h2 id="ask-title">Keep easel running in the background?</h2>
-      <p>Easel can start its local server when you log in and keep it running while the app is closed.</p>
-      <p class="muted">Otherwise easel runs only while the app is open or an agent uses it, and stops a minute after.${state.on ? ' It runs in the background now.' : ''} You can change this in Settings → About.</p>
+      <h2 id="ask-title">Keep Flechita running in the background?</h2>
+      <p>Flechita can start its local server when you log in and keep it running while the app is closed.</p>
+      <p class="muted">Otherwise Flechita runs only while the app is open or an agent uses it, and stops a minute after.${state.on ? ' It runs in the background now.' : ''} You can change this in Settings → About.</p>
       <div class="ask-actions">
         <button class="btn" data-on="1">Keep running</button>
         <button class="btn primary" data-on="0">Only while in use</button>

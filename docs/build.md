@@ -1,15 +1,15 @@
-# Build Easel from source
+# Build Flechita from source
 
 You can run the viewer straight from a checkout. Choose the output you need.
 
 | I want to… | Start here | What I get |
 | --- | --- | --- |
 | Try a prototype | [Run the sample](#run-the-sample) | A writable copy of Field notes |
-| Send someone the sample | [Build the offline demo](#build-the-offline-demo) | One HTML file that plays without Easel |
+| Send someone the sample | [Build the offline demo](#build-the-offline-demo) | One HTML file that plays without Flechita |
 | Work on the Mac or Windows client | [Build a local desktop app](#build-a-local-desktop-app) | A native window that runs this checkout |
 | Run on a machine without Bun | [Package a standalone client](#package-a-standalone-client) | A Mac ZIP or Windows executable and checksum |
 
-Already have Easel? [Start a design in your own repository](prompts.md).
+Already have Flechita? [Start a design in your own repository](prompts.md).
 
 ## Ask a coding agent to build it
 
@@ -17,7 +17,7 @@ Open this repository in your coding agent and paste the following. The build its
 doesn't require an MCP connection, a model key or a desktop installation.
 
 ```text
-Build Easel from this checkout. Read AGENTS.md and docs/build.md first.
+Build Flechita from this checkout. Read AGENTS.md and docs/build.md first.
 Check the prerequisites, then run the frozen install, type check, tests
 and demo check. If a prerequisite is missing, tell me which one.
 Report any failures and the absolute path to the offline HTML file.
@@ -38,15 +38,15 @@ a directory where you keep projects. If you already have this checkout, skip the
 first two commands and run the install from its root.
 
 ```sh
-git clone https://github.com/ferkanzai/easel.git
-cd easel
+git clone https://github.com/ferkanzai/easel.git flechita
+cd flechita
 bun install --frozen-lockfile
 ```
 
 The install downloads Chromium for screenshots. If install scripts were disabled,
 run `bunx playwright-core install chromium-headless-shell` after the frozen install.
 Use Bun to build this repository. A [project-local npm package](../ROADMAP.md#project-local-npm-package)
-is planned. The `easel` package currently on npm belongs to another project.
+is planned. The source checkout works today without a global CLI.
 
 ## Run the sample
 
@@ -55,8 +55,8 @@ bun run demo
 ```
 
 Open **Common kingfisher → Share sighting**, try both location choices, then choose
-**Done** to see the canvas. The sample lives in `~/.easel/examples/field-notes.easel`.
-It keeps your edits. If you're already running Easel, [use an isolated viewer](../CONTRIBUTING.md#get-running)
+**Done** to see the canvas. The sample lives in `~/.flechita/examples/field-notes.flechita`.
+It keeps your edits. If you're already running Flechita, [use an isolated viewer](../CONTRIBUTING.md#get-running)
 and choose **Play sample** there.
 
 ## Build the offline demo
@@ -65,15 +65,15 @@ and choose **Play sample** there.
 bun run build:demo
 ```
 
-Open `build/release/Easel-demo.html` in a browser. Try **Done → Try the new label**.
+Open `build/release/Flechita-demo.html` in a browser. Try **Done → Try the new label**.
 This file bundles the sample, its images and the player. It doesn't export your own project.
 
 ## Build a local desktop app
 
 | Platform | Additional tools | Output |
 | --- | --- | --- |
-| macOS 13+, Apple silicon or Intel | Xcode Command Line Tools | `build/Easel.app` |
-| Windows 11 x64 | [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) | `build/windows/Easel.exe` |
+| macOS 13+, Apple silicon or Intel | Xcode Command Line Tools | `build/Flechita.app` |
+| Windows 11 x64 | [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) | `build/windows/Flechita.exe` |
 
 Run the same command on either platform.
 
@@ -122,4 +122,4 @@ Look in `build/release/` for the ZIP or executable and its `.sha256` file.
 These are preview builds. See [signing, checksums and distribution](releasing.md)
 before sharing them.
 
-[Back to Easel](../README.md) · [Contributing](../CONTRIBUTING.md) · [CLI reference](reference.md#command-line)
+[Back to Flechita](../README.md) · [Contributing](../CONTRIBUTING.md) · [CLI reference](reference.md#command-line)

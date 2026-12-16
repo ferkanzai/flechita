@@ -8,10 +8,14 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 import { setWindowsStartup, startupLink, windowsApp } from './windows'
-import { CODE_VERSION, codeVersion, EASEL_HOME } from './project'
+import { CODE_VERSION, codeVersion, FLECHITA_HOME } from './project'
 
-export const SERVICE_LABEL = 'dev.easel.server'
-const PLIST = join(homedir(), 'Library', 'LaunchAgents', `${SERVICE_LABEL}.plist`)
+const plist = (name: string) => join(homedir(), 'Library', 'LaunchAgents', `${name}.plist`)
+// An existing login service retains its label until the user uninstalls it.
+export const SERVICE_LABEL = !existsSync(plist('dev.flechita.server')) && existsSync(plist('dev.easel.server'))
+  ? 'dev.easel.server'
+  : 'dev.flechita.server'
+const PLIST = plist(SERVICE_LABEL)
 const domain = () => `gui/${process.getuid?.() ?? 501}`
 
 export function serviceInstalled(): boolean {
@@ -23,8 +27,8 @@ export function installService(): void {
   if (process.platform === 'win32') return setWindowsStartup(true)
   if (process.platform !== 'darwin') throw new Error('Login service requires macOS or Windows.')
   const cli = join(import.meta.dir, 'cli.ts')
-  const log = join(EASEL_HOME, 'server.log')
-  mkdirSync(EASEL_HOME, { recursive: true })
+  const log = join(FLECHITA_HOME, 'server.log')
+  mkdirSync(FLECHITA_HOME, { recursive: true })
   mkdirSync(join(homedir(), 'Library', 'LaunchAgents'), { recursive: true })
   const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
   writeFileSync(
@@ -78,7 +82,7 @@ export function kickService(restart = false): boolean {
 }
 
 /**
- * A running server picks up new code by itself (an update, a pull, an edit): once easel's code on
+ * A running server picks up new code by itself (an update, a pull, an edit): once Flechita's code on
  * disk has changed and stayed the same for a few seconds, the service restarts, and a server
  * started by hand starts its replacement. Open viewers reload when they see the new version.
  */
@@ -89,7 +93,7 @@ export function replaceWhenCodeChanges(stop: () => void, every = 3000) {
     const settled = now === seen
     seen = now
     if (now === CODE_VERSION || !settled) return
-    console.log(`easel: code changed (${CODE_VERSION} → ${now}), restarting`)
+    console.log(`flechita: code changed (${CODE_VERSION} → ${now}), restarting`)
     if (isServiceProcess() && kickService(true)) return
     stop()
     spawn(process.execPath, process.argv.slice(1), { detached: true, windowsHide: true, stdio: 'inherit', env: childEnv() }).unref()
@@ -97,7 +101,7 @@ export function replaceWhenCodeChanges(stop: () => void, every = 3000) {
   }, every).unref()
 }
 
-const BACKGROUND = join(EASEL_HOME, 'background.json')
+const BACKGROUND = join(FLECHITA_HOME, 'background.json')
 
 /** Whether the server runs in the background (the login service), and whether the user was asked. */
 export function backgroundState(): { available: boolean; on: boolean; asked: boolean } {
@@ -113,7 +117,7 @@ export function backgroundState(): { available: boolean; on: boolean; asked: boo
  * the service, or to a server of its own that stops when idle. Call after responding.
  */
 export function setBackground(on: boolean) {
-  mkdirSync(EASEL_HOME, { recursive: true })
+  mkdirSync(FLECHITA_HOME, { recursive: true })
   writeFileSync(BACKGROUND, JSON.stringify({ asked: true, on }))
   if (process.platform === 'win32') return setWindowsStartup(on)
   const isService = isServiceProcess()
@@ -125,7 +129,7 @@ export function setBackground(on: boolean) {
   if (!on && serviceInstalled()) {
     if (isService) {
       // Removing the service ends this process: start the replacement first, out of its reach.
-      const args = ['-c', 'sleep 1; exec "$1" "$2" serve >> "$3" 2>&1', 'easel', process.execPath, join(import.meta.dir, 'cli.ts'), join(EASEL_HOME, 'server.log')]
+      const args = ['-c', 'sleep 1; exec "$1" "$2" serve >> "$3" 2>&1', 'flechita', process.execPath, join(import.meta.dir, 'cli.ts'), join(FLECHITA_HOME, 'server.log')]
       spawn('/bin/sh', args, {
         detached: true,
         stdio: 'ignore',
@@ -138,7 +142,7 @@ export function setBackground(on: boolean) {
 
 /** Remembers the answer without changing anything (the user kept what they had). */
 export function markBackgroundAsked() {
-  mkdirSync(EASEL_HOME, { recursive: true })
+  mkdirSync(FLECHITA_HOME, { recursive: true })
   writeFileSync(BACKGROUND, JSON.stringify({ asked: true, on: serviceInstalled() }))
 }
 
@@ -151,7 +155,7 @@ export function exitWhenIdle(busy: () => boolean, lastRequest: () => number, idl
   setInterval(() => {
     if ((process.platform === 'win32' && serviceInstalled()) || busy()) lastBusy = Date.now()
     if (Date.now() - Math.max(lastBusy, lastRequest()) < idle) return
-    console.log('easel: nothing uses the server, stopping (it runs in the background only when turned on in Settings)')
+    console.log('flechita: nothing uses the server, stopping (it runs in the background only when turned on in Settings)')
     process.exit(0)
   }, 5000).unref()
 }

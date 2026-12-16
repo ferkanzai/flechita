@@ -16,18 +16,18 @@ test('browser writes must come from the viewer, while native clients can omit br
 })
 
 test('asset lookup supports imported images, skips hidden files and stays inside the document parent', () => {
-  const home = realpathSync(mkdtempSync(join(tmpdir(), 'easel-assets-')))
+  const home = realpathSync(mkdtempSync(join(tmpdir(), 'flechita-assets-')))
   try {
     const parent = join(home, 'design')
-    const doc = join(parent, 'example.easel')
+    const doc = join(parent, 'example.flechita')
     mkdirSync(doc, { recursive: true })
     writeFileSync(join(doc, 'tokens.css'), '')
     writeFileSync(join(parent, 'my image.png'), 'image')
     writeFileSync(join(parent, '.hidden'), '')
     writeFileSync(join(home, 'other.txt'), '')
-    expect(assetPath(doc, 'example.easel/tokens.css')).toBe(join(doc, 'tokens.css'))
+    expect(assetPath(doc, 'example.flechita/tokens.css')).toBe(join(doc, 'tokens.css'))
     expect(assetPath(doc, 'my%20image.png')).toBe(join(parent, 'my image.png'))
-    expect(assetPath(doc, 'example.easel/')).toBeUndefined()
+    expect(assetPath(doc, 'example.flechita/')).toBeUndefined()
     expect(assetPath(doc, '.hidden')).toBeUndefined()
     expect(assetPath(doc, 'missing.png')).toBeUndefined()
     expect(assetPath(doc, '%')).toBeUndefined()

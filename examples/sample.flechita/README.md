@@ -7,8 +7,8 @@ Does **Share sighting** send the location immediately, or let you choose first?
   open it in a browser. Try both paths. Choose **Done → Try the new label** for a local
   preview of the same button with clearer wording.
 - **With an agent**, run `bun run demo` from the repository root or choose **Play sample**
-  in Easel. Choose **Done** to return to the canvas. The app keeps a writable copy at
-  `~/.easel/examples/field-notes.easel`.
+  in Flechita. Choose **Done** to return to the canvas. The app keeps a writable copy at
+  `~/.flechita/examples/field-notes.flechita`.
 
 The shared preview shows North Pond only when you include the location. Nothing is sent.
 
@@ -32,7 +32,7 @@ the comparison. Check the document path first if you have multiple copies open.
 2. The [comparison](../../docs/compare.png) should show one changed area. Both the old
    and new labels open the [location choice](screens/app/share-402.html).
 3. Use `screenshot` to check both [themes](tokens.css) in the [iPhone frame](../../docs/reference.md#check-a-phone-layout).
-   The HTML supplies the navigation bar. Easel draws the system areas.
+   The HTML supplies the navigation bar. Flechita draws the system areas.
 
 The [manifest](manifest.json) names two starting points. Both previews use
 `data-goto="back"` so you can change your choice.

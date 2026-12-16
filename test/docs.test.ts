@@ -6,7 +6,7 @@ const root = resolve(import.meta.dir, '..')
 const documents = [
   'README.md', 'CONTRIBUTING.md', 'ROADMAP.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md',
   'AGENTS.md', 'CLAUDE.md', 'GUIDE.md', 'docs/build.md', 'docs/prompts.md',
-  'docs/reference.md', 'docs/releasing.md', 'docs/tour/README.md', 'examples/sample.easel/README.md'
+  'docs/reference.md', 'docs/releasing.md', 'docs/tour/README.md', 'examples/sample.flechita/README.md'
 ]
 const source = (file: string) => readFileSync(resolve(root, file), 'utf8')
 
@@ -39,7 +39,7 @@ test('build instructions point to scripts that ship with this checkout', () => {
     for (const [, name] of markdown.matchAll(/\bbun run ([\w:-]+)/g)) {
       expect(scripts, `${file} references bun run ${name}`).toHaveProperty(name!)
     }
-    for (const [, path] of markdown.matchAll(/\b(?:bun|python3?) (?:\.\.\/easel\/)?((?:src|scripts)\/[\w./-]+\.(?:ts|py))\b/g)) {
+    for (const [, path] of markdown.matchAll(/\b(?:bun|python3?) (?:\.\.\/flechita\/)?((?:src|scripts)\/[\w./-]+\.(?:ts|py))\b/g)) {
       expect(existsSync(resolve(root, path!)), `${file} references ${path}`).toBe(true)
     }
   }
@@ -58,7 +58,9 @@ test('the MCP tool list and advertised count match the server', () => {
 
 test('the offline tour links to local media and shows the actual sample button', () => {
   const tour = source('docs/tour/index.html')
-  const button = source('examples/sample.easel/screens/app/note-detail-402.html')
+  const icon = Buffer.from(source('src/viewer/flechita.svg').replaceAll('\r\n', '\n')).toString('base64')
+  expect(tour).toContain('data:image/svg+xml;base64,' + icon)
+  const button = source('examples/sample.flechita/screens/app/note-detail-402.html')
     .split('\n').find((line) => line.includes('data-id="share-note"'))!.trim()
   const markup = tour.match(/<pre>[\s\S]*?Markup:\s*<code>(.+?)<\/code>/)![1]!
   expect(markup.replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"')).toBe(button)
@@ -67,8 +69,9 @@ test('the offline tour links to local media and shows the actual sample button',
     const path = resolve(root, 'docs/tour', url!.split('#')[0]!)
     expect(existsSync(path), url).toBe(true)
   }
-  for (const cut of ['walkthrough', 'portrait']) {
-    const file = 'docs/tour/Easel-' + cut
+  for (const cut of ['walkthrough', 'portrait', 'worktrees']) {
+    const file = 'docs/tour/Flechita-' + cut
+    expect(tour).toContain(`href="Flechita-${cut}.mp4"`)
     expect(source(file + '.vtt')).toStartWith('WEBVTT')
     expect(Bun.file(resolve(root, file + '.mp4')).size).toBeGreaterThan(0)
   }

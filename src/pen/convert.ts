@@ -1,5 +1,5 @@
 /**
- * Converts a pen.dev `.pen` document into an easel project: one HTML file per top-level frame,
+ * Converts a pen.dev `.pen` document into a Flechita project: one HTML file per top-level frame,
  * the variables as CSS custom properties, and the fonts it uses.
  *
  * The `.pen` layout model is flexbox (frames lay out horizontally or vertically with gap,
