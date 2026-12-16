@@ -60,7 +60,7 @@ try {
     await button('Restart').click()
   }
   await button('Field notes').click()
-  await button('Kingfisher entry').click()
+  await button('Cheetah entry').click()
   await button('Try the Share sighting button').click()
   await button('Cancel').click()
   await button('Side by side').click()
@@ -83,12 +83,12 @@ try {
   const download = await saved
   assert.equal(download.suggestedFilename(), 'Flechita-demo.html')
   assert.equal(await Bun.file(await download.path()).size, Bun.file(join(temp, 'demo/index.html')).size)
-  await page.locator('.actions .watch').click()
+  await page.getByRole('link', { name: /Watch Flechita/ }).click()
   await page.locator('#topics').waitFor()
   assert.equal(await page.locator('.chapter').count(), 7)
   await page.locator('a.action').click()
   const phone = page.frameLocator('.play-layer:only-child iframe')
-  await phone.getByRole('button', { name: /Common kingfisher/ }).click()
+  await phone.getByRole('button', { name: /Cheetah/ }).click()
   await phone.getByRole('button', { name: 'Share sighting' }).click()
   await phone.getByRole('button', { name: 'Include location' }).click()
   await phone.getByRole('heading', { name: 'Location included' }).waitFor()

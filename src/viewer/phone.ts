@@ -178,7 +178,7 @@ function renderHome() {
     ${
       recents.length
         ? `<ul class="docs">${cards}</ul>`
-        : `<div class="blank"><h2>Try Field notes</h2><p>Does Share sighting reveal the bird’s location? Open the kingfisher entry and try both choices. Nothing is shared.</p><button class="btn" data-act="sample">Play sample</button></div>`
+        : `<div class="blank"><h2>Try Field notes</h2><p>Does Share sighting reveal where the cubs are? Open the entry and try both choices. Nothing is shared.</p><button class="btn" data-act="sample">Play sample</button></div>`
     }`
 }
 

@@ -186,7 +186,7 @@ missing, check its path and whether the document differs from the merge base.
 ### What the agent sees
 
 In the app, choose **Play sample → Done**. Click **Share sighting** on the
-[kingfisher screen](../examples/sample.flechita/screens/app/note-detail-402.html) and open the
+[cheetah screen](../examples/sample.flechita/screens/app/note-detail-402.html) and open the
 inspector with **I**. In Play mode the same click follows the link. On the canvas it selects
 the button. Ask your agent to call `get_selection` and read back the element before editing.
 
@@ -198,7 +198,7 @@ are the identifiers from the [recorded example](tour/).
 
 | Value | Meaning | Use it to |
 | --- | --- | --- |
-| `ntd402` | Screen ID in the HTML header | Find the kingfisher entry even after a screen rename. |
+| `ntd402` | Screen ID in the HTML header | Find the cheetah entry even after a screen rename. |
 | `data-id="share-note"` | Button ID in the markup | Locate the exact element even when other buttons have the same text. |
 | `data-goto="shr402"` | Destination screen ID | Verify that the button still opens the [location choice](../examples/sample.flechita/screens/app/share-402.html). |
 
@@ -255,8 +255,8 @@ design/field-notes.flechita/
   manifest.json
   tokens.css
   assets/
-    kingfisher.webp
-    pond.svg
+    cheetah.webp
+    ridge.svg
   screens/
     app/
       notes-402.html
@@ -295,7 +295,7 @@ Here is a short example linking to the location choice in Field notes.
   `[data-theme-mode="dark"]`. Pages and screens can opt into additional sets in `tokens/*.css`.
 - Set a `device` for phone chrome and safe areas. Available frames include `iphone-17`,
   `iphone-17-pro`, `iphone-17-pro-max`, `iphone-air` and `pixel-9`.
-- Use icons such as `<i data-icon="lucide:feather"></i>`. Lucide and Material Symbols
+- Use icons such as `<i data-icon="lucide:paw-print"></i>`. Lucide and Material Symbols
   work on both platforms. SF Symbols require macOS and Xcode Command Line Tools.
   The Mac reads those symbols from the local system.
 
@@ -327,7 +327,7 @@ transforms, mesh gradients, blend modes and partial ellipses have limited or mis
 | `flechita open [path or screen]` | Show a document, folder or specific screen. |
 | `flechita list` | List the pages and screens. |
 | `flechita import file.pen` | Convert a Pen.dev design next to its source. |
-| `flechita screenshot ntd402 -d examples/sample.flechita -o kingfisher.png` | Render a PNG and print layout issues. Add `--theme mode:dark`, `--scale 2`, `--element share-note` or `--selector` with a CSS selector. |
+| `flechita screenshot ntd402 -d examples/sample.flechita -o cheetah.png` | Render a PNG and print layout issues. Add `--theme mode:dark`, `--scale 2`, `--element share-note` or `--selector` with a CSS selector. |
 | `flechita app` | Build and install the native desktop window from the current checkout. |
 | `flechita serve` / `flechita stop` | Start the local viewer in the foreground or stop its server. |
 | `flechita service install` / `flechita service uninstall` | Enable or disable the optional login service on macOS or Windows. |

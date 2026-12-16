@@ -64,11 +64,12 @@ export function buildSite(out: string, options: { repository?: string; origin?: 
   copy('src/viewer/flechita.svg', 'flechita.svg')
   copy('docs/worktrees.webp', 'worktrees.webp')
   copy('LICENSE', 'LICENSE.txt')
-  // Keep the downloadable demo self-contained. In preview mode its two external
-  // links go to the author's public profile, even when opened from a file URL.
+  // The downloaded demo must also work from disk. Use absolute links only for
+  // optional navigation to the landing page and the full product tour.
   const demo = text('docs/index.html')
-    .replaceAll('href="' + project + '"', () => 'href="' + (repo || author) + '"')
-    .replace('View on GitHub ↗', repo ? 'View on GitHub ↗' : 'More by Fernando ↗')
+    .replace('href="' + project + '"', () => 'href="' + (origin ? origin + '/' : repo || author) + '"')
+    .replace('href="' + project + '"', () => 'href="' + (repo || (origin ? origin + '/tour/' : author)) + '"')
+    .replace('View on GitHub ↗', repo ? 'View on GitHub ↗' : origin ? 'Watch the tour ↗' : 'More by Fernando ↗')
   emit('demo/index.html', demo)
   const tour = text('docs/tour/index.html')
     .replaceAll('href="../index.html"', 'href="../demo/index.html"')

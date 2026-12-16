@@ -50,11 +50,11 @@ img { display: block; max-width: 100%; height: auto }
   display: flex;
   align-items: center;
 }
-.mast { justify-content: space-between; min-height: 94px; border-bottom: 1px solid var(--line) }
+.mast { justify-content: space-between; min-height: 94px; box-shadow: inset 0 -1px var(--line) }
 .brand { gap: 20px }
 .wordmark { gap: 11px; font-size: 28px; font-weight: 750; letter-spacing: -.065em }
-.pronounce { min-height: 40px; gap: 7px; color: #56625b; font: 13px/1.3 var(--mono); letter-spacing: -.045em }
-.pronounce svg { height: 17px; width: 17px }
+.pronounce { min-height: 40px; gap: 7px; color: #56625b; font: 13px/16px var(--mono); letter-spacing: -.045em }
+.pronounce svg { height: 18px; width: 18px }
 .pronounce:hover, .pronounce.playing, nav a:hover, footer a:hover { color: var(--red) }
 .pronounce.playing svg { animation: voice .39s ease-in-out infinite alternate }
 @keyframes voice { to { transform: scale(1.2) } }
@@ -100,8 +100,12 @@ h1 em svg { position: absolute; width: 99%; height: .23em; left: 0; bottom: -.02
 .primary svg { width: 21px; height: 21px; transition: transform .2s }
 .primary:hover { background: #254c40; transform: translateY(-2px) }
 .primary:hover svg { transform: translateX(3px) }
+.actions .primary { gap: 10px }
+.actions .primary span { font: 13px var(--mono); color: #b6d2c4; letter-spacing: -.05em }
+.actions .primary:hover svg { transform: scale(1.1) }
 .watch { gap: 9px; font-size: 16px; min-height: 46px }
 .watch svg { border: 1.4px solid currentColor; border-radius: 50%; width: 28px; height: 28px; padding: 4px }
+.actions .watch svg { border: none; width: 19px; height: 19px; padding: 0 }
 .watch span { font: 13px var(--mono); color: #667068; letter-spacing: -.05em }
 .watch:hover { color: var(--red) }
 .works { margin-top: 21px; color: #646d67; font-size: 13.5px; letter-spacing: -.012em; max-width: 95% }
@@ -320,7 +324,7 @@ footer .wordmark { font-size: 20px; margin-right: auto; gap: 8px; color: var(--i
   .pronounce { min-height: 29px; margin-left: 2px }
   .mast .source { padding-inline: 12px }
   .actions { gap: 15px }
-  .actions .watch span { display: none }
+  .actions .primary span { display: none }
 }
 @media (max-width: 366px) {
   .actions { gap: 10px }

@@ -1,6 +1,6 @@
 {
   "ntd402": {
-    "name": "Journal — Kingfisher",
+    "name": "Journal — Cheetah",
     "targets": [
       {
         "label": "Field notes",
@@ -86,7 +86,7 @@
     "name": "Journal — Field notes",
     "targets": [
       {
-        "label": "Kingfisher entry",
+        "label": "Cheetah entry",
         "id": "open-bird",
         "to": "ntd402",
         "x": 24,

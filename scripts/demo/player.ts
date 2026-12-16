@@ -9,11 +9,11 @@ const { detail, html, files } = JSON.parse(document.getElementById('sample')!.te
 }
 const notes: Record<string, [number, string, string]> = {
   web1440: [1, 'Start on the web.', 'Click “Read the journal” to follow a reader from the website into the phone app.'],
-  nts402: [1, 'Open the journal entry.', 'Click the kingfisher to see the sighting. You’re trying a real HTML prototype in Flechita.'],
+  nts402: [1, 'Open the journal entry.', 'Click the cheetah to see the sighting. You’re trying a real HTML prototype in Flechita.'],
   ntd402: [2, 'Share the sighting.', 'Click “Share sighting” at the bottom of the entry. What should the link reveal?'],
   shr402: [3, 'One choice, two paths.', 'Hide the location or include it. Try both to check what a reader would see.'],
   hid402: [4, 'The map stays private.', 'Choose “Change choice” to include the map, or “Done” to try a clearer label for the share button.'],
-  loc402: [4, 'The map is visible.', 'Readers can see North Pond. Choose “Change choice” to hide it, or “Done” to try a clearer button label.']
+  loc402: [4, 'The map is visible.', 'Readers can see Acacia Ridge. Choose “Change choice” to hide it, or “Done” to try a clearer button label.']
 }
 const entry = detail.screens.find((s) => s.id === 'ntd402')!
 const revisedNote: [number, string, string] = [

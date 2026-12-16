@@ -86,7 +86,7 @@ async function click(name: string, hold = 25) {
 try {
   await current.locator('html[data-flechita-ready]').waitFor()
   await point(x, y)
-  await click('Common kingfisher', 36)
+  await click('Cheetah', 36)
   await click('Share sighting')
   await click('Hide location', 34)
   await click('Change choice', 48)

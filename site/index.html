@@ -9,7 +9,7 @@
   <meta property="og:type" content="website">
   <meta property="og:title" content="Flechita · Point at a button. Your agent knows which one.">
   <meta property="og:description" content="Clickable HTML prototypes for coding agents. Pick an element, follow its link and compare edits across Git worktrees.">
-  <meta property="og:image:alt" content="Flechita identifies the Share sighting button on a kingfisher journal entry.">
+  <meta property="og:image:alt" content="Flechita identifies the Share sighting button on a cheetah journal entry.">
   <meta name="twitter:card" content="summary_large_image">
   {{share}}
   <link rel="icon" href="flechita.svg" type="image/svg+xml">
@@ -48,22 +48,22 @@
         <h1 id="headline">Point at a button.<br>Your agent knows<br><em>which one.<svg viewBox="0 0 358 24" preserveAspectRatio="none" aria-hidden="true"><path d="M4 18C87 1 253 -1 352 12C267 8 176 8 113 17"/></svg></em></h1>
         <p>Flechita keeps clickable HTML prototypes in Git. Select a button and your coding agent can read its ID, link and exact markup.</p>
         <div class="actions">
-          <a class="primary" href="demo/index.html">Try the demo <svg aria-hidden="true"><use href="#arrow"/></svg></a>
-          <a class="watch" href="tour/index.html"><svg aria-hidden="true"><use href="#play"/></svg> Watch the tour <span>64s</span></a>
+          <a class="primary" href="tour/index.html"><svg aria-hidden="true"><use href="#play"/></svg> Watch Flechita <span>64s</span></a>
+          <a class="watch" href="demo/index.html">Try the demo <svg aria-hidden="true"><use href="#arrow"/></svg></a>
         </div>
         <p class="works">Connect Claude Code, Codex or Cursor over MCP.</p>
       </div>
       <div class="stage" role="group" aria-label="Interactive example. Select a button in Field notes to follow its link.">
         <div class="phone">
           <div class="screen" id="screen">
-            <img id="frame" src="frames/ntd402.webp" alt="Common kingfisher in Field notes. A journal entry from North Pond." width="804" height="1748" fetchpriority="high">
+            <img id="frame" src="frames/ntd402.webp" alt="A cheetah in the grass at Acacia Ridge. Share sighting opens the location choices." width="804" height="1748" fetchpriority="high">
             <div id="targets"></div>
             <svg id="cursor" viewBox="0 0 36 42" aria-hidden="true"><path d="M3 3 32 22 20 24 27 36 20 39 13 27 5 35Z"/></svg>
           </div>
         </div>
         <svg id="wire" aria-hidden="true"><path/><circle r="4"/></svg>
         <div class="inspector">
-          <div class="inspector-title"><svg aria-hidden="true"><use href="#pointer"/></svg><code>get_selection()</code></div>
+          <div class="inspector-title" title="Sample selection from Field notes. No live agent is connected."><svg aria-hidden="true"><use href="#pointer"/></svg><code>get_selection()</code></div>
           <dl aria-live="polite" aria-atomic="true">
             <div><dt>Screen ID</dt><dd id="screen-id">ntd402</dd></div>
             <div><dt id="element-label">Button ID</dt><dd id="element-id">share-note</dd></div>

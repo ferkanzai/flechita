@@ -32,7 +32,7 @@ bun install --frozen-lockfile
 bun run demo
 ```
 
-Open **Common kingfisher → Share sighting → Hide location**. Choose **Change choice** and
+Open **Cheetah → Share sighting → Hide location**. Choose **Change choice** and
 try **Include location**. Exit with **Done**, select the share button and inspect its
 `share-note` ID on screen `ntd402`. After changing the label, confirm the link still opens
 `shr402`. The app copies the sample to your Flechita home, so it is safe to experiment there.
@@ -104,7 +104,7 @@ For a rendering or agent change, inspect a real screenshot and call the affected
 Run the following examples from the root with an isolated home and port.
 
 ```sh
-bun src/cli.ts screenshot ntd402 -d examples/sample.flechita -o build/kingfisher.png
+bun src/cli.ts screenshot ntd402 -d examples/sample.flechita -o build/cheetah.png
 bun scripts/mcp-test.ts examples/sample.flechita '[["list_flows",{}]]'
 ```
 

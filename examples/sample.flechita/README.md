@@ -1,6 +1,6 @@
 # Field notes
 
-Field notes is a six-screen birding journal. Try the same edit as the [video tour](../../docs/tour/).
+Field notes is a six-screen wildlife journal. Try the same edit as the [video tour](../../docs/tour/).
 Does **Share sighting** send the location immediately, or let you choose first?
 
 - **Without an agent**, [download the standalone HTML](../../docs/index.html?raw=true) and
@@ -10,12 +10,17 @@ Does **Share sighting** send the location immediately, or let you choose first?
   in Flechita. Choose **Done** to return to the canvas. The app keeps a writable copy at
   `~/.flechita/examples/field-notes.flechita`.
 
-The shared preview shows North Pond only when you include the location. Nothing is sent.
+The sighting and Acacia Ridge are fictional. The map appears only when you choose
+**Include location**. Nothing is sent.
+
+Flechita keeps your edits to any existing sample. If you have an older copy,
+[start an isolated viewer](../../CONTRIBUTING.md#get-running) and choose **Play sample**
+to try the new story.
 
 | Screen | Click | Where it goes |
 | --- | --- | --- |
 | [Website](screens/web/home-1440.html) | Read the journal | Field notes |
-| [Field notes](screens/app/notes-402.html) | Common kingfisher | Journal entry |
+| [Field notes](screens/app/notes-402.html) | Cheetah | Journal entry |
 | [Journal entry](screens/app/note-detail-402.html) | Share sighting | Location choice |
 | [Location choice](screens/app/share-402.html) | Hide location | [Preview with no map](screens/previews/hidden-402.html) |
 | [Location choice](screens/app/share-402.html) | Include location | [Preview with a map](screens/previews/included-402.html) |
@@ -23,7 +28,7 @@ The shared preview shows North Pond only when you include the location. Nothing 
 
 ## Make the edit from the film
 
-On the canvas, select **Share sighting** on the kingfisher entry. Ask your agent to
+On the canvas, select **Share sighting** on the cheetah entry. Ask your agent to
 read `get_selection`, change only the label to **Preview sharing options** and show
 the comparison. Check the document path first if you have multiple copies open.
 
@@ -42,6 +47,6 @@ Ask it to run `list_flows`, check both starting points and play the result.
 
 ## Artwork
 
-The [kingfisher illustration](assets/kingfisher.webp) was generated for this example with
-OpenAI's image generation tool. [North Pond](assets/pond.svg) is a fictional map drawn in SVG.
+The [cheetah illustration](assets/cheetah.webp) was generated for this example with
+OpenAI's image generation tool. [Acacia Ridge](assets/ridge.svg) is a fictional map drawn in SVG.
 Both assets are local. This sample makes no external font or image requests.

@@ -21,7 +21,7 @@ body:
       description: List the clicks, shortcuts or MCP calls. A small example based on Field notes is ideal.
       placeholder: |
         1. Play the sample
-        2. Open Common kingfisher
+        2. Open Cheetah
         3. Click Share sighting
     validations:
       required: true

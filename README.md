@@ -10,11 +10,11 @@ Protocol (MCP). Try the edit in an iPhone frame. If several agents are working i
 [Git worktrees](#review-designs-across-git-worktrees), compare their screens without
 switching branches or stashing your work.
 
-[Try the live demo](https://flechita.dev/demo/) · [Watch the 64-second tour](https://flechita.dev/tour/) · [Get Flechita](#get-flechita) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md)
+[Watch Flechita in 64 seconds](https://flechita.dev/tour/) · [Try the demo](https://flechita.dev/demo/) · [Get Flechita](#get-flechita) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md)
 
-[![Flechita connects the Share sighting button to its ID, share-note, on screen ntd402. It opens shr402.](docs/tour/button.webp)](docs/tour/Flechita-walkthrough.mp4?raw=true)
+[![Flechita connects the Share sighting button to its ID, share-note, on screen ntd402. It opens shr402.](docs/tour/button.webp)](https://flechita.dev/tour/)
 
-[Worktrees and Changes · 32s](docs/tour/Flechita-worktrees.mp4?raw=true) · [Vertical cut · 27s](docs/tour/Flechita-portrait.mp4?raw=true) · [Chapters and transcripts](docs/tour/)
+[Full video · MP4](docs/tour/Flechita-walkthrough.mp4?raw=true) · [Worktrees and Changes · 32s](docs/tour/Flechita-worktrees.mp4?raw=true) · [Vertical cut · 27s](docs/tour/Flechita-portrait.mp4?raw=true) · [Chapters and transcripts](docs/tour/)
 
 ## Why I built it
 
@@ -29,17 +29,22 @@ Already have a `.pen` file? [Import it](docs/reference.md#import-from-pendev) an
 
 ## Try one edit
 
-In **Field notes**, you’ve spotted a kingfisher. Does **Share sighting** immediately tell
-people where it nests? The next screen lets you choose.
+**Field notes** is the sample prototype. A cheetah steps onto the track. Two cubs follow. If you tap
+**Share sighting**, will everyone with the link know where to find them?
 
 1. [Open Field notes](https://flechita.dev/demo/) in a browser or [download the HTML](docs/index.html?raw=true) to run it offline. No account or agent required.
-2. Open **Common kingfisher → Share sighting**. Choose **Hide location**, then **Change choice → Include location**. Only the second preview shows North Pond.
+2. Open **Cheetah → Share sighting**. Choose **Hide location**, then **Change choice → Include location**. Only the second preview shows Acacia Ridge.
 3. Choose **Done** and **Try the new label**. Does **Preview sharing options** make the next step clearer? Both choices still work.
+
+<details>
+<summary>Watch both paths through Field notes in 15 seconds</summary>
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/screenshot.png">
-  <img src="docs/flow.gif" alt="The same Share sighting button leads to two previews. One hides the location. The other shows North Pond and a map.">
+  <img src="docs/flow.gif" alt="The same Share sighting button leads to two previews. One hides the location. The other shows Acacia Ridge and a map.">
 </picture>
+
+</details>
 
 In the demo, **H** shows clickable areas, **←** goes back and **R** restarts. The second
 label is a local preview. To make the edit with your own agent, [open the canvas](#try-it-with-your-agent).
@@ -48,7 +53,7 @@ label is a local preview. To make the edit with your own agent, [open the canvas
 
 In the [desktop or browser app](#get-flechita), open **Settings → Agents**, enable
 [your MCP client](docs/reference.md#connect-an-agent) and restart it. Choose **Play sample**,
-then **Done**. Select **Share sighting** on the kingfisher screen.
+then **Done**. Select **Share sighting** on the cheetah screen.
 
 ![The live canvas with three journal screens. The inspector shows the selected button’s ID, selector and HTML.](docs/screenshot.png)
 

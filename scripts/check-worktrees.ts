@@ -37,7 +37,7 @@ export async function checkWorktrees(page: Page, origin: string, home: string, p
   edit(copy, file, '>Share sighting<', '>Preview sharing options<')
   git(copy, 'add', 'design')
   commit(copy, 'Clarify the next step')
-  edit(privacy, 'app/share-402.html', 'Share the location?', 'Show North Pond?')
+  edit(privacy, 'app/share-402.html', 'Share the location?', 'Show Acacia Ridge?')
   edit(main, file, '>Share sighting<', '>Share a link<')
 
   const open = async (dir: string) => {

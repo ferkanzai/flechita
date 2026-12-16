@@ -12,62 +12,65 @@ Your agent gets the screen ID, the button ID,
 00:00:08.400 --> 00:00:10.380
 and the exact HTML.
 
-00:00:10.730 --> 00:00:14.610
-That’s one of 31 tools in Flechita’s MCP server.
+00:00:10.730 --> 00:00:13.870
+Does “Share sighting” give away the cubs’ location?
 
-00:00:14.850 --> 00:00:17.130
-Claude Code, Codex and Cursor
-
-00:00:17.140 --> 00:00:18.990
-can read your design tokens
-
-00:00:19.000 --> 00:00:21.100
-and build screens on a live canvas.
-
-00:00:21.370 --> 00:00:23.010
-Here’s an iPhone layout.
-
-00:00:23.070 --> 00:00:26.650
-The navigation bar sits just below the Dynamic Island.
-
-00:00:26.950 --> 00:00:28.590
-Flechita checks the safe areas
-
-00:00:28.600 --> 00:00:31.610
-and flags buttons that are too small to tap.
-
-00:00:32.060 --> 00:00:34.600
-Now, what happens when you tap “Share sighting”?
-
-00:00:34.720 --> 00:00:36.520
-Did you just reveal the nest?
-
-00:00:36.720 --> 00:00:39.990
-You can leave the location out, or show it on a map.
-
-00:00:40.250 --> 00:00:43.040
-Let’s make that choice clear before anyone taps.
-
-00:00:43.350 --> 00:00:46.130
+00:00:14.670 --> 00:00:17.270
 Rename this button to “Preview sharing options.”
 
-00:00:46.160 --> 00:00:47.670
+00:00:17.360 --> 00:00:18.700
 Keep the link.
 
-00:00:47.890 --> 00:00:49.410
+00:00:18.900 --> 00:00:21.010
+Your agent edits that button.
+
+00:00:21.250 --> 00:00:22.690
 Compare the two versions.
 
-00:00:49.450 --> 00:00:51.150
+00:00:22.740 --> 00:00:24.450
 Just the label changed.
 
-00:00:51.340 --> 00:00:53.790
+00:00:24.570 --> 00:00:27.090
 The button still takes you to the same screen.
 
-00:00:54.040 --> 00:00:56.480
-It’s all HTML and CSS.
+00:00:27.580 --> 00:00:28.800
+Try both paths.
 
-00:00:56.620 --> 00:00:59.430
-Commit the design right alongside your code.
+00:00:28.850 --> 00:00:31.160
+Hide the location, or include it.
 
-00:01:00.070 --> 00:01:02.940
+00:00:31.320 --> 00:00:33.130
+Only one shows a map.
+
+00:00:33.390 --> 00:00:35.130
+Here’s an iPhone layout.
+
+00:00:35.170 --> 00:00:38.630
+The navigation bar sits just below the Dynamic Island.
+
+00:00:38.850 --> 00:00:40.550
+Flechita checks the safe areas
+
+00:00:40.580 --> 00:00:43.890
+and flags buttons that are too small to tap.
+
+00:00:44.140 --> 00:00:48.080
+That’s one of 31 tools in Flechita’s MCP server.
+
+00:00:48.260 --> 00:00:50.430
+Claude Code, Codex and Cursor
+
+00:00:50.470 --> 00:00:52.200
+can all read your selection.
+
+00:00:52.530 --> 00:00:55.380
+Two agents working in separate Git worktrees?
+
+00:00:55.530 --> 00:00:57.480
+Open Changes to compare their edits
+
+00:00:57.520 --> 00:00:59.600
+without switching branches.
+
+00:01:00.050 --> 00:01:03.180
 Flechita. Built by Fernando Carmona.

@@ -54,10 +54,10 @@ is planned. The source checkout works today without a global CLI.
 bun run demo
 ```
 
-Open **Common kingfisher → Share sighting**, try both location choices, then choose
+Open **Cheetah → Share sighting**, try both location choices, then choose
 **Done** to see the canvas. The sample lives in `~/.flechita/examples/field-notes.flechita`.
-It keeps your edits. If you're already running Flechita, [use an isolated viewer](../CONTRIBUTING.md#get-running)
-and choose **Play sample** there.
+It keeps your edits. If you see an older example or already have Flechita running,
+[start an isolated viewer](../CONTRIBUTING.md#get-running) and choose **Play sample** there.
 
 ## Build the offline demo
 

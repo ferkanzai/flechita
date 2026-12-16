@@ -269,10 +269,10 @@ function renderHome() {
         recents.length
           ? `<div class="doc-grid">${cards}</div>`
           : `<section class="home-empty">
-              <img src="/_flechita/kingfisher.webp" alt="Illustration of the kingfisher from Field notes">
+              <img src="/_flechita/cheetah.webp" alt="Illustration of the cheetah from Field notes">
               <div>
                 <h2>Try Field notes</h2>
-                <p>Does <strong>Share sighting</strong> reveal the bird’s location? Play the sample to try both choices.</p>
+                <p>Does <strong>Share sighting</strong> reveal where the cubs are? Play the sample to try both choices.</p>
                 <p>On the canvas, select that button to see the ID and HTML your agent can read. Edits stay in your local copy.</p>
                 <div class="home-actions">
                   <button class="btn primary" data-act="sample">Play sample</button>

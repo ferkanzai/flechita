@@ -640,7 +640,7 @@ export function startServer(port = DEFAULT_PORT) {
 
       '/api/projects': () => json(recentDocuments()),
 
-      '/_flechita/kingfisher.webp': () => new Response(Bun.file(join(SAMPLE, 'assets', 'kingfisher.webp'))),
+      '/_flechita/cheetah.webp': () => new Response(Bun.file(join(SAMPLE, 'assets', 'cheetah.webp'))),
       '/api/sample': {
         POST: viewerWrite(() => {
           try {

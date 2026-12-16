@@ -42,7 +42,7 @@ audio, the offline download and the path from the tour to the playable demo.
 ## Choose the links
 
 By default, the page offers a downloadable HTML demo and links to the author.
-No repository access is required. Once the source is public, set
+The offline demo links to the public introduction and tour. No repository access is required. Once the source is public, set
 `FLECHITA_PUBLIC_REPO` to the public `https://github.com/owner/repository` URL
 when building. It switches the calls to action to the source, build guide and
 prompts. Verify that a signed-out visitor can actually open those links.

@@ -32,8 +32,8 @@ const model = {
   files: {
     'runtime.js': await data(RUNTIME_JS, 'text/javascript'),
     'tailwind.js': await data(TAILWIND_JS, 'text/javascript'),
-    'assets/kingfisher.webp': await data(join(SAMPLE, 'assets/kingfisher.webp'), 'image/webp'),
-    'assets/pond.svg': await data(join(SAMPLE, 'assets/pond.svg'), 'image/svg+xml')
+    'assets/cheetah.webp': await data(join(SAMPLE, 'assets/cheetah.webp'), 'image/webp'),
+    'assets/ridge.svg': await data(join(SAMPLE, 'assets/ridge.svg'), 'image/svg+xml')
   }
 }
 const player = await Bun.build({

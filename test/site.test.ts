@@ -33,7 +33,8 @@ test('the public upload contains the demo and films without requiring repository
     expect(read('index.html')).toContain('href="' + origin + '/"')
     expect(read('index.html')).toContain('download="Flechita-demo.html"')
     expect(read('tour/index.html')).toContain('href="../demo/index.html"')
-    expect(read('demo/index.html')).toContain('More by Fernando')
+    expect(read('demo/index.html')).toContain('href="' + origin + '/tour/"')
+    expect(read('demo/index.html')).toContain('Watch the tour ↗')
     for (const cut of ['walkthrough', 'worktrees', 'portrait']) {
       expect(read('tour/Flechita-' + cut + '.vtt')).toStartWith('WEBVTT')
     }
@@ -68,6 +69,24 @@ test('the landing page points at the sample’s real controls and destinations',
       expect(target.y + target.height).toBeLessThanOrEqual(screen.height)
     }
   }
+})
+
+test('the clickable transcript follows the current narration and caption times', () => {
+  const tour = source('docs/tour/index.html')
+  const lines = [...tour.matchAll(/class="line" href="Flechita-walkthrough\.mp4#t=([\d.]+)" data-seek="\1"\s*><time[^>]*>[^<]*<\/time><span>([^<]+)<\/span>/g)]
+  const captions = source('docs/tour/Flechita-walkthrough.vtt').trim().split(/\r?\n\r?\n/).slice(1)
+  let cue = 0
+  for (const [, start, speech] of lines) {
+    const time = captions[cue]!.split(' --> ')[0]!.split(':').reduce((n, value) => n * 60 + Number(value), 0)
+    expect(time).toBeCloseTo(Number(start), 2)
+    let words = ''
+    while (cue < captions.length && words.length < speech!.length) {
+      const text = captions[cue++]!.split(/\r?\n/).slice(1).join(' ')
+      words = words ? words + ' ' + text : text
+    }
+    expect(words).toBe(speech!)
+  }
+  expect(cue).toBe(captions.length)
 })
 
 test('film and audio requests support probes, playback, seeking and an expired validator', async () => {
