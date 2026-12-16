@@ -4,3 +4,8 @@ node_modules/
 build/
 windows/bin/
 windows/obj/
+windows/Easel.exe
+.env
+.env.*
+!.env.example
+__pycache__/

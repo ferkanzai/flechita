@@ -42,7 +42,10 @@ export const AGENTS: AgentDef[] = [
 
 /** The command that runs easel's MCP server, tagged with the agent so usage knows who called. */
 export function mcpCommand(agent?: string): { command: string; args: string[] } {
-  return { command: process.execPath, args: [CLI, 'mcp', ...(agent ? ['--agent', agent] : [])] }
+  const args = ['mcp', ...(agent ? ['--agent', agent] : [])]
+  // Point agents at the portable executable, not a version-specific extraction folder.
+  const exe = process.platform === 'win32' && process.env.EASEL_WINDOWS_APP
+  return exe ? { command: exe, args } : { command: process.execPath, args: [CLI, ...args] }
 }
 
 // The login service starts with a bare PATH, so look where package managers put commands too.

@@ -120,7 +120,9 @@ export async function serverJson<T>(path: string, init?: RequestInit): Promise<T
   return res.json() as Promise<T>
 }
 
-const APP = '/Applications/Easel.app'
+// The standalone app can live anywhere, including ~/Applications.
+const bundle = join(import.meta.dir, '../../../..')
+const APP = bundle.endsWith('.app') ? bundle : '/Applications/Easel.app'
 
 /**
  * Shows a document (and a screen of it) in the viewer: in an open window when there is one,

@@ -12,6 +12,7 @@ import { AGENTS, agentStatuses, genericConfig, mcpCommand, setAgent } from './ag
 import { backgroundState, exitWhenIdle, isServiceProcess, markBackgroundAsked, serviceInstalled, setBackground } from './service'
 import { agentActivity, liveSessions, USAGE_DB, usageReport } from './usage'
 import { captureScreen } from './browser'
+import { openSample, SAMPLE } from './sample'
 import {
   CACHE_DIR,
   cacheStatus,
@@ -628,6 +629,20 @@ export function startServer(port = DEFAULT_PORT) {
 
       '/api/projects': () => json(recentDocuments()),
 
+      '/_easel/kingfisher.webp': () => new Response(Bun.file(join(SAMPLE, 'assets', 'kingfisher.webp'))),
+      '/api/sample': {
+        POST: () => {
+          try {
+            const project = openSample()
+            watchProject(project)
+            warm(project, origin)
+            return json(summary(project))
+          } catch (error) {
+            return json({ error: `Could not open Field notes. ${(error as Error).message}` }, 500)
+          }
+        }
+      },
+
       // Settings: the agents easel is added to, usage stats, and about.
       '/api/agents': () => json(agentsReport()),
       '/api/agents/:id': {
@@ -898,7 +913,7 @@ export function startServer(port = DEFAULT_PORT) {
           const old = readVersion(project, file, version)
           if (!old) return new Response('No such version', { status: 404 })
           const page = file.includes('/') ? file.slice(0, file.indexOf('/')) : ''
-          const meta = { name: old.meta.name ?? file, width: old.meta.width ?? null, height: old.meta.height ?? null, tokens: old.meta.tokens, page }
+          const meta = { ...old.meta, name: old.meta.name ?? file, width: old.meta.width ?? null, height: old.meta.height ?? null, page }
           html = renderHtml(project, meta, old.body, { theme, tokensCss: old.tokensCss })
         } else {
           const screen = findScreen(project, file)

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Try a clickable design in Easel. Open a sighting, choose whether to share its location and check what a reader would see.">
+  <title>Field notes · An interactive Easel demo</title>
+  <link rel="icon" href="{{icon}}">
+  <style>{{styles}}</style>
+</head>
+<body>
+  <main>
+    <header>
+      <a class="brand" href="https://github.com/ferkanzai/easel" target="_blank" rel="noopener noreferrer"><img src="{{icon}}" alt="" width="42" height="42">Easel</a>
+      <span class="label">Interactive demo</span>
+    </header>
+    <section aria-live="polite">
+      <div id="steps" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <p class="label" id="step">Field notes</p>
+      <h1>Click through a feature before you build it.</h1>
+      <p id="guide">Easel lets you review your coding agent’s HTML screens, try every path and point to exactly what needs to change.</p>
+      <button id="again" type="button" hidden>Play again <span aria-hidden="true">→</span></button>
+      <noscript>Enable JavaScript to play this offline demo.</noscript>
+    </section>
+    <footer>
+      <span>Built by <a href="https://github.com/ferkanzai" target="_blank" rel="noopener noreferrer">Fernando Carmona</a></span>
+      <a href="https://github.com/ferkanzai/easel" target="_blank" rel="noopener noreferrer">View on GitHub ↗</a>
+    </footer>
+  </main>
+  <script type="application/json" id="sample">{{model}}</script>
+  <script>{{player}}</script>
+</body>
+</html>

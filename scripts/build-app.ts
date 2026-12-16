@@ -1,6 +1,7 @@
 /**
  * Builds Easel.app (macos/Easel.swift + an icon + Info.plist) and installs it in /Applications.
  * Usage: bun scripts/build-app.ts [--no-install]
+ * scripts/desktop-release.py uses --portable to supply the runtime before signing.
  */
 import { $ } from 'bun'
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -8,10 +9,11 @@ import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 
 const ROOT = join(import.meta.dir, '..')
-const BUILD = join(ROOT, 'build')
+const portable = process.argv.includes('--portable')
+const BUILD = join(ROOT, 'build', portable ? 'macos-arm64' : '')
 const APP = join(BUILD, 'Easel.app')
 const CONTENTS = join(APP, 'Contents')
-const install = !process.argv.includes('--no-install')
+const install = !portable && !process.argv.includes('--no-install')
 const version = (await Bun.file(join(ROOT, 'package.json')).json()).version ?? '0.1.0'
 
 if (process.platform === 'win32') {
@@ -26,7 +28,8 @@ mkdirSync(join(CONTENTS, 'MacOS'), { recursive: true })
 mkdirSync(join(CONTENTS, 'Resources'), { recursive: true })
 
 console.log('Compiling…')
-await $`swiftc -O -swift-version 5 -target arm64-apple-macos13.0 -framework Cocoa -framework WebKit ${join(ROOT, 'macos', 'Easel.swift')} -o ${join(CONTENTS, 'MacOS', 'Easel')}`.quiet()
+const arch = portable || process.arch === 'arm64' ? 'arm64' : 'x86_64'
+await $`swiftc -O -swift-version 5 -target ${arch}-apple-macos13.0 -framework Cocoa -framework WebKit ${join(ROOT, 'macos', 'Easel.swift')} -o ${join(CONTENTS, 'MacOS', 'Easel')}`
 
 console.log('Drawing the icon…')
 await icon(join(CONTENTS, 'Resources', 'Easel.icns'))
@@ -77,15 +80,15 @@ writeFileSync(
       <key>CFBundleTypeExtensions</key><array><string>pen</string></array>
     </dict>
   </array>
-  <key>EaselURL</key><string>http://127.0.0.1:${process.env.EASEL_PORT ?? 4777}</string>
+  ${portable ? '' : `<key>EaselPort</key><string>${Number(process.env.EASEL_PORT ?? 4777)}</string>
   <key>EaselBun</key><string>${xml(process.execPath)}</string>
-  <key>EaselCLI</key><string>${xml(join(ROOT, 'src', 'cli.ts'))}</string>
+  <key>EaselCLI</key><string>${xml(join(ROOT, 'src', 'cli.ts'))}</string>`}
 </dict>
 </plist>
 `
 )
 
-await $`codesign --force --sign - ${APP}`.quiet()
+if (!portable) await $`codesign --force --sign - ${APP}`.quiet()
 console.log(`Built ${APP}`)
 
 if (install) {

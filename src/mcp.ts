@@ -11,7 +11,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
 
-import { captureScreen, compareImages } from './browser'
+import { captureScreen, closeBrowser, compareImages } from './browser'
 import { formatBytes } from './cache'
 import { ensureServer, serverJson, showInViewer } from './client'
 import { componentMarkup, listComponents } from './components'
@@ -1046,4 +1046,7 @@ server.registerTool(
 )
 
 server.server.onclose = () => endSession(SESSION)
+// A disconnected stdio client cannot request more screenshots. Don't keep Chromium
+// and the MCP process around for the usual idle timeout (the Windows relay waits for exit).
+process.stdin.once('end', () => void closeBrowser())
 await server.connect(new StdioServerTransport())

@@ -1,0 +1,103 @@
+"""Test the current platform's release artifact outside the checkout, without an installed Bun."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import urllib.request
+
+release = Path(__file__).resolve().parents[1] / 'build/release'
+mac = sys.platform == 'darwin'
+if not mac and sys.platform != 'win32':
+    sys.exit('Run on macOS or Windows.')
+
+
+def check_mcp(command, env, cwd):
+    with subprocess.Popen(command, cwd=cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          encoding='utf-8') as agent:
+        def send(**fields):
+            agent.stdin.write(json.dumps(dict(jsonrpc='2.0', **fields)) + '\n')
+            agent.stdin.flush()
+            if 'id' not in fields:
+                return
+            response = json.loads(agent.stdout.readline())
+            assert response['id'] == fields['id'] and 'result' in response, str(response)[:500]
+            result = response['result']
+            assert not result.get('isError'), str(result)[:500]
+            return result
+
+        try:
+            hello = send(id=1, method='initialize', params={
+                'protocolVersion': '2025-03-26', 'capabilities': {}, 'clientInfo': {'name': 'smoke', 'version': '1'}
+            })
+            assert hello['serverInfo']['name'] == 'easel'
+            send(method='notifications/initialized')
+            flows = send(id=2, method='tools/call', params={'name': 'list_flows', 'arguments': {}})
+            assert 'Share a sighting' in flows['content'][0]['text']
+            shot = send(id=3, method='tools/call', params={'name': 'screenshot', 'arguments': {'screen': 'ntd402'}})
+            assert shot['content'][0]['data'].startswith('iVBORw0KGgo')
+            assert 'No layout problems' in shot['content'][1]['text'], shot['content'][1]['text']
+            agent.stdin.close()
+            assert agent.wait(timeout=15) == 0
+        finally:
+            if agent.poll() is None:
+                agent.kill()
+
+
+def check(folder):
+    artifact = release / ('Easel-macos-arm64.zip' if mac else 'Easel-windows-x64.exe')
+    assert hashlib.sha256(artifact.read_bytes()).hexdigest() == Path(str(artifact) + '.sha256').read_text().split()[0]
+    with socket.socket() as sock:
+        sock.bind(('127.0.0.1', 0))
+        port = str(sock.getsockname()[1])
+    origin = 'http://127.0.0.1:' + port
+    home = folder / 'profile'
+    env = dict(os.environ, EASEL_HOME=str(home), EASEL_PORT=port, EASEL_WARM='0',
+               PLAYWRIGHT_BROWSERS_PATH=str(folder / 'no-browser-cache'))
+    if mac:
+        env.update(HOME=str(folder), CFFIXED_USER_HOME=str(folder), PATH='/usr/bin:/bin:/usr/sbin:/sbin')
+        subprocess.run(['ditto', '-x', '-k', artifact, folder], check=True)
+        app = folder / 'Easel.app'
+        subprocess.run(['codesign', '--verify', '--deep', '--strict', app], check=True)
+        exe = app / 'Contents/MacOS/Easel'
+    else:
+        exe = folder / artifact.name
+        shutil.copyfile(artifact, exe)
+
+    def api(path, body=None):
+        with urllib.request.urlopen(origin + '/api/' + path, data=body, timeout=15) as response:
+            return json.load(response)
+
+    pid = None
+    try:
+        # --smoke exits only when the embedded web view has loaded the viewer.
+        subprocess.run([exe, '--smoke'], cwd=folder, env=env, check=True, timeout=150)
+        health = api('health')
+        assert health['app'] == 'easel'
+        pid = health['pid']
+        assert api('projects') == []
+        sample = api('sample', b'{}')
+        assert sample['name'] == 'Field notes' and sample['screenCount'] == 6
+        mcp = api('about')['command']
+        command = [mcp['command'], *mcp['args']]
+        assert Path(command[0]).resolve().is_relative_to(folder.resolve())
+        check_mcp(command, env, sample['dir'])
+        if mac:
+            subprocess.run(['codesign', '--verify', '--deep', '--strict', app], check=True)
+        print(f'{artifact.name} verified. Native viewer, local sample, MCP and bundled screenshot engine passed.')
+    except Exception:
+        if (home / 'server.log').exists():
+            print((home / 'server.log').read_text(errors='replace')[-2000:], file=sys.stderr)
+        raise
+    finally:
+        if pid:
+            os.kill(pid, signal.SIGTERM)
+
+
+with tempfile.TemporaryDirectory(prefix="Easel's standalone test ") as temp:
+    check(Path(temp))

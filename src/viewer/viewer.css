@@ -421,6 +421,7 @@ code {
 
 .home-head p {
   margin: 0;
+  color: var(--ink-2);
 }
 
 .home-actions {
@@ -510,18 +511,63 @@ code {
 }
 
 .home-empty {
-  padding: 48px;
-  text-align: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(330px, 1fr);
   background: var(--chrome);
-  border: 1px dashed var(--line-2);
+  border: 1px solid var(--line);
   border-radius: 12px;
+  overflow: hidden;
   color: var(--ink-2);
 }
 
+.home-empty img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.home-empty > div {
+  align-self: center;
+  padding: clamp(24px, 5vw, 64px);
+}
+
 .home-empty h2 {
-  margin: 0 0 6px;
-  font-size: 16px;
+  margin: 0 0 12px;
+  font-size: 24px;
+  letter-spacing: -0.02em;
   color: var(--ink);
+}
+
+.home-empty p {
+  margin: 0 0 12px;
+  max-width: 40ch;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.home-empty .home-actions {
+  margin-top: 24px;
+}
+
+.home-empty .btn {
+  height: 36px;
+  font-weight: 500;
+}
+
+.home-start {
+  margin: 20px 0;
+  color: var(--ink-2);
+}
+
+.home-start .link {
+  font-size: inherit;
+}
+
+@media (max-width: 700px) {
+  .home-head { flex-wrap: wrap; }
+  .home-empty { grid-template-columns: 1fr; }
+  .home-empty img { height: 180px; }
+  .home-actions { flex-wrap: wrap; }
 }
 
 .open-path {
@@ -2135,8 +2181,12 @@ dl.shortcuts dd {
   list-style: none;
 }
 
-.flows li {
+.flows button {
   display: flex;
+  width: 100%;
+  border: none;
+  background: transparent;
+  text-align: left;
   align-items: center;
   gap: 8px;
   padding: 5px 8px;
@@ -2144,7 +2194,7 @@ dl.shortcuts dd {
   cursor: pointer;
 }
 
-.flows li:hover {
+.flows button:hover {
   background: var(--hover);
 }
 

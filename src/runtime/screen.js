@@ -253,7 +253,8 @@
 
   window.__easel.hotspots = flashHotspots
 
-  if (new URLSearchParams(location.search).get('play') === '1' && window.parent !== window) {
+  const play = new URLSearchParams(location.search).get('play') === '1' || document.documentElement.hasAttribute('data-easel-play')
+  if (play && window.parent !== window) {
     const style = document.createElement('style')
     style.textContent = '[data-goto]{cursor:pointer}'
     document.head.appendChild(style)
@@ -277,6 +278,8 @@
     // Arrow keys and Esc belong to the viewer while playing.
     window.addEventListener('keydown', (e) => {
       if (e.target instanceof Element && e.target.matches('input, textarea, select, [contenteditable]')) return
+      // Preserve keyboard activation of a button that links to another screen.
+      if (e.key === ' ' && e.target instanceof Element && e.target.closest('button[data-goto]')) return
       if (['Escape', 'ArrowLeft', 'ArrowRight', 'Backspace'].includes(e.key) || (e.key.length === 1 && !e.metaKey && !e.ctrlKey)) {
         e.preventDefault()
         window.parent.postMessage({ type: 'easel:key', key: e.key }, '*')

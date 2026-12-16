@@ -42,7 +42,7 @@ const live = $<HTMLSpanElement>('live')
 const themesBox = $<HTMLDivElement>('themes')
 
 // A phone gets the viewer made for it (lists, one screen at a time), on the same address after #.
-if (matchMedia('(pointer: coarse) and (max-width: 700px)').matches) location.replace(`/m${location.hash}`)
+if (matchMedia('(pointer: coarse) and (max-width: 700px)').matches) location.replace(`/m${location.search}${location.hash}`)
 
 /** The native app passes Open/Import to its own dialogs. */
 const bridge = (window as any).webkit?.messageHandlers?.easel as { postMessage(m: unknown): void } | undefined
@@ -100,12 +100,13 @@ canvas.initCanvas(canvasEl, {
 
 async function start() {
   connectGlobal()
-  void askBackground()
   await loadRecents()
   tabs = tabs.filter(known)
   const [hashDoc, ...rest] = location.hash.slice(1).split('/')
   const hashFile = rest.length ? decodeURIComponent(rest.join('/')) : undefined
   const play = new URLSearchParams(location.search).get('play')
+  // Let people try their first document before asking about a login service.
+  if (recents.length && play === null) void askBackground()
   if (play !== null) history.replaceState(null, '', `/${location.hash}`)
   if (hashDoc && known(hashDoc)) {
     await openDoc(hashDoc, hashFile)
@@ -244,10 +245,11 @@ function renderHome() {
     <div class="home-inner">
       <div class="home-head">
         <div>
-          <h1>Recent</h1>
-          <p class="muted">Designs your agents make with the easel MCP tools, as <code>.easel</code> documents in your repositories.</p>
+          <h1>${recents.length ? 'Recent' : 'Welcome to Easel'}</h1>
+          <p>Your agent writes HTML screens. Review them on the canvas and click through the flow.</p>
         </div>
         <div class="home-actions">
+          ${recents.length ? '<button class="btn" data-act="sample">Play sample</button>' : ''}
           <button class="btn" data-act="import">Import .pen…</button>
           <button class="btn primary" data-act="open">Open…</button>
         </div>
@@ -255,10 +257,19 @@ function renderHome() {
       ${
         recents.length
           ? `<div class="doc-grid">${cards}</div>`
-          : `<div class="home-empty">
-              <h2>No documents yet</h2>
-              <p>Ask your agent to design something (it creates <code>design/&lt;name&gt;.easel</code> in the repository), open a <code>.easel</code> document, or import a pen.dev file.</p>
-            </div>`
+          : `<section class="home-empty">
+              <img src="/_easel/kingfisher.webp" alt="Illustration of the kingfisher from Field notes">
+              <div>
+                <h2>Try Field notes</h2>
+                <p>Open the kingfisher entry, choose <strong>Share sighting</strong> and see what changes when you hide the location.</p>
+                <p>Easel saves a local copy for you to explore. Nothing is shared.</p>
+                <div class="home-actions">
+                  <button class="btn primary" data-act="sample">Play sample</button>
+                  <button class="btn" data-act="canvas">Open on canvas</button>
+                </div>
+              </div>
+            </section>
+            <p class="home-start">Ready to design your own screens? <button class="link" data-act="agents">Connect an agent</button></p>`
       }
       <div id="open-path" class="open-path" hidden>
         <input id="open-input" type="text" placeholder="/path/to/repo, a .easel document, or a .pen file" spellcheck="false">
@@ -280,6 +291,18 @@ homeEl.addEventListener('click', async (e) => {
     return
   }
   const act = (target.closest('[data-act]') as HTMLElement | null)?.dataset.act
+  if (act === 'agents') return openSettings('agents')
+  if (act === 'sample' || act === 'canvas') {
+    try {
+      const sample = await post<DocSummary>('/api/sample', {})
+      await loadRecents()
+      await openDoc(sample.id)
+      if (act === 'sample' && active === sample.id) startPlay({})
+    } catch (error) {
+      toast((error as Error).message)
+    }
+    return
+  }
   if (act === 'open' || act === 'import') {
     if (webview) webview.postMessage(act)
     else if (bridge) bridge.postMessage({ action: act })
@@ -577,7 +600,7 @@ function renderSidebar({ newList = false } = {}) {
           <ul class="flows">${detail.flows
             .map(
               (f) =>
-                `<li data-flow="${escapeHtml(f.name)}" title="${escapeHtml(f.description ? `${f.description} · ` : '')}Play this flow"><span>${escapeHtml(f.name)}</span><span class="play-icon" aria-hidden="true">▶</span></li>`
+                `<li><button data-flow="${escapeHtml(f.name)}" title="${escapeHtml(f.description ? `${f.description} · ` : '')}Play this flow"><span>${escapeHtml(f.name)}</span><span class="play-icon" aria-hidden="true">▶</span></button></li>`
             )
             .join('')}</ul>
         </div>`
@@ -945,7 +968,7 @@ async function openCompare(file: string, version?: string) {
     onChoose: (v) => void openCompare(file, v),
     before: { src: thumbUrl(active, file, state.theme, 'l', stamp, base), label: change.versions.find((v) => v.id === base)?.label ?? 'Earlier' },
     after: { src: thumbUrl(active, file, state.theme, 'l', stamp), label: 'Now' },
-    width: state.detail.screens.find((s) => s.file === file)?.measured?.width
+    screen: state.detail.screens.find((s) => s.file === file)
   })
 }
 
@@ -976,7 +999,7 @@ async function openWorktreeCompare(copyId: string, file: string, against: 'base'
     onChoose: (v) => void openWorktreeCompare(copyId, file, v as 'base' | 'here'),
     before,
     after: { src: theirs, label: `In ${w.label}` },
-    width: here?.measured?.width,
+    screen: here,
     missing: change.status === 'new' ? `New in ${w.label}` : change.status === 'deleted' ? `Deleted in ${w.label}` : undefined
   })
 }
@@ -988,8 +1011,7 @@ interface CompareOptions {
   onChoose: (value: string) => void
   before: { src: string | null; label: string }
   after: { src: string | null; label: string }
-  /** The screen's width, to say the zoom as a share of its real size. */
-  width?: number
+  screen?: ScreenInfo
   /** Said instead of a diff when one side does not exist. */
   missing?: string
 }
@@ -1022,7 +1044,7 @@ async function showCompare(o: CompareOptions) {
       </div>`
     $<HTMLSpanElement>('compare-summary').textContent = o.missing ?? 'Nothing to compare with'
     choose()
-    compareView = zoomable(o.width)
+    compareView = zoomable(o.screen)
     const img = compareEl.querySelector<HTMLImageElement>('.cmp-frame img')!
     const sharp = new Image()
     sharp.onload = () => (img.src = sharp.src)
@@ -1036,7 +1058,7 @@ async function showCompare(o: CompareOptions) {
       <input id="cmp-range" class="cmp-range" type="range" min="0" max="100" value="50" aria-label="Swipe between versions">
     </div>`
   choose()
-  const view = (compareView = zoomable(o.width))
+  const view = (compareView = zoomable(o.screen))
   const before = o.before.src!
   const after = o.after.src!
   const imgBefore = $<HTMLImageElement>('cmp-before')
@@ -1186,7 +1208,8 @@ interface CompareView {
 
 let compareView: CompareView | null = null
 
-function zoomable(screenWidth?: number): CompareView {
+function zoomable(screen?: ScreenInfo): CompareView {
+  const screenWidth = screen?.width ?? screen?.measured?.width
   const body = compareEl.querySelector<HTMLElement>('.compare-body')!
   zoomButton.title = 'Fit (⇧1)'
   const panes = [...body.querySelectorAll<HTMLElement>('.cmp-scroll')]
@@ -1196,9 +1219,13 @@ function zoomable(screenWidth?: number): CompareView {
   /** The width that fits: the pane's, up to a comfortable reading size. */
   const fit = () => {
     const pane = shown()
-    const pad = parseFloat(getComputedStyle(pane).paddingLeft) * 2
+    const style = getComputedStyle(pane)
+    const pad = parseFloat(style.paddingLeft) * 2
     const most = body.classList.contains('mode-side') && !body.classList.contains('single') ? 720 : 900
-    return Math.max(80, Math.min(most, pane.clientWidth - pad))
+    // Fit the whole phone, including actions at the bottom. Long web pages still fit by width.
+    const height = pane.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
+    const phone = screen?.device && screen.height && screenWidth ? Math.floor(height * screenWidth / screen.height) : Infinity
+    return Math.max(80, Math.min(most, pane.clientWidth - pad, phone))
   }
   const apply = () => {
     const width = fit() * z
@@ -1412,7 +1439,7 @@ window.addEventListener('keydown', (e) => {
     return
   }
   if (settingsOpen() || playing()) return
-  if (e.key === ' ' && !typing) {
+  if (e.key === ' ' && !typing && !(e.target instanceof HTMLButtonElement)) {
     canvas.setSpace(true)
     e.preventDefault()
     return
@@ -1525,7 +1552,10 @@ window.addEventListener('hashchange', () => {
   if (id && (id !== active || (file && file !== current()?.selected?.file))) void openDoc(id, file)
 })
 
-void start().then(() => webview?.postMessage('ready')).catch((error) => {
+void start().then(() => {
+  webview?.postMessage('ready')
+  bridge?.postMessage({ action: 'ready' })
+}).catch((error) => {
   homeEl.hidden = false
   homeEl.innerHTML = `<div class="home-inner"><h1>Could not load</h1><p class="mono">${escapeHtml(String(error))}</p></div>`
 })

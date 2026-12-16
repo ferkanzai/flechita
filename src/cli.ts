@@ -9,6 +9,7 @@ import { DEFAULT_PORT, EXTENSION, findDocuments, findElement, findScreen, initPr
 const HELP = `easel: designs your agents make, as files, on a canvas you review.
 
 Usage:
+  easel demo                    Play the Field notes sample and keep a local copy
   easel open [path | screen]    Open a .easel document (or the one in this repository) in the viewer
   easel import <file.pen>       Convert a pen.dev file into <name>.easel next to it (--name <name>)
   easel init                    Create design/<name>.easel here (--name <name>)
@@ -76,6 +77,14 @@ switch (command) {
   case 'mcp': {
     await import('./mcp')
     break
+  }
+  case 'demo': {
+    const { openSample } = await import('./sample')
+    const { showInViewer } = await import('./client')
+    const sample = openSample()
+    await showInViewer(sample.id, undefined, {})
+    console.log(`Playing Field notes from ${sample.dir}`)
+    process.exit(0)
   }
   case 'open': {
     const { showInViewer } = await import('./client')
@@ -207,7 +216,7 @@ switch (command) {
     }
     const build = spawnSync(process.execPath, [join(import.meta.dir, '..', 'scripts', 'build-app.ts')], { stdio: 'inherit' })
     if (build.status !== 0) process.exit(build.status ?? 1)
-    spawnSync('open', ['/Applications/Easel.app'])
+    if (!rest.includes('--no-launch')) spawnSync('open', ['/Applications/Easel.app'])
     break
   }
   case 'service': {

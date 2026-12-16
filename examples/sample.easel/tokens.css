@@ -1,25 +1,29 @@
-/* Field notes: a calm notebook palette. Theme values override :root. */
+/* Field notes uses local typefaces and artwork so the example also works offline. */
 :root {
-  --background: #f7f5f0;
-  --surface: #ffffff;
-  --foreground: #1f1d1a;
-  --muted-foreground: #77716a;
-  --border: #e6e1d8;
-  --primary: #2f5d50;
-  --primary-foreground: #ffffff;
-  --accent: #e8b04a;
-  --font-sans: "Inter";
-  --font-display: "Fraunces";
-  --radius-md: 10px;
-  --radius-lg: 16px;
+  --background: #f7f3e8;
+  --surface: #fffdf6;
+  --foreground: #162f29;
+  --muted-foreground: #526458;
+  --border: #cccdbd;
+  --primary: #124f43;
+  --primary-foreground: #fffef1;
+  --wash: #e6eadb;
+  --rust: #a23c12;
+  --font-sans: -apple-system, "Segoe UI", system-ui, sans-serif;
+  --font-display: Georgia, "Times New Roman", serif;
+  --font-mono: "SFMono-Regular", Consolas, monospace;
+  --radius-md: 12px;
+  --radius-lg: 20px;
 }
 
 [data-theme-mode="dark"] {
-  --background: #141311;
-  --surface: #1f1d1a;
-  --foreground: #f2efe9;
-  --muted-foreground: #a39d94;
-  --border: #33302b;
-  --primary: #7fb8a6;
-  --primary-foreground: #102019;
+  --background: #112722;
+  --surface: #1b342c;
+  --foreground: #faf6ea;
+  --muted-foreground: #b6c8b9;
+  --border: #445e52;
+  --primary: #9cddbd;
+  --primary-foreground: #10392f;
+  --wash: #233f35;
+  --rust: #ffad79;
 }

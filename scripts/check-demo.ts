@@ -1,0 +1,171 @@
+/** Exercise the first-run experience on loopback with a temporary home and a real MCP client. */
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
+import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { chromium, type Page } from 'playwright-core'
+
+// Rebuild the portable sample too, so both versions follow exactly the same paths.
+await import('./build-demo')
+const home = mkdtempSync(join(tmpdir(), 'easel-demo-'))
+const cli = join(import.meta.dir, '..', 'src', 'cli.ts')
+const browser = await chromium.launch()
+const server = Bun.spawn([process.execPath, cli, 'serve'], {
+  env: { ...process.env, EASEL_HOME: home, EASEL_PORT: '0', EASEL_WARM: '0' },
+  stdout: 'pipe',
+  stderr: 'inherit'
+})
+const client = new Client({ name: 'demo-check', version: '1' })
+const errors: string[] = []
+const capture = process.argv.includes('--capture')
+const picture = async (page: Page, name: string) => {
+  if (capture) await page.screenshot({ path: join('build', 'demo', name + '.png') })
+}
+
+async function call(name: string, args = {}) {
+  const result = await client.callTool({ name, arguments: args })
+  assert(!result.isError, JSON.stringify(result.content).slice(0, 500))
+  return (result.content as { text?: string }[]).map((part) => part.text).join('\n')
+}
+
+async function play(page: Page, website = false) {
+  // A transition keeps the previous frame visible until the next one is ready.
+  const current = page.frameLocator('.play-layer:only-child iframe')
+  const click = async (button: string) => current.getByRole('button', { name: button }).click()
+  if (website) await click('Read the journal')
+  await click('Common kingfisher')
+  await click('Share sighting')
+  await click('Hide location')
+  await current.getByRole('heading', { name: 'Location hidden' }).waitFor()
+  assert.equal(await current.getByText(/North Pond/).count(), 0)
+  await click('Change choice')
+  await click('Include location')
+  await current.getByRole('heading', { name: 'Location included' }).waitFor()
+  await current.getByText(/North Pond/).waitFor()
+  await page.getByRole('button', { name: 'Restart' }).click()
+  if (website) await current.getByRole('button', { name: 'Read the journal' }).waitFor()
+  else await current.getByRole('heading', { name: 'Field notes' }).waitFor()
+  await page.getByRole('button', { name: 'Done' }).click()
+}
+
+try {
+  const output = server.stdout.getReader()
+  const line = new TextDecoder().decode((await output.read()).value)
+  output.releaseLock()
+  const origin = line.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0]
+  assert(origin, 'Expected a loopback server')
+  const context = await browser.newContext({ viewport: { width: 1560, height: 960 } })
+  await context.route('**/*', (route) => {
+    const url = new URL(route.request().url())
+    if (url.origin === origin) return route.continue()
+    errors.push('Unexpected request to ' + url.origin)
+    return route.abort()
+  })
+  const page = await context.newPage()
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.setDefaultTimeout(15000)
+  await page.goto(origin)
+  await page.getByRole('button', { name: 'Play sample' }).waitFor()
+  await picture(page, 'welcome')
+  await page.getByRole('button', { name: 'Play sample' }).click()
+  await play(page)
+  await page.getByRole('button', { name: 'From the website' }).click()
+  await play(page, true)
+  console.log('Both flows reach both previews and restart from the right screen.')
+
+  const dir = join(home, 'examples', 'field-notes.easel')
+  await client.connect(new StdioClientTransport({
+    command: process.execPath, args: [cli, 'mcp'], cwd: dir,
+    env: { EASEL_HOME: home, EASEL_PORT: new URL(origin).port }
+  }))
+  assert.match(await call('list_flows'), /Share a sighting/)
+  const card = page.locator('.card[data-file="app/note-detail-402.html"]')
+  await page.waitForFunction(() => document.querySelectorAll('.card:not(.placeholder)').length === 3)
+  const box = (await card.boundingBox())!
+  // Pick the Share sighting button on the zoomed-out canvas, as a reviewer would.
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height * 797 / 874)
+  await page.locator('[data-act="copy-element-id"]').filter({ hasText: 'share-note' }).waitFor()
+  assert.match(await call('get_selection'), /id share-note/)
+  await page.mouse.move(0, 0)
+  await picture(page, 'canvas')
+  const source = await Bun.file(join(dir, 'screens/app/note-detail-402.html')).text()
+  const html = source.slice(source.indexOf('\n')).replace('>Share sighting</button>', '>Preview sharing options</button>')
+  await call('update_screen', { screen: 'ntd402', html })
+  await page.locator('[data-side="changes"]').click()
+  await page.locator('.change[data-file="app/note-detail-402.html"][data-compare^="local:"]').click()
+  await page.locator('#compare-summary').filter({ hasText: /changed area/ }).waitFor()
+  await page.locator('#cmp-after[src*="size=x"]').waitFor()
+  const after = (await page.locator('#cmp-after').boundingBox())!
+  assert(after.y + after.height <= page.viewportSize()!.height, 'The edit must be visible at the initial zoom')
+  await page.mouse.move(0, 0)
+  await picture(page, 'compare')
+  await page.getByRole('button', { name: 'Highlight' }).click()
+  await picture(page, 'highlight')
+  assert.match(await call('compare_screen', { screen: 'ntd402' }), /1 changed area\b/)
+  await page.getByRole('button', { name: 'Close comparison' }).click()
+  await page.getByRole('button', { name: 'Home', exact: true }).click()
+  await page.getByRole('button', { name: 'Play sample' }).click()
+  const current = page.frameLocator('.play-layer:only-child iframe')
+  await current.getByRole('button', { name: 'Common kingfisher' }).click()
+  await current.getByRole('button', { name: 'Preview sharing options' }).waitFor()
+  await page.getByRole('button', { name: 'Done' }).click()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(origin + '/m')
+  await page.getByRole('button', { name: /Field notes/ }).click()
+  await page.locator('[data-flow="Share a sighting"]').click()
+  await current.getByRole('button', { name: 'Common kingfisher' }).click()
+  await current.getByRole('button', { name: 'Preview sharing options' }).click()
+  await current.getByRole('button', { name: 'Hide location' }).click()
+  await current.getByRole('heading', { name: 'Location hidden' }).waitFor()
+  await page.goBack()
+  await page.getByRole('button', { name: /Field notes/ }).waitFor()
+  assert.equal(await page.locator('.play').count(), 0)
+  const id = (await (await fetch(origin + '/api/projects')).json() as { id: string }[])[0]!.id
+  await page.goto(origin + '/m?play=From%20the%20website#' + id)
+  await current.getByRole('button', { name: 'Read the journal' }).waitFor()
+  await page.close()
+  const offline = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+  offline.setDefaultTimeout(7500)
+  offline.on('pageerror', (error) => { errors.push(error.message); console.error(error.message.slice(0, 300)) })
+  await offline.route('**/*', (route) => {
+    errors.push('Offline sample requested ' + route.request().url().slice(0, 100))
+    return route.abort()
+  })
+  await offline.context().setOffline(true)
+  await offline.setContent(await Bun.file(join('build', 'release', 'Easel-demo.html')).text())
+  const frame = offline.frameLocator('.play-layer:only-child iframe')
+  await frame.locator('html[data-easel-ready]').waitFor()
+  await picture(offline, 'standalone')
+  await offline.getByRole('button', { name: 'Restart' }).evaluate((el) => {
+    for (let n = 0; n < 4; n++) (el as HTMLButtonElement).click()
+  })
+  await frame.locator('html[data-easel-ready]').waitFor()
+  assert.equal(await offline.locator('.play-layer').count(), 1)
+  await offline.getByRole('button', { name: 'Hotspots' }).click()
+  await frame.locator('[data-easel-overlay]').first().waitFor()
+  await frame.getByRole('button', { name: 'Common kingfisher' }).press('Space')
+  await frame.getByRole('button', { name: 'Share sighting' }).waitFor()
+  await offline.getByRole('button', { name: /Back/ }).click()
+  await frame.getByRole('heading', { name: 'Field notes' }).waitFor()
+  assert(await frame.getByRole('img').evaluate((img) => (img as HTMLImageElement).naturalWidth > 0))
+  await play(offline)
+  await offline.getByRole('button', { name: 'Play again' }).click()
+  await offline.getByRole('combobox', { name: 'Flow' }).selectOption({ label: 'From the website' })
+  await play(offline, true)
+  await offline.setViewportSize({ width: 375, height: 812 })
+  await offline.getByRole('button', { name: 'Play again' }).click()
+  await play(offline)
+  await offline.close()
+  assert.deepEqual(errors, [])
+  console.log('Verified both flows, selection, MCP editing, version comparison, reopening and phone playback.')
+} finally {
+  await client.close()
+  await browser.close()
+  server.kill()
+  const stop = setTimeout(() => server.kill('SIGKILL'), 3000)
+  await server.exited
+  clearTimeout(stop)
+  rmSync(home, { recursive: true, force: true, maxRetries: 3 })
+}

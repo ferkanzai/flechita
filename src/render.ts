@@ -18,7 +18,7 @@ const iconCache = new Map<string, string | null>()
 const BRAND_ICONS = join(ROOT, 'src', 'icons')
 
 export function brandIcons(): string[] {
-  return readdirSync(BRAND_ICONS).map((f) => basename(f, '.svg'))
+  return readdirSync(BRAND_ICONS).filter((f) => f.endsWith('.svg')).map((f) => basename(f, '.svg'))
 }
 
 function iconSvg(library: string, name: string, weight?: string): string | null {

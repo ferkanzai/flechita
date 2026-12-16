@@ -1,9 +1,21 @@
 {
-  "name": "Sample: Field notes",
+  "name": "Field notes",
   "themes": { "mode": ["light", "dark"] },
-  "fonts": ["Inter", "Fraunces"],
   "pages": [
-    { "dir": "app", "name": "iOS app" },
+    { "dir": "app", "name": "Journal" },
+    { "dir": "previews", "name": "Link previews" },
     { "dir": "web", "name": "Website" }
+  ],
+  "flows": [
+    {
+      "name": "Share a sighting",
+      "start": "nts402",
+      "description": "Open the kingfisher entry and decide whether to share the location."
+    },
+    {
+      "name": "From the website",
+      "start": "web1440",
+      "description": "Follow a reader from the home page into the journal."
+    }
   ]
 }

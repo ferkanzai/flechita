@@ -1,0 +1,19 @@
+<!-- easel {"id":"shr402","name":"Journal — Location","x":904,"y":0,"width":402,"height":874,"device":"iphone-17"} -->
+<main data-name="Share options" class="flex h-[874px] flex-col bg-background px-6 pt-safe-top pb-safe-bottom text-foreground">
+  <header class="flex items-center justify-between">
+    <button data-goto="back" class="h-11 text-[17px] font-medium text-primary">Cancel</button>
+    <span class="font-mono text-xs uppercase tracking-widest text-muted-foreground">Share sighting</span>
+  </header>
+  <div data-name="Sighting" class="mt-5 flex items-center gap-4 border-y border-border py-4">
+    <img src="assets/kingfisher.webp" alt="" class="size-[60px] rounded-full object-cover">
+    <div><p class="font-display text-[22px] tracking-tight">Common kingfisher</p><p class="text-sm text-muted-foreground">27 October · North Pond</p></div>
+  </div>
+  <h1 class="mt-7 font-display text-[38px] leading-[1.1] tracking-[-0.04em]">Share the location?</h1>
+  <p class="mt-3 text-[17px] leading-[1.5] text-muted-foreground">Anyone with the link could find this spot. Hide the location to give nesting birds some space.</p>
+  <img data-name="Map of North Pond" src="assets/pond.svg" alt="A marker on the north bank of the pond" class="mt-6 w-full rounded-lg">
+  <div data-name="Location choices" class="mt-auto flex flex-col gap-3 pb-4">
+    <p class="mb-1 text-center text-sm text-muted-foreground">Choose a link to preview</p>
+    <button data-name="Hide location" data-id="hide-location" data-goto="hid402" data-transition="push" class="h-14 rounded-full bg-primary text-[17px] font-semibold text-primary-foreground">Hide location</button>
+    <button data-name="Include location" data-id="show-location" data-goto="loc402" data-transition="push" class="h-14 rounded-full border border-primary text-[17px] font-semibold text-primary">Include location</button>
+  </div>
+</main>

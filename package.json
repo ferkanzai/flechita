@@ -1,7 +1,11 @@
 {
   "name": "easel",
   "version": "0.1.0",
-  "description": "A design viewer for agents: they design screens over MCP, you review them on a canvas.",
+  "description": "Review your coding agent’s HTML designs on a live canvas and click through the paths before you build.",
+  "author": "Fernando Carmona (https://github.com/ferkanzai)",
+  "repository": "github:ferkanzai/easel",
+  "homepage": "https://github.com/ferkanzai/easel#readme",
+  "bugs": "https://github.com/ferkanzai/easel/issues",
   "license": "MIT",
   "type": "module",
   "bin": {
@@ -15,10 +19,15 @@
     "mcp",
     "agents",
     "canvas",
-    "figma-alternative",
+    "prototyping",
+    "design-review",
+    "html",
     "pen.dev"
   ],
   "scripts": {
+    "demo": "bun src/cli.ts demo",
+    "build:demo": "bun scripts/build-demo.ts",
+    "check:demo": "bun scripts/check-demo.ts",
     "serve": "bun src/cli.ts serve",
     "dev": "EASEL_DEV=1 bun src/cli.ts serve",
     "typecheck": "tsc --noEmit -p .",

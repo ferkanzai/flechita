@@ -837,7 +837,7 @@ export async function askBackground() {
   backdrop.innerHTML = `
     <div class="ask" role="dialog" aria-modal="true" aria-labelledby="ask-title">
       <h2 id="ask-title">Keep easel running in the background?</h2>
-      <p>Then your agents can make and screenshot designs while the app is closed: easel starts when you log in and keeps a local server running on this computer (127.0.0.1). Nothing leaves it.</p>
+      <p>Easel can start its local server when you log in and keep it running while the app is closed.</p>
       <p class="muted">Otherwise easel runs only while the app is open or an agent uses it, and stops a minute after.${state.on ? ' It runs in the background now.' : ''} You can change this in Settings → About.</p>
       <div class="ask-actions">
         <button class="btn" data-on="1">Keep running</button>

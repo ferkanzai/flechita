@@ -7,7 +7,11 @@ import { join } from 'node:path'
 const cwd = process.argv[2]!
 const shots = join(tmpdir(), 'easel-shots')
 mkdirSync(shots, { recursive: true })
-const transport = new StdioClientTransport({ command: process.execPath, args: [join(import.meta.dir, '..', 'src', 'cli.ts'), 'mcp'], cwd })
+const env: Record<string, string> = {}
+for (const key of ['EASEL_HOME', 'EASEL_PORT', 'EASEL_WARM']) {
+  if (process.env[key] !== undefined) env[key] = process.env[key]!
+}
+const transport = new StdioClientTransport({ command: process.execPath, args: [join(import.meta.dir, '..', 'src', 'cli.ts'), 'mcp'], cwd, env })
 const client = new Client({ name: 'test', version: '0' })
 await client.connect(transport)
 console.log('instructions:', client.getInstructions()?.slice(0, 120))
@@ -18,7 +22,10 @@ const call = async (name: string, args: any = {}) => {
     if (c.type === 'text') console.log(`\n## ${name}${r.isError ? ' (ERROR)' : ''}\n${c.text.slice(0, 900)}`)
     if (c.type === 'image') { const f = join(shots, `${name}-${Date.now()}.png`); writeFileSync(f, Buffer.from(c.data, 'base64')); console.log(`[image -> ${f}]`) }
   }
-  return r
+  if (r.isError) throw new Error(`${name} failed`)
 }
-for (const step of JSON.parse(process.argv[3]!)) await call(step[0], step[1])
-await client.close()
+try {
+  for (const step of JSON.parse(process.argv[3]!)) await call(step[0], step[1])
+} finally {
+  await client.close()
+}

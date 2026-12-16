@@ -125,7 +125,8 @@ export function setBackground(on: boolean) {
   if (!on && serviceInstalled()) {
     if (isService) {
       // Removing the service ends this process: start the replacement first, out of its reach.
-      spawn('/bin/sh', ['-c', `sleep 1; exec '${process.execPath}' '${join(import.meta.dir, 'cli.ts')}' serve >> '${join(EASEL_HOME, 'server.log')}' 2>&1`], {
+      const args = ['-c', 'sleep 1; exec "$1" "$2" serve >> "$3" 2>&1', 'easel', process.execPath, join(import.meta.dir, 'cli.ts'), join(EASEL_HOME, 'server.log')]
+      spawn('/bin/sh', args, {
         detached: true,
         stdio: 'ignore',
         env: childEnv()

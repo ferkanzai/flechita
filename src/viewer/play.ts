@@ -14,7 +14,8 @@ interface Step {
 
 let root: HTMLElement | null = null
 let doc = ''
-let detail: DocDetail | null = null
+type PlayDocument = Pick<DocDetail, 'id' | 'screens' | 'flows'>
+let detail: PlayDocument | null = null
 let theme: Record<string, string> = {}
 let flow: Flow | null = null
 /** Where a play started without a flow: that screen. */
@@ -22,15 +23,26 @@ let startFile = ''
 let steps: Step[] = []
 let layer: HTMLElement | null = null
 let onClose: (() => void) | undefined
+let srcdoc: ((file: string) => string) | undefined
 
 export const playing = () => root !== null
 
 /** Opens Play mode at a flow, or at a screen. */
-export function openPlay(o: { doc: string; detail: DocDetail; theme: Record<string, string>; flow?: string; file?: string; onClose?: () => void }) {
+export function openPlay(o: {
+  doc: string
+  detail: PlayDocument
+  theme: Record<string, string>
+  flow?: string
+  file?: string
+  onClose?: () => void
+  /** The standalone sample supplies its own HTML in place of a local server. */
+  srcdoc?: (file: string) => string
+}) {
   doc = o.doc
   detail = o.detail
   theme = o.theme
   onClose = o.onClose
+  srcdoc = o.srcdoc
   const found = o.flow ? detail.flows.find((f) => f.name.toLowerCase() === o.flow!.toLowerCase()) : undefined
   if (o.flow && !found) toast(`No flow "${o.flow}"`)
   const fromFile = !found && o.file ? o.file : undefined
@@ -80,8 +92,8 @@ function build() {
   root.innerHTML = `
     <header class="play-bar">
       <div class="play-title">
-        <select class="select play-flow" title="Flow"></select>
-        <span class="play-screen"></span>
+        <select class="select play-flow" title="Flow" aria-label="Flow"></select>
+        <span class="play-screen" aria-live="polite"></span>
       </div>
       <div class="play-tools">
         <button class="btn" data-act="back" title="Back (←)">← Back</button>
@@ -241,13 +253,25 @@ function fit() {
 function show(file: string, transition: Transition, reverse = false) {
   if (!root || !detail) return
   const frame = root.querySelector<HTMLElement>('.play-frame')!
-  const old = layer
+  // A second Back, Restart or flow switch can arrive while a frame loads or slides in.
+  // Keep the most recent visible screen and discard superseded loads and transitions.
+  const layers = [...frame.querySelectorAll<HTMLElement>('.play-layer')]
+  const old = layers.findLast((el) => el.style.visibility !== 'hidden') ?? null
+  for (const el of layers) {
+    for (const animation of el.getAnimations()) animation.cancel()
+    if (el !== old) el.remove()
+    else {
+      el.style.zIndex = ''
+      el.style.pointerEvents = 'none'
+    }
+  }
   const next = document.createElement('div')
   next.className = 'play-layer'
   next.dataset.file = file
   const iframe = document.createElement('iframe')
   iframe.title = file
-  iframe.src = renderUrl(doc, file, theme, `&play=1&t=${Date.now()}`)
+  if (srcdoc) iframe.srcdoc = srcdoc(file)
+  else iframe.src = renderUrl(doc, file, theme, `&play=1&t=${Date.now()}`)
   next.append(iframe)
   if (old) next.style.visibility = 'hidden'
   frame.append(next)

@@ -6,9 +6,12 @@ import UniformTypeIdentifiers
 import WebKit
 
 let info = Bundle.main.infoDictionary ?? [:]
-let serverURL = URL(string: info["EaselURL"] as? String ?? "http://127.0.0.1:4777")!
-let bunPath = info["EaselBun"] as? String ?? "\(NSHomeDirectory())/.bun/bin/bun"
-let cliPath = info["EaselCLI"] as? String ?? "\(NSHomeDirectory())/GitHub/easel/src/cli.ts"
+let port = Int(ProcessInfo.processInfo.environment["EASEL_PORT"] ?? info["EaselPort"] as? String ?? "") ?? 4777
+let serverURL = URL(string: "http://127.0.0.1:\(port)")!
+let runtime = Bundle.main.resourceURL!.appendingPathComponent("runtime")
+let bunPath = info["EaselBun"] as? String ?? runtime.appendingPathComponent("bun").path
+let cliPath = info["EaselCLI"] as? String ?? runtime.appendingPathComponent("src/cli.ts").path
+let smoke = CommandLine.arguments.contains("--smoke")
 
 /// A key the page did not use (an arrow with nothing to scroll, a letter outside a text field)
 /// travels up to the window, and AppKit beeps for it. The viewer is all keyboard shortcuts, so
@@ -72,7 +75,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     window.tabbingMode = .disallowed
     // Closing only hides it: the Dock icon brings the same window back.
     window.isReleasedWhenClosed = false
-    window.makeKeyAndOrderFront(nil)
+    if !smoke { window.makeKeyAndOrderFront(nil) }
     titleObservation = webView.observe(\.title, options: [.new]) { [weak self] view, _ in
       MainActor.assumeIsolated {
         let title = view.title ?? ""
@@ -91,53 +94,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
   // MARK: Server
 
-  func healthy() async -> Bool {
-    var request = URLRequest(url: serverURL.appendingPathComponent("api/health"))
-    request.timeoutInterval = 1
-    guard let (data, response) = try? await URLSession.shared.data(for: request),
-      (response as? HTTPURLResponse)?.statusCode == 200,
-      let body = String(data: data, encoding: .utf8)
-    else { return false }
-    return body.contains("\"app\":\"easel\"")
-  }
-
   func connect() async {
-    if !(await healthy()) {
-      startServer()
-      for _ in 0..<80 {
-        try? await Task.sleep(nanoseconds: 150_000_000)
-        if await healthy() { break }
-      }
-    }
-    if await healthy() {
+    do {
+      // Share startup, stale-server recovery and first-run directory creation with the CLI.
+      // Pass paths as arguments so a relocated app works even in folders with spaces or quotes.
+      try await Task.detached {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: bunPath)
+        process.currentDirectoryURL = URL(fileURLWithPath: cliPath).deletingLastPathComponent()
+        process.arguments = [cliPath, "start-server"]
+        var env = ProcessInfo.processInfo.environment
+        env["EASEL_PORT"] = String(port)
+        process.environment = env
+        try process.run()
+        process.waitUntilExit()
+        if process.terminationStatus != 0 { throw CocoaError(.executableLoad) }
+      }.value
       webView.load(URLRequest(url: serverURL))
       connected = true
       let opens = pendingOpens
       pendingOpens = []
       for url in opens { await open(path: url.path) }
-    } else {
-      showMessage("The easel server did not start. See ~/.easel/server.log, or run <code>easel serve</code>.")
+    } catch {
+      if smoke { exit(1) }
+      showMessage("Easel could not start. Check ~/.easel/server.log and press ⌘R to retry.")
     }
-  }
-
-  func startServer() {
-    let plist = "\(NSHomeDirectory())/Library/LaunchAgents/dev.easel.server.plist"
-    if FileManager.default.fileExists(atPath: plist) {
-      run("/bin/launchctl", ["kickstart", "gui/\(getuid())/dev.easel.server"])
-    } else {
-      // No login service: start the server detached from the app.
-      run("/bin/sh", ["-c", "nohup '\(bunPath)' '\(cliPath)' serve >> ~/.easel/server.log 2>&1 &"])
-    }
-  }
-
-  @discardableResult
-  func run(_ path: String, _ args: [String]) -> Int32 {
-    let process = Process()
-    process.executableURL = URL(fileURLWithPath: path)
-    process.arguments = args
-    try? process.run()
-    process.waitUntilExit()
-    return process.terminationStatus
   }
 
   func post(_ path: String, _ body: [String: Any]) async -> (Int, [String: Any]) {
@@ -186,7 +167,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
   // The viewer's Open… and Import… buttons.
   func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+    guard message.frameInfo.isMainFrame, message.frameInfo.request.url?.host == serverURL.host else { return }
     guard let body = message.body as? [String: Any], let action = body["action"] as? String else { return }
+    if action == "ready" && smoke { exit(0) }
     if action == "open" { openDocument(nil) }
     if action == "import" { importPenFile(nil) }
   }
@@ -408,6 +391,6 @@ MainActor.assumeIsolated {
   let app = NSApplication.shared
   let delegate = AppDelegate()
   app.delegate = delegate
-  app.setActivationPolicy(.regular)
+  app.setActivationPolicy(smoke ? .accessory : .regular)
   app.run()
 }

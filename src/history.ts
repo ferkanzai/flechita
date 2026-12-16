@@ -191,6 +191,7 @@ export function restoreVersion(project: Project, screen: Screen, id: string, wit
   snapshot(project, screen.file, current)
   const now = parseScreen(current).meta
   const meta = {
+    ...old.meta,
     id: now.id ?? screen.id,
     name: old.meta.name ?? screen.name,
     x: withPosition ? (old.meta.x ?? screen.x) : screen.x,

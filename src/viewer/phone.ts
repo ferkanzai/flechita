@@ -6,6 +6,7 @@ import {
   api,
   clamp,
   escapeHtml,
+  post,
   renderUrl,
   sectionOf,
   shortName,
@@ -17,7 +18,7 @@ import {
   type ScreenInfo,
   type WorktreeChanges
 } from './api'
-import { openPlay, updatePlay } from './play'
+import { closePlay, openPlay, updatePlay } from './play'
 import { changeList, committedScreens, labelChange } from './changes'
 
 const app = document.getElementById('app') as HTMLElement
@@ -90,8 +91,11 @@ function pop(parent: string) {
 let listed: (() => Shot[]) | null = null
 
 async function route() {
+  closePlay()
   const [id, ...rest] = location.hash.slice(1).split('/')
   const file = rest.length ? decodeURIComponent(rest.join('/')) : undefined
+  const play = new URLSearchParams(location.search).get('play')
+  if (play !== null) history.replaceState(history.state, '', `/m${location.hash}`)
   if (!id) {
     closeDoc()
     viewer.close()
@@ -102,6 +106,10 @@ async function route() {
   if (!here && doc?.detail.id !== id) {
     viewer.close()
     if (!(await openDoc(id))) return
+  }
+  if (play !== null && doc) {
+    openPlay({ doc: id, detail: doc.detail, theme: doc.theme, flow: play || undefined, file: play ? undefined : file })
+    return
   }
   if (!file) {
     viewer.close()
@@ -169,7 +177,7 @@ function renderHome() {
     ${
       recents.length
         ? `<ul class="docs">${cards}</ul>`
-        : `<div class="blank"><h2>No documents yet</h2><p>Ask your agent to design something: it creates <code>design/&lt;name&gt;.easel</code> in the repository, and it shows up here.</p></div>`
+        : `<div class="blank"><h2>Try Field notes</h2><p>Open the kingfisher entry, then tap Share sighting. The sample stays on your computer.</p><button class="btn" data-act="sample">Play sample</button></div>`
     }`
 }
 
@@ -514,6 +522,14 @@ function toTop() {
 
 app.addEventListener('click', (e) => {
   const target = e.target as HTMLElement
+  if (target.closest('[data-act="sample"]')) {
+    void post<DocSummary>('/api/sample', {}).then(async (sample) => {
+      if (!(await openDoc(sample.id)) || !doc) return
+      history.pushState({ depth: 1 }, '', `#${sample.id}`)
+      openPlay({ doc: sample.id, detail: doc.detail, theme: doc.theme })
+    }).catch((error) => toast(error.message))
+    return
+  }
   const open = target.closest('[data-doc]') as HTMLElement | null
   if (open) return push(`#${open.dataset.doc}`)
   if (!doc) return

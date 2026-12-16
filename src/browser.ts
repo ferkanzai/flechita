@@ -8,8 +8,10 @@ import { chromium, type Browser, type Page } from 'playwright-core'
 
 import { brandIcons } from './render'
 
-const bundled = join(import.meta.dir, '..', 'chrome-headless-shell-win64', 'chrome-headless-shell.exe')
-const executablePath = process.platform === 'win32' && existsSync(bundled) ? bundled : undefined
+const bundled = process.platform === 'darwin'
+  ? join(import.meta.dir, '..', 'chrome-headless-shell-mac-arm64', 'chrome-headless-shell')
+  : join(import.meta.dir, '..', 'chrome-headless-shell-win64', 'chrome-headless-shell.exe')
+const executablePath = existsSync(bundled) ? bundled : undefined
 
 let browser: Promise<Browser> | undefined
 let idleTimer: Timer | undefined
@@ -36,6 +38,7 @@ function launch(): Promise<Browser> {
 }
 
 export async function closeBrowser() {
+  clearTimeout(idleTimer)
   if (!browser) return
   const b = await browser.catch(() => undefined)
   browser = undefined
