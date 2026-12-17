@@ -180,4 +180,6 @@ files, high-resolution masters, audio stems and draft launch notes outside Git.
 - [ ] Confirm the issue forms and private security channel work for outside contributors.
 - [ ] Verify [flechita.dev](https://flechita.dev/), the [demo](https://flechita.dev/demo/)
   and the [videos](https://flechita.dev/#films) without an account. Check that the header
-  and **Get Flechita** both link to a repository with the current README and build guide.
+  and **Get Flechita** both link to the repository. Verify that the header, download
+  section and footer all serve the tested DMG without a GitHub login. Download both
+  assets from the latest release and run `shasum -a 256 -c Flechita-macos-arm64.dmg.sha256`.

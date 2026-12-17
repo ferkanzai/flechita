@@ -1,6 +1,7 @@
 # Build Flechita from source
 
-You can run the viewer straight from a checkout. Choose the output you need.
+On Apple silicon, [download the signed Mac app](https://github.com/ferkanzai/flechita/releases/latest/download/Flechita-macos-arm64.dmg) to skip the build.
+On Intel Macs and Windows, [set up the checkout](#set-up-the-checkout) and run the local viewer in your browser.
 
 | I want to… | Start here | What I get |
 | --- | --- | --- |
@@ -48,6 +49,15 @@ run `bunx playwright-core install chromium-headless-shell` after the frozen inst
 Use Bun to build this repository. The [project-local npm package](../ROADMAP.md#project-local-npm-package)
 is still a prototype. To work in another app today, [run the CLI from this checkout](prompts.md#create-the-folder-yourself)
 without installing it globally.
+
+To open your own design in the local viewer, run this from the checkout with your document path.
+
+```sh
+bun src/cli.ts open "/path/to/project/design/app.flechita"
+```
+
+To use the browser even with a desktop client installed, run `bun run serve` and open
+the loopback URL printed in your terminal. Keep the terminal open while you work.
 
 ## Run the sample
 

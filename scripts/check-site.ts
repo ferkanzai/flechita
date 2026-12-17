@@ -48,6 +48,11 @@ try {
   assert.equal((await source.innerText()).trim(), 'GitHub')
   assert.equal(await source.locator('use').getAttribute('href'), '#external')
   assert.equal(await page.locator('[data-id="site-agents"]').textContent(), 'Works with any coding agent that supports MCP.')
+  const mac = page.locator('[data-id="site-header-download"]')
+  const downloadURL = 'https://github.com/ferkanzai/flechita/releases/latest/download/Flechita-macos-arm64.dmg'
+  for (const id of ['site-header-download', 'site-download-mac', 'site-footer-download']) {
+    assert.equal(await page.locator(`[data-id="${id}"]`).getAttribute('href'), downloadURL)
+  }
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   await page.evaluate(() => {
     Object.defineProperty(navigator, 'clipboard', {
@@ -63,6 +68,15 @@ try {
   assert.equal(await video.getAttribute('preload'), 'none')
   for (const width of [1440, 1024, 851, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 900 })
+    assert(await source.isVisible())
+    assert.equal(await mac.isVisible(), width > 720)
+    assert(await page.locator('[data-id="site-download-source"]').isVisible())
+    if (width > 720) {
+      const gh = (await source.boundingBox())!
+      const dmg = (await mac.boundingBox())!
+      assert(gh.x + gh.width < dmg.x && dmg.x + dmg.width <= width)
+      assert(Math.abs(gh.y - dmg.y) < 1 && gh.height === dmg.height)
+    }
     const phone = width <= 560
     const cut = phone ? 'portrait' : 'walkthrough'
     await intro.filter({ hasText: phone ? 'Quick overview' : 'Full walkthrough' }).waitFor()

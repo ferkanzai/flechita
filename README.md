@@ -9,7 +9,7 @@ that supports the Model Context Protocol (MCP) can read its screen ID, element I
 [Git worktrees](#review-designs-across-git-worktrees), compare their screens without
 switching branches or stashing your work.
 
-[Try the demo](https://flechita.dev/demo/) · [Watch Flechita](https://flechita.dev/#films) · [Get Flechita](#get-flechita) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md)
+[Try the demo](https://flechita.dev/demo/) · [Watch Flechita](https://flechita.dev/#films) · [Download for Mac](https://github.com/ferkanzai/flechita/releases/latest/download/Flechita-macos-arm64.dmg) · [Other platforms](#get-flechita) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md)
 
 [![Flechita connects the Share sighting button to its ID, share-note, on screen ntd402. It opens shr402.](docs/tour/button.webp)](https://flechita.dev/demo/)
 
@@ -125,18 +125,20 @@ to see your own edits beside the agent’s. **Open** gives that branch its own t
 
 ## Get Flechita
 
-To explore the sample, [open the demo](https://flechita.dev/demo/). To work on your own
-designs, [run from source](#run-from-source) or [build a desktop app](docs/build.md#build-a-local-desktop-app).
-There are no public desktop downloads yet.
+[**Download for Mac**](https://github.com/ferkanzai/flechita/releases/latest/download/Flechita-macos-arm64.dmg) · Apple silicon · macOS 13 or later · [Release notes and checksum](https://github.com/ferkanzai/flechita/releases/latest)
+
+Quit any running copy, open the signed and notarized disk image and drag **Flechita** into
+**Applications**. Launch it from there before connecting your agent. The Mac app includes
+its own runtime. You can also [try the demo](https://flechita.dev/demo/) without installing anything.
 
 | Platform | How to start |
 | --- | --- |
-| macOS 13+, Apple silicon or Intel | Install Xcode Command Line Tools, [build locally](docs/build.md#build-a-local-desktop-app) and open `build/Flechita.app`. |
+| Intel Mac | [Run the local viewer](#run-from-source) in your browser. The DMG requires Apple silicon. |
 | Windows 11, x64 | Install the .NET 10 SDK and WebView2 Runtime, [build locally](docs/build.md#build-a-local-desktop-app) and open `build/windows/Flechita.exe`. Keep the folder together. |
 | Browser | Run the source steps below. Linux desktop packages and native mobile apps are [on the roadmap](ROADMAP.md). A [phone web viewer](docs/reference.md#review-on-a-phone) is available today. |
 
-Preview builds use an ad hoc signature on macOS and are unsigned on Windows. The Mac builds
-aren’t notarized. [Build and verification notes](docs/releasing.md) cover requirements and checksums.
+The [development previews](docs/releasing.md) are separate from the public DMG.
+Mac preview ZIPs use ad hoc signing and Windows previews are unsigned.
 
 ### Run from source
 

@@ -6,14 +6,14 @@ the publisher's identity. None of these previews is a signed public installer.
 
 ## Mac
 
-For the first direct download, package each architecture in its own disk image.
-Label the links **Apple silicon** and **Intel**. A user can open the DMG and drag
-Flechita into Applications. For a managed installation, consider a PKG later.
+The [public DMG](https://github.com/ferkanzai/flechita/releases/latest) is signed and notarized for Apple silicon.
+[Intel packaging is deferred](../ROADMAP.md#deferred). The repository builds development
+previews. Maintainers currently prepare the release DMG separately.
 
 1. Enroll the publisher in the [Apple Developer Program](https://developer.apple.com/programs/whats-included/).
    Create a [Developer ID Application](https://developer.apple.com/support/developer-id/)
    identity. A signed installer PKG also needs **Developer ID Installer**.
-2. Build each architecture on a matching runner. Inventory the final bundle, including
+2. Build on Apple silicon. Inventory the final bundle, including
    the Swift launcher, Bun, Chromium headless shell and its dynamic libraries.
    Check the bundle layout against [Apple's nested code guidance](https://developer.apple.com/library/archive/technotes/tn2206/_index.html).
    The preview currently places the runtime under `Contents/Resources/runtime`.
@@ -31,7 +31,7 @@ Flechita into Applications. For a managed installation, consider a PKG later.
    on the DMG.
 5. Download the exact DMG on a clean Mac. Check Gatekeeper, open the app without a
    security override and test a second launch offline. On Apple silicon verify that
-   the launcher, Bun and browser run natively. Repeat on Intel using the Intel download.
+   the launcher, Bun and browser run natively.
 
 ## Windows
 

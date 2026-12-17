@@ -72,7 +72,10 @@ to check automatic recovery, then blocks the whole file to test the retry contro
 ## Choose the links
 
 The header (`site-github`) and **Get Flechita** (`site-download`) both link directly
-to the repository. **Try Flechita** opens the canvas. The demo and films work
+to the repository. The desktop header (`site-header-download`), **Get Flechita**
+(`site-download-mac`) and footer (`site-footer-download`) use the same direct GitHub
+download. Keep `Flechita-macos-arm64.dmg` and its matching `.sha256` asset in the
+latest release. **Try Flechita** opens the canvas. The demo and films work
 without a GitHub account.
 
 The player offers two choices. The first is a 64-second walkthrough on desktop

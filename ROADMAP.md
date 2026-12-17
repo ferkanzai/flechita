@@ -5,7 +5,7 @@ change and test the result. [Watch the walkthrough](https://flechita.dev/#films)
 [try the comparison](https://flechita.dev/demo/#changes).
 
 Our first priority is a [project-local npm package](#project-local-npm-package),
-followed by [signed desktop installers](docs/signing.md). Dates depend on testing
+followed by a [signed Windows installer](docs/signing.md) and upgrade testing. Dates depend on testing
 and contributor interest.
 
 ## Available in the current source
@@ -16,6 +16,7 @@ and contributor interest.
 - [x] Compare local history and Git revisions with [Side by side, Swipe and Highlight](docs/reference.md#compare-screen-versions). Restore an earlier screen.
 - [x] Render web, iPhone and Pixel designs with shared tokens, themes and icons. [Check safe areas and tap targets](docs/reference.md#check-a-phone-layout).
 - [x] Import a Pen.dev design and keep the original file.
+- [x] Publish a signed, notarized Apple silicon DMG with a SHA-256 checksum. [Download Flechita 0.1.1](https://github.com/ferkanzai/flechita/releases/tag/v0.1.1).
 - [x] [Build macOS and Windows previews](docs/build.md#build-a-local-desktop-app). Review from a phone using the [web viewer](docs/reference.md#review-on-a-phone).
 - [x] Select an element, copy its reference and compare sample worktrees [online](https://flechita.dev/demo/) or in [one offline HTML file](docs/index.html?raw=true).
 - [x] [Design flechita.dev in Flechita](docs/site.md#design-in-flechita) and build the site from the same HTML.
@@ -75,7 +76,7 @@ or an install policy your team needs to support, especially on Windows.
 
 | Priority | What done looks like | How to help |
 | --- | --- | --- |
-| [Signed desktop installers](docs/signing.md) | ✅ **Apple silicon:** Apple notarized the 0.1.0 DMG on 17 December 2026. Still to do: an Intel Mac build, a signed x64 Windows build, a published release with checksums and a tested upgrade path. | Report clean-install experiences, especially after moving or replacing the app. |
+| [Windows signing and upgrades](docs/signing.md) | Publish a signed x64 Windows build with a checksum. Test upgrades on Mac and Windows with existing designs and agent settings. | Report clean installs and upgrades, especially after moving or replacing the app. |
 | [Choose which MCP tools to enable](#choose-which-mcp-tools-to-enable) | Turn individual tools on or off in **Settings → Agents** while keeping the agent connected. | Tell us which tools you’d keep for a design review. |
 | Easier flow review | The canvas shows where each option leads, flags a missing destination and lets a reviewer jump there. | Share a small example where a branch or dead end was hard to follow. |
 | Review on small screens | Keyboard, touch and screen-reader users can find the next action, go back and compare an edit without losing their place. | Try the same sample on a phone and laptop. Report the first difference that gets in the way. |
@@ -98,6 +99,13 @@ while disabling `update_screen` and `delete_screen`.
   paths, history and agent settings out.
 - [ ] **Import fidelity.** Add small, licensed examples of Pen.dev crop transforms,
   gradients and blend modes. Document the result of each conversion.
+
+## Deferred
+
+**Intel Mac installer.** [Run the local viewer from source](docs/build.md#set-up-the-checkout)
+on an Intel Mac today. We’ll test the [project-local npm package](#project-local-npm-package)
+on Intel before recommending it there. We’ll revisit a dedicated DMG if users need native
+integration that the browser can’t provide.
 
 ## Exploring
 

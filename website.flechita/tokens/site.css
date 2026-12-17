@@ -97,6 +97,10 @@ h1 em svg { position: absolute; width: 99%; height: .23em; left: 0; bottom: -.02
 .primary svg { width: 21px; height: 21px; transition: transform .2s }
 .primary:hover { background: #254c40; transform: translateY(-2px) }
 .primary:hover svg { transform: translateX(3px) }
+.mast-actions { display: flex; align-items: center; gap: 12px; white-space: nowrap }
+.mast .get-mac { min-height: 44px; padding: 0 18px; font-size: 15px; gap: 10px }
+.mast .get-mac svg { width: 18px; height: 18px }
+.mast .get-mac:hover { color: white }
 .actions .primary { gap: 10px }
 .actions .primary span { font: 13px var(--mono); color: #b6d2c4; letter-spacing: -.05em }
 .actions .primary:hover svg { transform: scale(1.1) }
@@ -269,7 +273,7 @@ strong { font-weight: 600; color: white }
 .takeaway .primary { margin-top: 12px }
 .takeaway .get-mac { gap: 12px }
 .takeaway .get-mac svg { width: 20px; height: 20px }
-.takeaway .get-mac:hover svg { transform: translateY(2px) }
+.get-mac:hover svg { transform: translateY(2px) }
 .get-meta { margin: 14px 0 0; font: 13px var(--mono); letter-spacing: -.04em; color: var(--text) }
 .get-other { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 28px; padding-top: 22px; border-top: 1px solid var(--line); font-size: 15px; font-weight: 560; letter-spacing: -.02em }
 .get-other a { display: inline-flex; align-items: center; gap: 6px }
@@ -293,10 +297,15 @@ footer .wordmark { font-size: 20px; margin-right: auto; gap: 8px; color: var(--i
   .review-copy > p:not(.eyebrow) { font-size: 16px }
   .switch button { padding: 0 11px; font-size: 14px }
 }
+@media (max-width: 960px) {
+  .mast nav > a { display: none }
+}
+@media (max-width: 720px) {
+  .mast .get-mac { display: none }
+}
 @media (max-width: 850px) {
   .wrap { width: min(89%, 650px) }
   .mast { min-height: 82px }
-  nav a:not(.source) { display: none }
   .intro, .review-layout, .outro { grid-template-columns: 1fr; gap: 44px }
   .intro { padding-top: 60px }
   h1 { font-size: clamp(48px, 10.1vw, 78px) }

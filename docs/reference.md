@@ -4,17 +4,15 @@
 
 ## Install and update
 
-[Run from source](../README.md#run-from-source) or [build the desktop app](build.md#build-a-local-desktop-app).
-Keep the checkout in place so the app and your agent can find it. The packaging notes
-below apply if you [build a standalone client](build.md#package-a-standalone-client).
-
 ### macOS
 
-The standalone builds target macOS 13 or later on Apple silicon (arm64) and Intel (x64). Compare the ZIP with its
-[SHA-256 file](releasing.md#verify-the-downloads), extract it and move **Flechita.app** to
-Applications before configuring agents. The preview has an ad hoc signature and hasn't been
-notarized by Apple. macOS may block a downloaded copy. See [Apple's app safety guidance](https://support.apple.com/en-us/102445)
-or build from a checkout you trust.
+[Download the signed and notarized DMG](https://github.com/ferkanzai/flechita/releases/latest/download/Flechita-macos-arm64.dmg) for Apple silicon running macOS 13 or later.
+Quit Flechita, open the image and drag **Flechita.app** into **Applications**. Replace the
+previous copy if prompted. Launch from Applications before configuring agents.
+
+On Intel Macs, [run the local viewer from source](build.md#set-up-the-checkout).
+Keep the checkout in place so the viewer and your agent can find it.
+[Development ZIPs](releasing.md#verify-the-downloads) are ad hoc signed and unnotarized.
 
 **File → Open** (⌘O) opens a design or repository. Finder treats a `.flechita` folder as one
 document when the app is installed. Use **Show Package Contents** to see its files.
