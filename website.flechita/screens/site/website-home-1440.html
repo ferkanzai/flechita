@@ -2,6 +2,7 @@
 <div class="site-home" data-name="flechita.dev" data-id="site-home">
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
     <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v13M6 11l6 6 6-6M4 21h16"/></symbol>
     <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17M13 5l7 7-7 7"/></symbol>
     <symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/></symbol>
     <symbol id="play" viewBox="0 0 24 24"><path d="M7.5 4.7 19 12 7.5 19.3Z" fill="currentColor"/></symbol>
@@ -128,8 +129,14 @@
       </div>
       <div class="takeaway" data-id="site-takeaway" data-name="Get Flechita">
         <h2>Get Flechita.</h2>
-        <p>Build the macOS or Windows app, or run the viewer in your browser with Bun. The source, build guide and prompts are on GitHub.</p>
-        <a class="primary" data-id="site-download" data-name="View on GitHub" href="https://github.com/ferkanzai/flechita" target="_blank" rel="noopener noreferrer">View on GitHub <svg aria-hidden="true"><use href="#external"/></svg></a>
+        <p>Download the Mac app, signed and notarized by Apple. On Windows or an Intel Mac, build it from source. Your designs stay in your repository either way.</p>
+        <a class="primary get-mac" data-id="site-download-mac" data-name="Download for Mac" href="https://github.com/ferkanzai/flechita/releases/latest/download/Flechita-macos-arm64.dmg">Download for Mac <svg aria-hidden="true"><use href="#download"/></svg></a>
+        <p class="get-meta" data-id="site-download-meta" data-name="Download details">Apple silicon · macOS 13+ · 153 MB</p>
+        <nav class="get-other" data-id="site-download-other" data-name="Other ways to get Flechita" aria-label="Other ways to get Flechita">
+          <a data-id="site-download-source" href="https://github.com/ferkanzai/flechita/blob/main/docs/build.md">Build for Windows <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+          <a data-id="site-download-checksum" href="https://github.com/ferkanzai/flechita/releases/latest">Release notes <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+          <a data-id="site-download" data-name="View on GitHub" href="https://github.com/ferkanzai/flechita" target="_blank" rel="noopener noreferrer">View on GitHub <svg aria-hidden="true"><use href="#external"/></svg></a>
+        </nav>
       </div>
     </section>
   </main>
@@ -137,6 +144,7 @@
     <a class="wordmark" href="#main"><img src="../src/viewer/flechita.svg" width="29" height="29" alt="">Flechita</a>
     <a href="#films" data-id="site-footer-films">Videos</a>
     <a href="demo/index.html" data-id="site-footer-demo">Try Flechita</a>
+    <a href="https://github.com/ferkanzai/flechita/releases/latest/download/Flechita-macos-arm64.dmg" data-id="site-footer-download">Download for Mac</a>
     <a href="LICENSE.txt">MIT license</a>
   </footer>
 </div>

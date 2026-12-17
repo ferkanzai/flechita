@@ -75,7 +75,7 @@ or an install policy your team needs to support, especially on Windows.
 
 | Priority | What done looks like | How to help |
 | --- | --- | --- |
-| [Signed desktop installers](docs/signing.md) | Notarized Apple silicon and Intel apps plus a signed x64 Windows build, each with a checksum and a tested upgrade path. | Report clean-install experiences, especially after moving or replacing the app. |
+| [Signed desktop installers](docs/signing.md) | ✅ **Apple silicon:** Apple notarized the 0.1.0 DMG on 17 December 2026. Still to do: an Intel Mac build, a signed x64 Windows build, a published release with checksums and a tested upgrade path. | Report clean-install experiences, especially after moving or replacing the app. |
 | [Choose which MCP tools to enable](#choose-which-mcp-tools-to-enable) | Turn individual tools on or off in **Settings → Agents** while keeping the agent connected. | Tell us which tools you’d keep for a design review. |
 | Easier flow review | The canvas shows where each option leads, flags a missing destination and lets a reviewer jump there. | Share a small example where a branch or dead end was hard to follow. |
 | Review on small screens | Keyboard, touch and screen-reader users can find the next action, go back and compare an edit without losing their place. | Try the same sample on a phone and laptop. Report the first difference that gets in the way. |
