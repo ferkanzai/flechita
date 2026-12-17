@@ -1,3 +1,4 @@
+import { version } from '../package.json'
 import { spawn, spawnSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, unlinkSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -39,7 +40,7 @@ function writeInstallation(output: string) {
 export function buildWindowsApp(output: string) {
   const project = join(import.meta.dir, '..', 'windows', 'Flechita.csproj')
   const target = process.arch === 'arm64' ? 'win-arm64' : 'win-x64'
-  const result = spawnSync('dotnet', ['publish', project, '-c', 'Release', '-r', target, '--self-contained', '-o', output], { stdio: 'inherit' })
+  const result = spawnSync('dotnet', ['publish', project, '-c', 'Release', '-r', target, '--self-contained', `-p:Version=${version}`, '-o', output], { stdio: 'inherit' })
   if (result.error) throw new Error('Install the .NET 10 SDK to build Flechita for Windows.')
   if (result.status !== 0) throw new Error('Could not publish Flechita. Close any running Flechita window before reinstalling.')
   writeInstallation(output)

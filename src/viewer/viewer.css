@@ -1899,6 +1899,78 @@ td .agent-mark,
   background: #fff7f2;
 }
 
+.about-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding-right: 20px;
+}
+
+.about-head h1 {
+  margin-bottom: 1px;
+  font-size: 23px;
+  letter-spacing: -0.035em;
+}
+
+.about-head .btn {
+  margin-left: auto;
+}
+
+.about-head .btn:disabled {
+  opacity: .6;
+  cursor: wait;
+}
+
+.about-update:empty {
+  display: none;
+}
+
+.about-update {
+  color: var(--ink-2);
+  margin: 0 0 16px;
+}
+
+.about-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px 20px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 20px;
+}
+
+.about-links .link { font-size: inherit }
+
+.about-update a,
+.about-links a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.about-update a:hover,
+.about-links .link:hover,
+.about-links a:hover {
+  text-decoration: underline;
+}
+
+.about-warning {
+  color: var(--ink-2);
+  border-left: 3px solid var(--pick);
+  padding-left: 10px;
+}
+
+.about-details {
+  border-top: 1px solid var(--line);
+  margin-top: 20px;
+}
+
+.about-details summary {
+  padding: 16px 0;
+  cursor: pointer;
+  font-weight: 550;
+}
+
 dl.about {
   display: grid;
   grid-template-columns: 130px 1fr;
@@ -1911,6 +1983,7 @@ dl.about dt {
 }
 
 dl.about dd {
+  overflow-wrap: anywhere;
   margin: 0;
   min-width: 0;
 }

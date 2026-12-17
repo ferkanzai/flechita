@@ -6,6 +6,8 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, watch, writeFileSync, type FSWatcher } from 'node:fs'
 import { basename, join, resolve, sep } from 'node:path'
 
+import { checkRelease } from './updates'
+import { version as releaseVersion } from '../package.json'
 import viewer from './viewer/index.html'
 import phone from './viewer/phone.html'
 import { AGENTS, agentStatuses, genericConfig, mcpCommand, setAgent } from './agents'
@@ -720,9 +722,22 @@ export function startServer(port = DEFAULT_PORT) {
           return json({ limit: bytes && bytes > 0 ? bytes : null })
         })
       },
+      '/api/check-update': {
+        POST: viewerWrite(async req => {
+          try {
+            const { current } = await req.json() as { current: string }
+            return json(await checkRelease(current))
+          } catch {
+            return json({ error: 'Could not check GitHub for updates.' }, 502)
+          }
+        })
+      },
       '/api/about': () =>
         json({
-          version: CODE_VERSION,
+          version: releaseVersion,
+          fingerprint: CODE_VERSION,
+          platform: process.platform,
+          arch: process.arch,
           pid: process.pid,
           uptime: Math.round(process.uptime()),
           port: new URL(origin).port,

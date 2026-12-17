@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO.Compression;
+using System.Reflection;
 using System.Text.Json;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
@@ -92,7 +93,15 @@ class Viewer : Form
                 core.Settings.IsPinchZoomEnabled = false;
                 core.Settings.AreBrowserAcceleratorKeysEnabled = false;
                 core.NavigationStarting += (_, e) => e.Cancel = !IsViewer(e.Uri);
-                core.NewWindowRequested += (_, e) => e.Handled = true;
+                var version = typeof(Viewer).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0];
+                await core.AddScriptToExecuteOnDocumentCreatedAsync(
+                    $"if (window === window.top) window.flechitaAppVersion = {JsonSerializer.Serialize(version)};");
+                core.NewWindowRequested += (_, e) =>
+                {
+                    e.Handled = true;
+                    if (e.IsUserInitiated && e.Uri is "https://github.com/ferkanzai/flechita/releases" or "https://github.com/ferkanzai/flechita/issues/new/choose")
+                        Process.Start(new ProcessStartInfo(e.Uri) { UseShellExecute = true });
+                };
                 core.DocumentTitleChanged += (_, _) => Text = core.DocumentTitle;
                 core.WebMessageReceived += (_, e) =>
                 {

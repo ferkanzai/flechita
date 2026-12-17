@@ -4,6 +4,20 @@
 
 ## Install and update
 
+### Check your version
+
+Open **Settings → About** to see the desktop app version and the version of the local
+server it connected to. In a browser, the server supplies the viewer version.
+**Copy version info** copies the versions, client type, server platform, architecture,
+Bun version and local code ID. It leaves out paths, document names and the MCP command.
+The code ID helps identify when the local files changed. It is separate from the release
+number and Git commit. Expand **Technical details** for data paths and the MCP command.
+
+Choose **Check for updates** to look up the latest stable release on GitHub. Flechita
+compares versions locally. The check sends no project data or installed version to
+GitHub. On Apple silicon, choose **Download for Mac** when an update is available,
+then follow the steps below. Checks and installation are manual.
+
 ### macOS
 
 [Download the signed and notarized DMG](https://github.com/ferkanzai/flechita/releases/latest/download/Flechita-macos-arm64.dmg) for Apple silicon running macOS 13 or later.

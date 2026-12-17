@@ -6,6 +6,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium, type Page } from 'playwright-core'
+import { version } from '../package.json'
 import { checkWorktrees } from './check-worktrees'
 import { checkWorkspace } from './demo/check-workspace'
 
@@ -75,6 +76,61 @@ try {
     page.setDefaultTimeout(15000)
     return page
   }
+  const settings = await localPage()
+  await settings.goto(origin)
+  await settings.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { async writeText(text: string) { document.body.dataset.copied = text } }
+    })
+  })
+  const openAbout = async () => {
+    await settings.locator('#open-settings').click()
+    await settings.locator('[data-section="about"]').click()
+    await settings.locator('.about-head').waitFor()
+  }
+  const checks: string[] = []
+  await settings.route(origin + '/api/check-update', async route => {
+    checks.push(route.request().postDataJSON().current)
+    if (checks.length === 1) return route.fulfill({ status: 502, json: { error: 'Offline' } })
+    await route.fulfill({ json: { latest: version, newer: checks.length > 2, mac: true } })
+  })
+  await openAbout()
+  const about = await (await settings.request.get(origin + '/api/about')).json()
+  const health = await (await settings.request.get(origin + '/api/health')).json()
+  assert.equal(about.version, version)
+  assert.equal(about.fingerprint, health.version)
+  assert.equal(await settings.locator('.about-head .lede').innerText(), `Server version ${version} · Browser`)
+  assert.equal(await settings.locator('.about-warning').count(), 0)
+  assert.deepEqual(checks, [])
+  const check = settings.getByRole('button', { name: 'Check for updates' })
+  await check.click()
+  await settings.getByText(/Could not reach GitHub/).waitFor()
+  await check.click()
+  await settings.getByText('Flechita is up to date.').waitFor()
+  assert.deepEqual(checks, [version, version])
+  await settings.getByRole('button', { name: 'Copy version info' }).click()
+  const copied = await settings.locator('body').getAttribute('data-copied')
+  assert(copied && copied.includes(version) && copied.includes(health.version) && copied.includes(about.arch))
+  for (const value of [home, about.usageDb, about.command.command, cli]) assert(!copied.includes(value))
+  await settings.locator('.settings-close').click()
+  await settings.evaluate(() => Object.assign(window, { flechitaAppVersion: '0.0.0', webkit: { messageHandlers: { flechita: {} } } }))
+  await settings.setViewportSize({ width: 720, height: 480 })
+  await openAbout()
+  assert.equal(await settings.locator('.about-head .lede').innerText(), 'Version 0.0.0 · Mac app')
+  assert(await settings.locator('.about-warning').isVisible())
+  await check.click()
+  const updateLink = settings.locator('.about-update a')
+  await updateLink.waitFor()
+  assert.equal(checks.at(-1), '0.0.0')
+  const releasePath = about.arch === 'arm64' ? `/download/v${version}/Flechita-macos-arm64.dmg` : ''
+  assert.equal(await updateLink.getAttribute('href'), 'https://github.com/ferkanzai/flechita/releases' + releasePath)
+  await settings.locator('.about-details summary').click()
+  assert(await settings.locator('.settings-body').evaluate(el => el.scrollWidth === el.clientWidth))
+  await settings.locator('[data-act="copy-command"]').click()
+  assert.equal(await settings.locator('body').getAttribute('data-copied'), [about.command.command, ...about.command.args].join(' '))
+  await settings.close()
+  console.log('Verified release and server versions, mismatched desktop app, and path-free diagnostics.')
+
   const page = await localPage()
   await page.goto(origin)
   assert.equal(await page.title(), 'Flechita')

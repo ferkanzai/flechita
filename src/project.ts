@@ -29,7 +29,7 @@ export function codeVersion(): string {
     }
   }
   walk(import.meta.dir, 'src')
-  hash.update(String(statSync(join(import.meta.dir, '..', 'GUIDE.md')).mtimeMs))
+  for (const file of ['GUIDE.md', 'package.json']) hash.update(String(statSync(join(import.meta.dir, '..', file)).mtimeMs))
   return hash.digest('hex').slice(0, 12)
 }
 

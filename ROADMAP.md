@@ -16,7 +16,7 @@ and contributor interest.
 - [x] Compare local history and Git revisions with [Side by side, Swipe and Highlight](docs/reference.md#compare-screen-versions). Restore an earlier screen.
 - [x] Render web, iPhone and Pixel designs with shared tokens, themes and icons. [Check safe areas and tap targets](docs/reference.md#check-a-phone-layout).
 - [x] Import a Pen.dev design and keep the original file.
-- [x] Publish a signed, notarized Apple silicon DMG with a SHA-256 checksum. [Download Flechita 0.1.1](https://github.com/ferkanzai/flechita/releases/tag/v0.1.1).
+- [x] Publish a signed, notarized Apple silicon DMG with a SHA-256 checksum. [Download the latest release](https://github.com/ferkanzai/flechita/releases/latest).
 - [x] [Build macOS and Windows previews](docs/build.md#build-a-local-desktop-app). Review from a phone using the [web viewer](docs/reference.md#review-on-a-phone).
 - [x] Select an element, copy its reference and compare sample worktrees [online](https://flechita.dev/demo/) or in [one offline HTML file](docs/index.html?raw=true).
 - [x] [Design flechita.dev in Flechita](docs/site.md#design-in-flechita) and build the site from the same HTML.

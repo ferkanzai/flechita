@@ -52,6 +52,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     let config = WKWebViewConfiguration()
     config.preferences.setValue(true, forKey: "developerExtrasEnabled")
     config.userContentController.add(self, name: "flechita")
+    // A checkout-backed app can connect to a different version of the server.
+    if let version = info["CFBundleShortVersionString"] as? String,
+       let data = try? JSONEncoder().encode(version) {
+      let script = "window.flechitaAppVersion = \(String(decoding: data, as: UTF8.self))"
+      config.userContentController.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    }
     config.websiteDataStore = .default()
     webView = WKWebView(frame: .zero, configuration: config)
     webView.navigationDelegate = self

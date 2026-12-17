@@ -70,6 +70,9 @@ interface Background {
 
 interface About {
   version: string
+  fingerprint: string
+  platform: string
+  arch: string
   pid: number
   uptime: number
   port: string
@@ -127,7 +130,7 @@ export function openSettings(to?: Section) {
           ${(['agents', 'usage', 'storage', 'shortcuts', 'about'] as Section[])
             .map((s) => `<button class="settings-tab" data-section="${s}">${icon(ICONS[s])}<span>${s[0]!.toUpperCase()}${s.slice(1)}</span></button>`)
             .join('')}
-          <p class="settings-foot">Everything here stays on this computer.</p>
+          <p class="settings-foot">Settings are stored on this computer.</p>
         </nav>
         <div class="settings-body" tabindex="-1"></div>
         <button class="icon-button settings-close" aria-label="Close settings" title="Close (Esc)">×</button>
@@ -779,26 +782,86 @@ function renderShortcuts() {
 
 function renderAbout(a: About) {
   const command = [a.command.command, ...a.command.args].join(' ')
-  const up = a.uptime < 3600 ? `${Math.round(a.uptime / 60)} min` : a.uptime < 86400 ? `${Math.round(a.uptime / 3600)} h` : `${Math.round(a.uptime / 86400)} d`
+  const host = window as Window & { flechitaAppVersion?: string; webkit?: { messageHandlers?: { flechita?: unknown } }; chrome?: { webview?: unknown } }
+  const client = host.webkit?.messageHandlers?.flechita ? 'Mac app' : host.chrome?.webview ? 'Windows app' : 'Browser'
+  const native = host.flechitaAppVersion
+  const system = ({ darwin: 'macOS', win32: 'Windows', linux: 'Linux' } as Record<string, string>)[a.platform] ?? a.platform
+  const machine = `${system} (${a.arch})`
+  const up = a.uptime < 60 ? 'less than a minute' : a.uptime < 3600 ? `${Math.floor(a.uptime / 60)} min` : a.uptime < 86400 ? `${Math.floor(a.uptime / 3600)} h` : `${Math.floor(a.uptime / 86400)} d`
+  // Only include fields safe to paste in a public issue. Never copy a path or MCP command here.
+  const info = [
+    `Flechita ${native ?? a.version} (${client})`,
+    `Server ${a.version}`, machine, `Bun ${a.bun}`, `Code ID ${a.fingerprint}`
+  ].join(' · ')
+  const icon = document.querySelector<HTMLImageElement>('#home-tab img')!.src
   body().innerHTML = `
-    <header class="settings-head">
-      <h1>About</h1>
-      <p class="lede">Flechita runs the viewer on this computer. Each connected agent session starts its own MCP server.</p>
+    <header class="settings-head about-head">
+      <img src="${escapeHtml(icon)}" width="52" height="52" alt="">
+      <div>
+        <h1>Flechita</h1>
+        <p class="lede">${native ? 'Version' : 'Server version'} ${escapeHtml(native ?? a.version)} · ${client}</p>
+      </div>
+      <button class="btn" data-act="check-update">Check for updates</button>
     </header>
+    ${native && native !== a.version ? '<p class="about-warning">The app and local server are running different versions. Quit and reopen Flechita to reconnect.</p>' : ''}
+    <p class="about-update" role="status"></p>
+    <div class="about-links">
+      <button class="link" data-act="copy-version">Copy version info</button>
+      <a href="https://github.com/ferkanzai/flechita/releases" target="_blank" rel="noopener noreferrer">Release notes ↗</a>
+      <a href="https://github.com/ferkanzai/flechita/issues/new/choose" target="_blank" rel="noopener noreferrer">Report an issue ↗</a>
+    </div>
+    <h2 class="settings-h3">Local server</h2>
     <dl class="about">
-      <dt>Version</dt><dd class="mono">${escapeHtml(a.version)}</dd>
-      <dt>Server</dt><dd>http://127.0.0.1:${escapeHtml(a.port)} · pid ${a.pid} · up ${up}</dd>
-      <dt>Runtime</dt><dd>Bun ${escapeHtml(a.bun)}</dd>
+      <dt>Version</dt><dd>${escapeHtml(a.version)} · ${escapeHtml(machine)} · Bun ${escapeHtml(a.bun)}</dd>
+      <dt>Server</dt><dd>127.0.0.1:${escapeHtml(a.port)} · PID ${a.pid} · up ${up}</dd>
       ${
         a.background.available
           ? `<dt>In the background</dt><dd class="background-row"><label class="switch" title="Run Flechita in the background"><input type="checkbox" data-act="background" ${a.background.on ? 'checked' : ''} aria-label="Run Flechita in the background"><span></span></label><span class="muted">${BACKGROUND_HINT[a.background.on ? 'on' : 'off']}</span></dd>`
           : ''
       }
       <dt>Documents</dt><dd>${n(a.documents)} recent</dd>
-      <dt>Data</dt><dd class="mono">${escapeHtml(tilde(a.home))}</dd>
-      <dt>Usage stats</dt><dd><span class="mono">${escapeHtml(tilde(a.usageDb))}</span> · ${(a.usageBytes / 1024).toFixed(0)} KB</dd>
-      <dt>MCP command</dt><dd><pre class="snippet">${escapeHtml(command)}</pre><button class="btn small" data-act="copy-command">Copy</button></dd>
-    </dl>`
+    </dl>
+    <details class="about-details">
+      <summary>Technical details</summary>
+      <dl class="about">
+        <dt>Code ID</dt><dd class="mono">${escapeHtml(a.fingerprint)}</dd>
+        <dt>Data</dt><dd class="mono">${escapeHtml(tilde(a.home))}</dd>
+        <dt>Usage stats</dt><dd><span class="mono">${escapeHtml(tilde(a.usageDb))}</span> · ${bytes(a.usageBytes)}</dd>
+        <dt>MCP command</dt><dd><pre class="snippet">${escapeHtml(command)}</pre><button class="btn small" data-act="copy-command">Copy</button></dd>
+      </dl>
+    </details>`
+  const check = body().querySelector<HTMLButtonElement>('[data-act="check-update"]')!
+  const status = body().querySelector<HTMLElement>('.about-update')!
+  check.addEventListener('click', async () => {
+    check.disabled = true
+    status.textContent = 'Checking GitHub for updates…'
+    try {
+      const current = native ?? a.version
+      const { latest, newer, mac } = await post<{ latest: string; newer: boolean; mac: boolean }>('/api/check-update', { current })
+      if (!newer) {
+        status.textContent = latest === current ? 'Flechita is up to date.' : `This version is ahead of the latest release (${latest}).`
+        return
+      }
+      status.textContent = `Flechita ${latest} is available. `
+      const link = document.createElement('a')
+      const dmg = client === 'Mac app' && a.arch === 'arm64' && mac
+      link.href = 'https://github.com/ferkanzai/flechita/releases' + (dmg ? `/download/v${latest}/Flechita-macos-arm64.dmg` : '')
+      link.textContent = dmg ? 'Download for Mac ↗' : 'View releases ↗'
+      link.target = '_blank'
+      link.rel = 'noopener noreferrer'
+      status.append(link)
+    } catch {
+      status.textContent = 'Could not reach GitHub. Try again later or open Release notes.'
+    } finally {
+      check.disabled = false
+    }
+  })
+  body().querySelector('[data-act="copy-version"]')!.addEventListener('click', () =>
+    navigator.clipboard.writeText(info).then(
+      () => toast('Version info copied'),
+      () => toast('Could not copy')
+    )
+  )
   body()
     .querySelector<HTMLInputElement>('[data-act="background"]')
     ?.addEventListener('change', (e) => void setBackground((e.target as HTMLInputElement).checked))

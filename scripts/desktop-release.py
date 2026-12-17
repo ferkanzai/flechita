@@ -108,7 +108,8 @@ def windows(runtime):
                         out.write(path, 'licenses/' + path.relative_to(cache).as_posix())
     output = work / 'publish'
     run('dotnet', 'publish', project, '-c', 'Release', '-r', 'win-x64', '--self-contained',
-        '-p:PortableFlechita=true', '-o', output)
+        '-p:PortableFlechita=true', '-p:Version=' + json.loads((root / 'package.json').read_text())['version'],
+        '-o', output)
     dest = release / 'Flechita-windows-x64.exe'
     shutil.copyfile(output / 'Flechita.exe', dest)
     return dest
