@@ -156,8 +156,9 @@ Changes survive reopening. [Existing designs and profiles](docs/reference.md#upg
 Choose **Done** to explore the canvas. The [build guide](docs/build.md) covers the offline
 HTML file, a local desktop build without installation and standalone Mac and Windows clients.
 
-**Using npm?** [Project-local installation is planned](ROADMAP.md#project-local-npm-package).
-For now, use the Bun checkout above.
+**Using npm?** [A project-local package is our next priority](ROADMAP.md#project-local-npm-package).
+The prototype works in a standalone app and an npm workspace on macOS. Until we
+publish it, [run Flechita from a neighboring checkout](docs/prompts.md#create-the-folder-yourself).
 
 Read the [file format](docs/reference.md#document-format) or the [guide agents receive](GUIDE.md).
 Only open designs you trust. Screens can load external assets, and the local server has no

@@ -45,8 +45,9 @@ bun install --frozen-lockfile
 
 The install downloads Chromium for screenshots. If install scripts were disabled,
 run `bunx playwright-core install chromium-headless-shell` after the frozen install.
-Use Bun to build this repository. A [project-local npm package](../ROADMAP.md#project-local-npm-package)
-is planned. The source checkout works today without a global CLI.
+Use Bun to build this repository. The [project-local npm package](../ROADMAP.md#project-local-npm-package)
+is still a prototype. To work in another app today, [run the CLI from this checkout](prompts.md#create-the-folder-yourself)
+without installing it globally.
 
 ## Run the sample
 
