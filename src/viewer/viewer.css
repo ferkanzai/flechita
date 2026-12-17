@@ -1913,8 +1913,13 @@ td .agent-mark,
   letter-spacing: -0.035em;
 }
 
-.about-head .btn {
+.about-check {
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+  max-width: 190px;
   margin-left: auto;
+  text-align: right;
 }
 
 .about-head .btn:disabled {
@@ -1928,7 +1933,8 @@ td .agent-mark,
 
 .about-update {
   color: var(--ink-2);
-  margin: 0 0 16px;
+  margin: 0;
+  font-size: 12px;
 }
 
 .update-preferences {

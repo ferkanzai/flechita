@@ -807,10 +807,12 @@ function renderAbout(a: About) {
         <h1>Flechita</h1>
         <p class="lede">${native ? 'Version' : 'Server version'} ${escapeHtml(native ?? a.version)} · ${client}</p>
       </div>
-      <button class="btn" data-act="check-update">Check for updates</button>
+      <div class="about-check">
+        <button class="btn" data-act="check-update">Check for updates</button>
+        <p class="about-update" role="status"></p>
+      </div>
     </header>
     ${native && native !== a.version ? '<p class="about-warning">The app and local server are running different versions. Quit and reopen Flechita to reconnect.</p>' : ''}
-    <p class="about-update" role="status"></p>
     ${updater ? `<div class="update-preferences">
       <label><input type="checkbox" data-act="auto-check" disabled>Automatically check for updates</label>
       <label><input type="checkbox" data-act="auto-install" disabled>Install updates automatically</label>
