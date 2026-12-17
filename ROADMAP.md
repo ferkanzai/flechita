@@ -76,8 +76,18 @@ or an install policy your team needs to support, especially on Windows.
 | Priority | What done looks like | How to help |
 | --- | --- | --- |
 | [Signed desktop installers](docs/signing.md) | Notarized Apple silicon and Intel apps plus a signed x64 Windows build, each with a checksum and a tested upgrade path. | Report clean-install experiences, especially after moving or replacing the app. |
+| [Choose which MCP tools to enable](#choose-which-mcp-tools-to-enable) | Turn individual tools on or off in **Settings → Agents** while keeping the agent connected. | Tell us which tools you’d keep for a design review. |
 | Easier flow review | The canvas shows where each option leads, flags a missing destination and lets a reviewer jump there. | Share a small example where a branch or dead end was hard to follow. |
 | Review on small screens | Keyboard, touch and screen-reader users can find the next action, go back and compare an edit without losing their place. | Try the same sample on a phone and laptop. Report the first difference that gets in the way. |
+
+### Choose which MCP tools to enable
+
+For example, a reviewer could keep `get_selection` and `compare_screen` available
+while disabling `update_screen` and `delete_screen`.
+
+- [ ] Show each [MCP tool](docs/reference.md#agent-tools) with a short description and a toggle.
+- [ ] Keep all tools enabled by default, remember choices across restarts and offer **Restore defaults**.
+- [ ] Remove disabled tools from the list agents see. Reject calls to them even if an agent cached an earlier list.
 
 ## After that
 
