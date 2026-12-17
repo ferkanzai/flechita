@@ -782,7 +782,13 @@ function renderShortcuts() {
 
 function renderAbout(a: About) {
   const command = [a.command.command, ...a.command.args].join(' ')
-  const host = window as Window & { flechitaAppVersion?: string; webkit?: { messageHandlers?: { flechita?: unknown } }; chrome?: { webview?: unknown } }
+  type UpdatePreferences = { checks: boolean; install: boolean; allowed: boolean }
+  const host = window as Window & {
+    flechitaAppVersion?: string
+    webkit?: { messageHandlers?: { flechita?: unknown; flechitaUpdates?: { postMessage(action: string): Promise<UpdatePreferences> } } }
+    chrome?: { webview?: unknown }
+  }
+  const updater = host.webkit?.messageHandlers?.flechitaUpdates
   const client = host.webkit?.messageHandlers?.flechita ? 'Mac app' : host.chrome?.webview ? 'Windows app' : 'Browser'
   const native = host.flechitaAppVersion
   const system = ({ darwin: 'macOS', win32: 'Windows', linux: 'Linux' } as Record<string, string>)[a.platform] ?? a.platform
@@ -805,6 +811,10 @@ function renderAbout(a: About) {
     </header>
     ${native && native !== a.version ? '<p class="about-warning">The app and local server are running different versions. Quit and reopen Flechita to reconnect.</p>' : ''}
     <p class="about-update" role="status"></p>
+    ${updater ? `<div class="update-preferences">
+      <label><input type="checkbox" data-act="auto-check" disabled>Automatically check for updates</label>
+      <label><input type="checkbox" data-act="auto-install" disabled>Install updates automatically</label>
+    </div>` : ''}
     <div class="about-links">
       <button class="link" data-act="copy-version">Copy version info</button>
       <a href="https://github.com/ferkanzai/flechita/releases" target="_blank" rel="noopener noreferrer">Release notes ↗</a>
@@ -832,7 +842,32 @@ function renderAbout(a: About) {
     </details>`
   const check = body().querySelector<HTMLButtonElement>('[data-act="check-update"]')!
   const status = body().querySelector<HTMLElement>('.about-update')!
+  if (updater) {
+    const checks = body().querySelector<HTMLInputElement>('[data-act="auto-check"]')!
+    const install = body().querySelector<HTMLInputElement>('[data-act="auto-install"]')!
+    const sync = async (action: string) => {
+      checks.disabled = install.disabled = true
+      try {
+        const prefs = await updater.postMessage(action)
+        checks.checked = prefs.checks
+        install.checked = prefs.checks && prefs.install
+        install.disabled = !prefs.checks || !prefs.allowed
+        checks.disabled = false
+        status.textContent = ''
+      } catch {
+        status.textContent = 'Could not load update preferences. Reopen About to try again.'
+      }
+    }
+    checks.onchange = () => void sync(checks.checked ? 'enableChecks' : 'disableChecks')
+    install.onchange = () => void sync(install.checked ? 'enableInstall' : 'disableInstall')
+    void sync('get')
+  }
   check.addEventListener('click', async () => {
+    if (updater) {
+      try { await updater.postMessage('check') }
+      catch { status.textContent = 'Could not open the updater. Try again later.' }
+      return
+    }
     check.disabled = true
     status.textContent = 'Checking GitHub for updates…'
     try {

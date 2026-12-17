@@ -115,8 +115,8 @@ def windows(runtime):
     return dest
 
 
-def macos(runtime, arch):
-    run('bun', 'scripts/build-app.ts', '--portable', f'--arch={arch}')
+def macos(runtime, arch, sparkle):
+    run('bun', 'scripts/build-app.ts', '--portable', f'--arch={arch}', *(['--sparkle'] if sparkle else []))
     app = root / f'build/macos-{arch}/Flechita.app'
     runtime.rename(app / 'Contents/Resources/runtime')
     run('codesign', '--force', '--sign', '-', app)
@@ -130,9 +130,12 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('platform', choices=['macos', 'windows'])
     parser.add_argument('--arch', choices=['arm64', 'x64'], help='Target architecture (defaults to this Mac, x64 on Windows)')
+    parser.add_argument('--sparkle', action='store_true', help='Embed the Mac updater for Developer ID distribution')
     args = parser.parse_args()
     mac = args.platform == 'macos'
     arch = args.arch or ('arm64' if mac and machine() == 'arm64' else 'x64')
+    if args.sparkle and (not mac or arch != 'arm64'):
+        parser.error('Sparkle requires macos arm64')
     if not mac and arch != 'x64':
         parser.error('The standalone Windows build targets x64.')
     if mac and sys.platform != 'darwin':
@@ -143,7 +146,7 @@ if __name__ == '__main__':
         runtime = Path(staging) / 'runtime'
         runtime.mkdir()
         prepare(runtime, mac, arch)
-        artifact = macos(runtime, arch) if mac else windows(runtime)
+        artifact = macos(runtime, arch, args.sparkle) if mac else windows(runtime)
     checksum = f'{sha256(artifact)}  {artifact.name}\n'
     (release / (artifact.name + '.sha256')).write_bytes(checksum.encode('ascii'))
     print(checksum, end='')

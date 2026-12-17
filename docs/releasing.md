@@ -183,3 +183,31 @@ files, high-resolution masters, audio stems and draft launch notes outside Git.
   and **Get Flechita** both link to the repository. Verify that the header, download
   section and footer all serve the tested DMG without a GitHub login. Download both
   assets from the latest release and run `shasum -a 256 -c Flechita-macos-arm64.dmg.sha256`.
+
+## Mac in-app updates
+
+The Apple silicon distribution build uses [Sparkle](https://sparkle-project.org/).
+Checkout builds, CI previews and the browser keep the GitHub release links.
+Users of 0.1.2 and earlier must install a build with Sparkle once before they can
+update in the app. In a distribution build, open **Settings → About**. Automatic checks are on by default. Installation
+is opt-in. Turning off checks also turns off automatic installation. You can
+always use **Check for updates** manually.
+
+1. On the release Mac, use Sparkle 2.11.0’s `generate_keys --account dev.flechita.app`
+   **once** for the first release. Back up this key securely outside the checkout.
+   Keep the same Keychain account for every release. Compare the public key with
+   the previous release’s `SUPublicEDKey` before signing.
+2. Run `python3 scripts/desktop-release.py macos --arch arm64 --sparkle`.
+   The build verifies the pinned SDK archive and embeds the public key from `scripts/sparkle.ts`.
+   Keep the framework’s relative symlinks intact. Sign both XPC services, Autoupdate,
+   Updater.app and Sparkle.framework from the inside out before signing Flechita.
+   Preserve the Downloader service’s sandbox entitlements. Follow the
+   [signing checks](signing.md) and staple the finished DMG.
+3. Put the final stapled file in a release directory as `Flechita-macos-arm64.dmg`.
+   Run `bun scripts/appcast.ts <release-directory> <path-to-signed-Flechita.app>`.
+   This signs the DMG bytes and the feed separately. Recreate both signatures
+   if the DMG changes. Do not edit the signed XML.
+4. Upload `appcast.xml`, the DMG and its checksum together to the matching
+   stable GitHub release. Check the latest release’s feed URL and exercise
+   **Settings → About → Check for updates** from a previous updater-enabled build.
+   Verify the installed version after relaunch.

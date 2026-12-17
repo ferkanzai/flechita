@@ -1931,6 +1931,19 @@ td .agent-mark,
   margin: 0 0 16px;
 }
 
+.update-preferences {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0;
+}
+.update-preferences label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: fit-content;
+}
+.update-preferences input { margin: 0; accent-color: auto }
+.update-preferences label:has(:disabled) { opacity: .5 }
 .about-links {
   display: flex;
   flex-wrap: wrap;

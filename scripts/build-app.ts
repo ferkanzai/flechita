@@ -6,6 +6,7 @@
 import { $ } from 'bun'
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { prepareSparkle, sparkleKey } from './sparkle'
 import { renderIcons } from './build-icons'
 
 const ROOT = join(import.meta.dir, '..')
@@ -31,7 +32,15 @@ mkdirSync(join(CONTENTS, 'Resources'), { recursive: true })
 
 console.log('Compiling…')
 const arch = targetArch === 'arm64' ? 'arm64' : 'x86_64'
-await $`swiftc -O -swift-version 5 -target ${arch}-apple-macos13.0 -framework Cocoa -framework WebKit ${join(ROOT, 'macos', 'Flechita.swift')} -o ${join(CONTENTS, 'MacOS', 'Flechita')}`
+const updates = process.argv.includes('--sparkle')
+if (updates && (!portable || arch !== 'arm64')) throw new Error('Sparkle requires a standalone Apple silicon build')
+const sdk = updates ? await prepareSparkle() : undefined
+const flags = sdk ? ['-D', 'FLECHITA_SPARKLE', '-F', sdk, '-framework', 'Sparkle', '-Xlinker', '-rpath', '-Xlinker', '@executable_path/../Frameworks'] : []
+if (sdk) {
+  await $`ditto ${sdk}/Sparkle.framework ${CONTENTS}/Frameworks/Sparkle.framework`
+  await $`cp ${sdk}/LICENSE ${CONTENTS}/Resources/Sparkle-LICENSE.txt`
+}
+await $`swiftc ${flags} -O -swift-version 5 -target ${arch}-apple-macos13.0 -framework Cocoa -framework WebKit ${join(ROOT, 'macos', 'Flechita.swift')} -o ${join(CONTENTS, 'MacOS', 'Flechita')}`
 
 console.log('Drawing the icon…')
 await icon(join(CONTENTS, 'Resources', 'Flechita.icns'))
@@ -43,6 +52,14 @@ writeFileSync(
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+  ${sdk ? `<key>SUFeedURL</key><string>https://github.com/ferkanzai/flechita/releases/latest/download/appcast.xml</string>
+  <key>SUPublicEDKey</key><string>${sparkleKey}</string>
+  <key>SURequireSignedFeed</key><true/>
+  <key>SURequireFeedBundleIdentifier</key><true/>
+  <key>SUSignedFeedFailureExpirationInterval</key><integer>0</integer>
+  <key>SUVerifyUpdateBeforeExtraction</key><true/>
+  <key>SUEnableAutomaticChecks</key><true/>
+  <key>SUAutomaticallyUpdate</key><false/>` : ''}
   <key>CFBundleName</key><string>Flechita</string>
   <key>CFBundleDisplayName</key><string>Flechita</string>
   <key>CFBundleIdentifier</key><string>dev.flechita.app</string>

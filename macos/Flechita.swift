@@ -3,6 +3,9 @@
 import Cocoa
 import UniformTypeIdentifiers
 import WebKit
+#if FLECHITA_SPARKLE
+import Sparkle
+#endif
 
 let info = Bundle.main.infoDictionary ?? [:]
 let environment = ProcessInfo.processInfo.environment
@@ -29,10 +32,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
   var webView: WKWebView!
   var titleObservation: NSKeyValueObservation?
   var connected = false
+  #if FLECHITA_SPARKLE
+  var updater: SPUStandardUpdaterController?
+  #endif
   /** Documents asked for before the viewer was ready (a double-click that launched the app). */
   var pendingOpens: [URL] = []
 
   func applicationDidFinishLaunching(_ notification: Notification) {
+    #if FLECHITA_SPARKLE
+    if !smoke {
+      updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+    }
+    #endif
     buildMenu()
     buildWindow()
     showMessage("Starting Flechita…")
@@ -58,6 +69,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
       let script = "window.flechitaAppVersion = \(String(decoding: data, as: UTF8.self))"
       config.userContentController.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
     }
+    #if FLECHITA_SPARKLE
+    if updater != nil {
+      config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "flechitaUpdates")
+    }
+    #endif
     config.websiteDataStore = .default()
     webView = WKWebView(frame: .zero, configuration: config)
     webView.navigationDelegate = self
@@ -337,6 +353,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     let app = NSMenu()
     app.addItem(withTitle: "About Flechita", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
     app.addItem(.separator())
+    #if FLECHITA_SPARKLE
+    if let updater {
+      app.addItem(withTitle: "Check for Updates…", action: #selector(SPUStandardUpdaterController.checkForUpdates(_:)), keyEquivalent: "").target = updater
+    }
+    #endif
     app.addItem(withTitle: "Settings…", action: #selector(openSettings(_:)), keyEquivalent: ",")
     app.addItem(.separator())
     app.addItem(withTitle: "Hide Flechita", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
@@ -385,6 +406,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     NSApp.mainMenu = main
   }
 }
+
+#if FLECHITA_SPARKLE
+extension AppDelegate: WKScriptMessageHandlerWithReply {
+  func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
+                             replyHandler: @escaping (Any?, String?) -> Void) {
+    // The viewer may change preferences or open Sparkle. URLs and paths stay native.
+    guard message.frameInfo.isMainFrame, let url = message.frameInfo.request.url,
+          url.scheme == serverURL.scheme, url.host == serverURL.host, url.port == serverURL.port,
+          url.path == "/", let updater, let action = message.body as? String else {
+      replyHandler(nil, "Unavailable")
+      return
+    }
+    let engine = updater.updater
+    switch action {
+    case "get": break
+    case "check": updater.checkForUpdates(nil)
+    case "enableChecks": engine.automaticallyChecksForUpdates = true
+    case "disableChecks":
+      engine.automaticallyDownloadsUpdates = false
+      engine.automaticallyChecksForUpdates = false
+    case "enableInstall" where engine.automaticallyChecksForUpdates && engine.allowsAutomaticUpdates:
+      engine.automaticallyDownloadsUpdates = true
+    case "disableInstall": engine.automaticallyDownloadsUpdates = false
+    default:
+      replyHandler(nil, "Invalid update preference")
+      return
+    }
+    replyHandler(["checks": engine.automaticallyChecksForUpdates,
+                  "install": engine.automaticallyDownloadsUpdates,
+                  "allowed": engine.allowsAutomaticUpdates], nil)
+  }
+}
+#endif
 
 extension NSMenu {
   func addItem(submenu: NSMenu, title: String) {

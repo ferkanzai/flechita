@@ -128,6 +128,31 @@ try {
   assert(await settings.locator('.settings-body').evaluate(el => el.scrollWidth === el.clientWidth))
   await settings.locator('[data-act="copy-command"]').click()
   assert.equal(await settings.locator('body').getAttribute('data-copied'), [about.command.command, ...about.command.args].join(' '))
+  await settings.locator('.settings-close').click()
+  await settings.evaluate(() => {
+    let checks = true, install = false
+    const flechitaUpdates = { async postMessage(action: string) {
+      if (action === 'enableInstall') install = true
+      if (action === 'disableChecks') checks = install = false
+      if (action === 'enableChecks') checks = true
+      document.body.dataset.nativeUpdate = action
+      return { checks, install, allowed: true }
+    } }
+    Object.assign(window, { webkit: { messageHandlers: { flechita: {}, flechitaUpdates } } })
+  })
+  await openAbout()
+  const checkCount = checks.length
+  const autoCheck = settings.getByLabel('Automatically check for updates')
+  const autoInstall = settings.getByLabel('Install updates automatically')
+  assert(await autoCheck.isChecked() && !(await autoInstall.isChecked()))
+  await autoInstall.check()
+  await autoCheck.uncheck()
+  assert(await autoInstall.isDisabled() && !(await autoInstall.isChecked()))
+  await check.click()
+  assert.equal(await settings.locator('body').getAttribute('data-native-update'), 'check')
+  assert.equal(checks.length, checkCount)
+  await autoCheck.check()
+  assert(await autoInstall.isEnabled() && !(await autoInstall.isChecked()))
   await settings.close()
   console.log('Verified release and server versions, mismatched desktop app, and path-free diagnostics.')
 
