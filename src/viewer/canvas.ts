@@ -262,6 +262,9 @@ function setMode(card: Card, mode: Mode) {
   iframe.style.width = `${card.w}px`
   iframe.style.height = `${card.h}px`
   iframe.onload = () => {
+    // Wheel events targeted at a live preview stay in its document. Keep
+    // them on the canvas too, without intercepting scroll in Play mode.
+    iframe.contentDocument?.addEventListener('wheel', (e) => wheel(e, iframe), { capture: true, passive: false })
     card.el.classList.remove('placeholder')
     setTimeout(() => card.mode === 'live' && dropThumb(card), 200)
     if (pendingPick?.file === card.s.file) {
@@ -594,6 +597,21 @@ export function setSpace(down: boolean) {
   canvas.classList.toggle('space', down)
 }
 
+function wheel(e: WheelEvent, frame?: HTMLIFrameElement) {
+  e.preventDefault()
+  const rect = canvas.getBoundingClientRect()
+  const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? rect.height : 1
+  if (e.ctrlKey || e.metaKey) {
+    const bounds = frame?.getBoundingClientRect()
+    const x = bounds ? bounds.left + e.clientX * view.z : e.clientX
+    const y = bounds ? bounds.top + e.clientY * view.z : e.clientY
+    zoomAt(Math.exp(-e.deltaY * unit * 0.0095), x - rect.left, y - rect.top)
+  } else {
+    view = { ...view, x: view.x - e.deltaX * unit, y: view.y - e.deltaY * unit }
+    applyView()
+  }
+}
+
 function bindPointer() {
   let drag:
     | { kind: 'pending' | 'pan' | 'move'; startX: number; startY: number; viewX: number; viewY: number; card?: Card; cardX?: number; cardY?: number; onLabel: boolean; onId: boolean }
@@ -681,20 +699,7 @@ function bindPointer() {
     else fitAll()
   })
 
-  canvas.addEventListener(
-    'wheel',
-    (e) => {
-      e.preventDefault()
-      const rect = canvas.getBoundingClientRect()
-      const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? rect.height : 1
-      if (e.ctrlKey || e.metaKey) zoomAt(Math.exp(-e.deltaY * unit * 0.0095), e.clientX - rect.left, e.clientY - rect.top)
-      else {
-        view = { ...view, x: view.x - e.deltaX * unit, y: view.y - e.deltaY * unit }
-        applyView()
-      }
-    },
-    { passive: false }
-  )
+  canvas.addEventListener('wheel', (e) => wheel(e), { passive: false })
 
   // WebKit (Safari, the app) reports trackpad pinches as gesture events.
   let gestureScale = 1

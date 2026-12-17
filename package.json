@@ -1,6 +1,6 @@
 {
   "name": "flechita",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Point at a button. Your agent knows which one. Review HTML prototypes, try clickable flows and compare designs across Git worktrees with Flechita and MCP.",
   "author": "Fernando Carmona (https://github.com/ferkanzai)",
   "repository": "github:ferkanzai/flechita",

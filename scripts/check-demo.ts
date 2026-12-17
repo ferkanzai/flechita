@@ -108,6 +108,22 @@ try {
   assert.match(before, /\(id ntd402\)/)
   assert.match(before, /Element: <button> id share-note/)
   assert.match(before, /data-goto="shr402"/)
+  // Start over a live screen, then force a gesture into its child document
+  // to exercise WebKit's alternate wheel target on every test engine.
+  const liveFrame = card.locator('iframe')
+  const pan = async (dx: number, dy: number) => {
+    const current = (await card.boundingBox())!
+    await page.mouse.move(current.x + current.width / 2, current.y + current.height / 2)
+    await page.mouse.wheel(dx, dy)
+    await page.waitForFunction(({ x, y }) => {
+      const rect = document.querySelector('.card.selected')!.getBoundingClientRect()
+      return Math.abs(rect.x - x) < 1 && Math.abs(rect.y - y) < 1
+    }, { x: current.x - dx, y: current.y - dy }, { timeout: 2500 })
+  }
+  await pan(13, 27)
+  await liveFrame.evaluate((el) => { el.style.pointerEvents = 'auto'; el.style.zIndex = '1' })
+  await pan(-13, -27)
+  await liveFrame.evaluate((el) => { el.style.removeProperty('pointer-events'); el.style.removeProperty('z-index') })
   await page.mouse.move(0, 0)
   await picture(page, 'canvas')
   const source = await Bun.file(join(dir, 'screens/app/note-detail-402.html')).text()

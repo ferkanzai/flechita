@@ -1,6 +1,6 @@
 /** Talking to the Flechita server from the CLI and the MCP server: start it when it is not running. */
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, openSync } from 'node:fs'
+import { closeSync, existsSync, mkdirSync, openSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { codeVersion, DEFAULT_PORT, SERVER_ID, FLECHITA_HOME } from './project'
@@ -99,16 +99,28 @@ async function startServerIfNeeded(): Promise<string> {
   if (running?.app === SERVER_ID && running.pid) await stopServer(running.pid)
   mkdirSync(FLECHITA_HOME, { recursive: true })
   const log = openSync(join(FLECHITA_HOME, 'server.log'), 'a')
-  const child = spawn(process.execPath, [join(import.meta.dir, 'cli.ts'), 'serve'], {
-    windowsHide: true,
-    detached: true,
-    stdio: ['ignore', log, log],
-    env: process.env
-  })
-  child.unref()
-  for (let i = 0; i < 50; i++) {
-    await Bun.sleep(150)
-    if (await healthy(version)) return ORIGIN
+  function launch() {
+    const child = spawn(process.execPath, [join(import.meta.dir, 'cli.ts'), 'serve'], {
+      windowsHide: true,
+      detached: true,
+      stdio: ['ignore', log, log],
+      env: process.env
+    })
+    child.unref()
+    return child
+  }
+  try {
+    let child = launch()
+    for (let i = 0; i < 50; i++) {
+      await Bun.sleep(150)
+      const now = await health()
+      if (now?.app === SERVER_ID && now.version === version) return ORIGIN
+      // The previous process can still own the port while shutting down. Retry
+      // only a failed launch, never a slow start or a responding listener.
+      if (!now && child.exitCode !== null && [2, 8, 20, 36].includes(i)) child = launch()
+    }
+  } finally {
+    closeSync(log)
   }
   throw new Error(`The Flechita server did not start; see ${join(FLECHITA_HOME, 'server.log')}`)
 }

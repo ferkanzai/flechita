@@ -11,6 +11,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.request
 
 release = Path(__file__).resolve().parents[1] / 'build/release'
@@ -78,10 +79,30 @@ def check(folder, arch):
     pid = None
     try:
         # --smoke exits only when the embedded web view has loaded the viewer.
-        subprocess.run([exe, '--smoke'], cwd=folder, env=env, check=True, timeout=150)
+        if mac:
+            # Simulate the outgoing server holding the port through the first bind.
+            with socket.socket() as outgoing:
+                outgoing.bind(('127.0.0.1', int(port)))
+                with subprocess.Popen([exe, '--smoke'], cwd=folder, env=env) as launch:
+                    try:
+                        log = home / 'server.log'
+                        deadline = time.monotonic() + 30
+                        while not (log.exists() and 'could not listen' in log.read_text(errors='replace')):
+                            assert launch.poll() is None and time.monotonic() < deadline, 'Expected a bind conflict'
+                            time.sleep(0.025)
+                        outgoing.close()
+                        assert launch.wait(timeout=150) == 0, 'Failed to recover after the port was released'
+                    finally:
+                        if launch.poll() is None:
+                            launch.kill()
+        else:
+            subprocess.run([exe, '--smoke'], cwd=folder, env=env, check=True, timeout=150)
         health = api('health')
         assert health['app'] == 'flechita'
         pid = health['pid']
+        if mac:
+            subprocess.run([exe, '--smoke'], cwd=folder, env=env, check=True, timeout=150)
+            assert api('health')['pid'] == pid, 'Relaunch replaced the healthy server'
         assert api('projects') == []
         sample = api('sample', b'{}')
         assert sample['name'] == 'Field notes' and sample['screenCount'] == 6

@@ -52,6 +52,14 @@
   background: transparent;
 }
 
+/* Give WebKit a parent-document hit target above the live frame when a
+   trackpad gesture begins. The label is outside these bounds. */
+.card:has(> iframe)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
 .card > img {
   width: 100%;
   height: auto;
