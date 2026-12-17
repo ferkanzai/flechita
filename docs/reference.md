@@ -4,8 +4,9 @@
 
 ## Install and update
 
-Choose the release package for your machine or [run the source checkout](../README.md#run-from-source).
-Use a stable location for the app. Your agent needs to find the program again at the same path.
+[Run from source](../README.md#run-from-source) or [build the desktop app](build.md#build-a-local-desktop-app).
+Keep the checkout in place so the app and your agent can find it. The packaging notes
+below apply if you [build a standalone client](build.md#package-a-standalone-client).
 
 ### macOS
 
@@ -26,8 +27,7 @@ under `%LOCALAPPDATA%\Flechita\runtime` on first launch. Keep the executable in 
 preview is unsigned. Verify its checksum when provided or build from source.
 
 **Ctrl+O** opens a document or repository folder. **Ctrl+I** imports a `.pen` file.
-**F11** toggles full screen. In the older [Windows preview](https://github.com/ferkanzai/flechita/releases/tag/windows-preview-2),
-open [the sample folder](../examples/sample.flechita) from a checkout manually.
+**F11** toggles full screen. Choose **Play sample** on the home screen to try Field notes.
 
 ### From a checkout
 

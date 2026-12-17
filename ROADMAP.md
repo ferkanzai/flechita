@@ -18,7 +18,8 @@ The order below is a proposal. Dates depend on testing and contributor interest.
 - [x] Select an element, copy its reference and compare sample worktrees [online](https://flechita.dev/demo/) or in [one offline HTML file](docs/index.html?raw=true).
 - [x] [Design flechita.dev in Flechita](docs/site.md#design-in-flechita) and build the site from the same HTML.
 
-The [release list](https://github.com/ferkanzai/flechita/releases) shows which builds are already packaged for download.
+You can [build the macOS and Windows clients](docs/build.md#build-a-local-desktop-app) today.
+Signed downloads are on the roadmap below.
 
 ## Next
 

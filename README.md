@@ -125,13 +125,14 @@ to see your own edits beside the agent’s. **Open** gives that branch its own t
 
 ## Get Flechita
 
-The desktop clients are in preview. Check [Releases](https://github.com/ferkanzai/flechita/releases)
-for available downloads. To try the latest code before a package is published, [run from source](#run-from-source).
+To explore the sample, [open the demo](https://flechita.dev/demo/). To work on your own
+designs, [run from source](#run-from-source) or [build a desktop app](docs/build.md#build-a-local-desktop-app).
+There are no public desktop downloads yet.
 
 | Platform | How to start |
 | --- | --- |
-| macOS 13+ | Choose `Flechita-macos-arm64.zip` for Apple silicon or `Flechita-macos-x64.zip` for Intel. Unzip and move **Flechita.app** to Applications. Source builds require Xcode Command Line Tools. |
-| Windows 11, x64 | Open `Flechita-windows-x64.exe` from a stable folder. Requires WebView2. The [earlier Windows preview](https://github.com/ferkanzai/flechita/releases/tag/windows-preview-2) predates **Play sample**. |
+| macOS 13+, Apple silicon or Intel | Install Xcode Command Line Tools, [build locally](docs/build.md#build-a-local-desktop-app) and open `build/Flechita.app`. |
+| Windows 11, x64 | Install the .NET 10 SDK and WebView2 Runtime, [build locally](docs/build.md#build-a-local-desktop-app) and open `build/windows/Flechita.exe`. Keep the folder together. |
 | Browser | Run the source steps below. Linux desktop packages and native mobile apps are [on the roadmap](ROADMAP.md). A [phone web viewer](docs/reference.md#review-on-a-phone) is available today. |
 
 Preview builds use an ad hoc signature on macOS and are unsigned on Windows. The Mac builds
@@ -156,7 +157,7 @@ Choose **Done** to explore the canvas. The [build guide](docs/build.md) covers t
 HTML file, a local desktop build without installation and standalone Mac and Windows clients.
 
 **Using npm?** [Project-local installation is planned](ROADMAP.md#project-local-npm-package).
-For now, use a desktop preview or a Bun checkout.
+For now, use the Bun checkout above.
 
 Read the [file format](docs/reference.md#document-format) or the [guide agents receive](GUIDE.md).
 Only open designs you trust. Screens can load external assets, and the local server has no
