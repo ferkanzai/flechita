@@ -4,6 +4,16 @@ Use [the build guide](docs/build.md) for prerequisites, output paths and native 
 Use [the contributor guide](CONTRIBUTING.md) for the code map and development workflow.
 For designing an app with Flechita, read [the design guide](GUIDE.md).
 
+## Branches and releases
+
+- Keep `main` at the latest stable release. Use `next` for routine features, fixes and polish.
+- Review `next` weekly. Batch small changes until there's enough user-facing value to
+  justify a release. Consider a monthly cadence as Flechita matures.
+- When a release is requested, verify the batch, merge it into `main` and follow
+  [the release guide](docs/releasing.md). A push to `next` alone doesn't trigger a release.
+- For a critical bug, prepare a hotfix from `main` immediately and merge the fix
+  back into `next` after release.
+
 ## Build and verify this checkout
 
 Work from the repository root with Bun 1.4 or newer. CI uses 1.4.4.
