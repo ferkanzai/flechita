@@ -37,6 +37,7 @@ test('the public upload contains the demo and films without requiring repository
     expect(home).toMatch(/<a [^>]*data-id="site-github"[^>]*href="https:\/\/github\.com\/ferkanzai\/flechita"[^>]*>GitHub /)
     expect(home).toContain('Works with any coding agent that supports MCP.')
     expect(home).toContain('data-id="site-pronunciation"')
+    expect(home).toMatch(/little arrow[^<]+fleh-CHEE-tah[^<]+cheetah in the demo/)
     expect(read('demo/index.html')).toContain('data-id="demo-changes-tab"')
     expect(read('index.html')).not.toContain('private repository')
     expect(read('index.html')).not.toContain('#lock')
@@ -56,14 +57,59 @@ test('the public upload contains the demo and films without requiring repository
     buildSite(dir, { repository })
     for (const file of ['index.html', 'demo/index.html']) {
       expect(read(file)).toContain('href="' + repository + '"')
+      expect(read(file)).not.toContain('rel="canonical"')
+      expect(read(file)).not.toContain('property="og:url"')
+      expect(read(file)).not.toContain('name="twitter:image"')
     }
     expect(read('index.html').split('href="' + repository + '"')).toHaveLength(3)
     expect(read('index.html')).toContain('data-id="site-author" href="https://fercarmona.dev/"')
-    expect(read('index.html')).not.toContain('rel="canonical"')
     for (const bad of ['http://example.org', 'https://name@example.org', origin + '/other', origin + '?x=y']) {
       expect(() => buildSite(dir, { origin: bad })).toThrow()
     }
     expect(() => buildSite(dir, { repository: 'https://example.org/fake/repo' })).toThrow()
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 3 })
+  }
+})
+
+test('home and demo have distinct static share cards and accurate image dimensions', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'flechita-share-'))
+  const origin = 'https://example.org'
+  try {
+    buildSite(dir, { origin })
+    const png = readFileSync(join(dir, 'social.png'))
+    const descriptions = new Set<string>()
+    for (const path of ['/', '/demo/']) {
+      const html = readFileSync(join(dir, path, 'index.html'), 'utf8')
+      const head = html.split('</head>', 1)[0]!
+      const meta: Record<string, string> = {}
+      new HTMLRewriter().on('meta', {
+        element(el) {
+          const key = el.getAttribute('property') ?? el.getAttribute('name')
+          if (!key || !/^(og|twitter):/.test(key)) return
+          expect(meta[key]).toBeUndefined()
+          meta[key] = el.getAttribute('content')!
+        }
+      }).transform(head)
+      expect(head).toContain(`<link rel="canonical" href="${origin}${path}">`)
+      expect(meta['og:url']).toBe(origin + path)
+      expect(meta['og:site_name']).toBe('Flechita')
+      expect(meta['og:type']).toBe('website')
+      expect(meta['og:title']).toContain(path === '/' ? 'Point at a button' : 'Interactive demo')
+      expect(meta['og:description']).toBeTruthy()
+      descriptions.add(meta['og:description']!)
+      expect(meta['og:image']).toBe(origin + '/social.png')
+      expect(meta['og:image:type']).toBe('image/png')
+      // The PNG's IHDR chunk stores width and height in big-endian order.
+      expect(meta['og:image:width']).toBe(String(png.readUInt32BE(16)))
+      expect(meta['og:image:height']).toBe(String(png.readUInt32BE(20)))
+      expect(meta['og:image:alt']).toBeTruthy()
+      expect(meta['twitter:card']).toBe('summary_large_image')
+      for (const key of ['title', 'description', 'image', 'image:alt']) {
+        expect(meta['twitter:' + key]).toBe(meta['og:' + key])
+      }
+    }
+    expect(descriptions.size).toBe(2)
   } finally {
     rmSync(dir, { recursive: true, force: true, maxRetries: 3 })
   }

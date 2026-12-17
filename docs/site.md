@@ -97,7 +97,11 @@ To override both repository buttons and add a repository link in the demo, set
 when building. Verify the links as a signed-out visitor before sharing.
 
 `FLECHITA_SITE_URL` sets the HTTPS origin used for canonical and social links.
-The default is `https://flechita.dev`. For a fork, also replace the domain and
+The default is `https://flechita.dev`. The site build gives `/` and `/demo/` their
+own titles, descriptions and canonical URLs for Open Graph and X cards. Both use
+[the same 1280 × 640 image](../site/social.png). The standalone demo stays offline.
+
+For a fork, also replace the domain and
 Worker name in [the deployment config](../site/wrangler.jsonc) before deploying.
 Changing the metadata alone does not change the deployment target.
 

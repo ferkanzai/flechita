@@ -61,6 +61,32 @@ function landing(repo: string) {
   return page.transform(body)
 }
 
+// Put the card before the demo's inline assets so crawlers can read it without running JS.
+function withShareCard(html: string, origin: string | undefined, path: '/' | '/demo/', summary: string) {
+  const title = html.match(/<title>([^<]+)<\/title>/)?.[1]?.replaceAll('"', '&quot;')
+  if (!title) throw new Error('Missing page title for ' + path)
+  const description = Bun.escapeHTML(summary)
+  const alt = 'Flechita identifies the Share sighting button on a cheetah journal entry.'
+  const urls = origin ? `
+  <link rel="canonical" href="${origin}${path}">
+  <meta property="og:url" content="${origin}${path}">
+  <meta property="og:image" content="${origin}/social.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="${alt}">
+  <meta name="twitter:image" content="${origin}/social.png">
+  <meta name="twitter:image:alt" content="${alt}">` : ''
+  return html.replace('</title>', () => `</title>
+  <meta property="og:site_name" content="Flechita">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="${title}">
+  <meta property="og:description" content="${description}">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="${title}">
+  <meta name="twitter:description" content="${description}">${urls}`)
+}
+
 export function buildSite(out: string, options: { repository?: string; origin?: string } = {}) {
   const repo = options.repository ? httpsURL(options.repository).href.replace(/\/$/, '') : ''
   if (repo && !/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/.test(repo)) {
@@ -79,16 +105,12 @@ export function buildSite(out: string, options: { repository?: string; origin?: 
   }
   const copy = (source: string, path: string) => emit(path, readFileSync(join(root, source)))
   const targets = text('site/frames/targets.json').trim().replaceAll('<', '\\u003c')
-  const share = origin ? `<link rel="canonical" href="${origin}/">
-    <meta property="og:url" content="${origin}/">
-    <meta property="og:image" content="${origin}/social.png">
-    <meta name="twitter:image" content="${origin}/social.png">` : ''
   const html = text('site/index.html')
-    .replace('{{share}}', () => share)
     .replace('{{landing}}', () => landing(repo))
     .replace('{{targets}}', () => targets)
   if (/{{[\w-]+}}/.test(html)) throw new Error('Unresolved landing page template variable')
-  emit('index.html', html)
+  emit('index.html', withShareCard(html, origin, '/',
+    'Clickable HTML prototypes for coding agents. Pick an element, follow its link and compare edits across Git worktrees.'))
   emit('style.css', text('website.flechita/tokens.css') + text('src/viewer/swipe.css') +
     text('website.flechita/tokens/site.css').replaceAll('../../site/fonts/', 'fonts/'))
   emit('page.js', interactions)
@@ -106,7 +128,8 @@ export function buildSite(out: string, options: { repository?: string; origin?: 
     .replaceAll('href="https://flechita.dev/"', () => 'href="' + (origin ? origin + '/' : repo || author) + '"')
     .replace('href="' + project + '"', () => 'href="' + (repo || (origin ? origin + '/#films' : author)) + '"')
     .replace('View on GitHub ↗', repo ? 'View on GitHub ↗' : origin ? 'Watch the videos ↗' : 'More by Fernando ↗')
-  emit('demo/index.html', demo)
+  emit('demo/index.html', withShareCard(demo, origin, '/demo/',
+    'Select a button, copy its ID and compare edits across Git worktrees. Try Flechita in your browser without installing anything.'))
   copy('docs/tour/cover.webp', 'films/cover.webp')
   copy('docs/tour/portrait.webp', 'films/portrait.webp')
   for (const film of ['walkthrough', 'worktrees', 'portrait']) {
